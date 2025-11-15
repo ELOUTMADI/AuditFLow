@@ -226,6 +226,26 @@ export const insertAuditSchema = createInsertSchema(audits)
 export type InsertAudit = z.infer<typeof insertAuditSchema>;
 export type Audit = typeof audits.$inferSelect;
 
+export const updateAuditStatusSchema = z.object({
+  statutAudit: z.enum([
+    "planifie",
+    "en_cours",
+    "realise",
+    "valide",
+    "annule",
+    "replanifie",
+    "incomplet",
+  ]),
+  latitude: z.coerce.number().refine((val) => Number.isFinite(val), {
+    message: "Latitude must be a valid number"
+  }).transform((val) => val.toString()).optional(),
+  longitude: z.coerce.number().refine((val) => Number.isFinite(val), {
+    message: "Longitude must be a valid number"
+  }).transform((val) => val.toString()).optional(),
+  observations: z.string().max(5000).optional(),
+});
+export type UpdateAuditStatus = z.infer<typeof updateAuditStatusSchema>;
+
 // Table: PhotosAudit
 export const photosAudit = pgTable("photos_audit", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

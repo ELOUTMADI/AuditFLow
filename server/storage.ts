@@ -286,19 +286,25 @@ export class DatabaseStorage implements IStorage {
     startDate?: Date,
     endDate?: Date
   ): Promise<MouvementAuditeur[]> {
-    let query = db.select().from(mouvementsAuditeur).where(eq(mouvementsAuditeur.idAuditeur, auditeurId));
-
     if (startDate && endDate) {
-      query = query.where(
-        and(
-          eq(mouvementsAuditeur.idAuditeur, auditeurId),
-          gte(mouvementsAuditeur.dateHeure, startDate),
-          lte(mouvementsAuditeur.dateHeure, endDate)
+      return await db
+        .select()
+        .from(mouvementsAuditeur)
+        .where(
+          and(
+            eq(mouvementsAuditeur.idAuditeur, auditeurId),
+            gte(mouvementsAuditeur.dateHeure, startDate),
+            lte(mouvementsAuditeur.dateHeure, endDate)
+          )
         )
-      );
+        .orderBy(desc(mouvementsAuditeur.dateHeure));
     }
 
-    return await query.orderBy(desc(mouvementsAuditeur.dateHeure));
+    return await db
+      .select()
+      .from(mouvementsAuditeur)
+      .where(eq(mouvementsAuditeur.idAuditeur, auditeurId))
+      .orderBy(desc(mouvementsAuditeur.dateHeure));
   }
 
   async createMouvement(mouvementData: InsertMouvementAuditeur): Promise<MouvementAuditeur> {
@@ -321,13 +327,18 @@ export class DatabaseStorage implements IStorage {
 
   // KilometrageAuditeur operations
   async getKilometrages(auditeurId?: string, period?: string): Promise<KilometrageAuditeur[]> {
-    let query = db.select().from(kilometrageAuditeur);
-
     if (auditeurId && auditeurId !== "tous") {
-      query = query.where(eq(kilometrageAuditeur.idAuditeur, auditeurId));
+      return await db
+        .select()
+        .from(kilometrageAuditeur)
+        .where(eq(kilometrageAuditeur.idAuditeur, auditeurId))
+        .orderBy(desc(kilometrageAuditeur.annee), desc(kilometrageAuditeur.mois));
     }
 
-    return await query.orderBy(desc(kilometrageAuditeur.annee), desc(kilometrageAuditeur.mois));
+    return await db
+      .select()
+      .from(kilometrageAuditeur)
+      .orderBy(desc(kilometrageAuditeur.annee), desc(kilometrageAuditeur.mois));
   }
 
   async createOrUpdateKilometrage(kilometrageData: InsertKilometrageAuditeur): Promise<KilometrageAuditeur> {

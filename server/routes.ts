@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { ObjectStorageService } from "./objectStorage";
-import { insertAuditeurSchema, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, insertPhotoAuditSchema } from "@shared/schema";
+import { insertAuditeurSchema, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, insertPhotoAuditSchema, updateAuditStatusSchema } from "@shared/schema";
 import distance from "@turf/distance";
 import { point } from "@turf/helpers";
 
@@ -378,7 +378,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AUDITEUR-SPECIFIC ROUTES
   // ============================================================
 
-  app.get("/api/auditeur/audits", isAuthenticated, async (req: any, res) => {
+  app.get("/api/auditeurs/me", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const auditeur = await storage.getAuditeurByUserId(userId);
+      
+      if (!auditeur) {
+        return res.status(404).json({ error: "Auditeur profile not found" });
+      }
+
+      res.json(auditeur);
+    } catch (error) {
+      console.error("Error fetching auditeur profile:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/auditeurs/me/audits", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const auditeur = await storage.getAuditeurByUserId(userId);
@@ -391,6 +407,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(audits);
     } catch (error) {
       console.error("Error fetching auditeur audits:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.patch("/api/audits/:id/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const auditId = req.params.id;
+      
+      const validated = updateAuditStatusSchema.parse(req.body);
+      const { statutAudit, latitude, longitude, observations } = validated;
+
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      const auditeur = await storage.getAuditeurByUserId(userId);
+      
+      const audit = await storage.getAudit(auditId);
+      if (!audit) {
+        return res.status(404).json({ error: "Audit not found" });
+      }
+
+      if (!auditeur && user?.role !== "admin") {
+        return res.status(403).json({ error: "Only auditeurs or admins can change audit status" });
+      }
+
+      if (auditeur && audit.idAuditeur !== auditeur.id && user?.role !== "admin") {
+        return res.status(403).json({ error: "You can only update your own audits" });
+      }
+
+      const allowedTransitions: Record<string, string[]> = {
+        planifie: ["en_cours", "annule", "replanifie"],
+        en_cours: ["realise", "incomplet", "annule"],
+        realise: ["valide", "incomplet"],
+        valide: [],
+        annule: ["replanifie"],
+        replanifie: ["planifie", "annule"],
+        incomplet: ["en_cours", "annule"],
+      };
+
+      const currentStatus = audit.statutAudit;
+      const isAdmin = user?.role === "admin";
+      
+      if (!isAdmin && !allowedTransitions[currentStatus]?.includes(statutAudit)) {
+        return res.status(400).json({ 
+          error: `Cannot transition from ${currentStatus} to ${statutAudit}` 
+        });
+      }
+
+      const updateData: any = { statutAudit };
+      
+      if (latitude && longitude) {
+        updateData.latitude = latitude;
+        updateData.longitude = longitude;
+      }
+      
+      if (observations !== undefined) {
+        updateData.observations = observations;
+      }
+
+      const updatedAudit = await storage.updateAudit(auditId, updateData);
+      res.json(updatedAudit);
+    } catch (error) {
+      console.error("Error updating audit status:", error);
+      if (error instanceof Error && error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data format" });
+      }
       res.status(500).json({ error: "Internal server error" });
     }
   });
