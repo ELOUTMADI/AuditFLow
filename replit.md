@@ -1,0 +1,128 @@
+# Audit Management Application
+
+## Overview
+
+This is a professional audit management web application designed for managing the complete lifecycle of field audits. The system features real-time GPS tracking of auditors, geolocated photo collection, and comprehensive audit workflow management. The application serves two distinct user types: administrators who manage the entire system from desktop interfaces, and auditors who execute audits using mobile devices in the field.
+
+**Key Features:**
+- Complete audit lifecycle management (planning, assignment, execution, validation)
+- Real-time GPS tracking and movement history for field auditors
+- Geolocated photo capture and validation
+- Mileage tracking and reporting
+- Multi-operator and multi-site support
+- Role-based access control (Admin/Auditor)
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework & Build Tools:**
+- React 18 with TypeScript for type safety
+- Vite as the build tool and development server
+- Wouter for client-side routing (lightweight alternative to React Router)
+
+**UI Component System:**
+- shadcn/ui component library (Radix UI primitives) with "new-york" style
+- Tailwind CSS for styling with custom design tokens
+- Inter font for primary typography, JetBrains Mono for monospace elements
+- Responsive design with mobile-first approach for auditor interfaces
+
+**State Management:**
+- TanStack Query (React Query) for server state management and caching
+- React Hook Form with Zod validation for form handling
+- Local React state for UI-specific interactions
+
+**Design Philosophy:**
+- Enterprise productivity focus inspired by Linear and Notion
+- Dual-context design: powerful desktop admin tools, streamlined mobile auditor interface
+- Data density without clutter
+- Trust and professionalism for mission-critical business operations
+
+### Backend Architecture
+
+**Server Framework:**
+- Express.js running on Node.js
+- TypeScript for type safety across the full stack
+- RESTful API design pattern
+
+**API Structure:**
+- `/api/auth/*` - Authentication and user management endpoints
+- `/api/auditeurs/*` - Auditor CRUD operations and real-time positioning
+- `/api/operateurs/*` - Operator management
+- `/api/sites/*` - Audit site management
+- `/api/audits/*` - Audit lifecycle operations
+- `/api/types-audit/*` - Audit type management
+- `/api/photos/*` - Photo upload and management
+- `/api/mouvements/*` - GPS movement tracking
+- `/api/kilometrages/*` - Mileage calculation and reporting
+
+**Business Logic:**
+- Distance validation using Turf.js for geospatial calculations
+- Photo geovalidation against site coordinates
+- Automatic mileage calculation from movement history
+- Real-time position tracking with 10-second refresh intervals
+
+### Data Storage
+
+**Database:**
+- PostgreSQL (via Neon serverless)
+- Drizzle ORM for type-safe database queries and migrations
+- Database schema defined in `shared/schema.ts` for sharing between client and server
+
+**Key Tables:**
+- `users` - User authentication and role management
+- `auditeurs` - Auditor profiles linked to users
+- `operateurs` - Client operators
+- `sites_audit` - Physical locations with GPS coordinates
+- `audits` - Audit records with status tracking
+- `types_audit` - Audit type definitions
+- `photos_audit` - Geolocated photo records with validation status
+- `mouvements_auditeur` - GPS tracking breadcrumbs
+- `kilometrage_auditeur` - Daily mileage summaries
+- `sessions` - Session management for authentication
+
+### Authentication & Authorization
+
+**Authentication System:**
+- Replit Auth with OpenID Connect (OIDC)
+- Passport.js strategy for session management
+- PostgreSQL-backed session store using connect-pg-simple
+- Secure cookie-based sessions with 7-day TTL
+
+**Authorization Model:**
+- Role-based access control (RBAC) with two roles: `admin` and `auditeur`
+- Admin bootstrap endpoint for initial setup using allowlisted emails
+- Middleware guards (`isAuthenticated`, `isAdmin`) for route protection
+- User-auditor linkage through `userId` field in auditeurs table
+
+### External Dependencies
+
+**Third-Party Services:**
+- **Replit Auth** - User authentication and identity management
+- **Neon Database** - Serverless PostgreSQL hosting
+- **Replit Object Storage** - File storage for geolocated photos (via S3-compatible API)
+- **Leaflet/OpenStreetMap** - Interactive mapping and geolocation visualization
+- **Google Fonts** - Inter and JetBrains Mono font delivery
+
+**Key Libraries:**
+- **@uppy/core + @uppy/aws-s3** - File upload handling with S3 presigned URLs
+- **@turf/turf** - Geospatial calculations (distance validation, point-in-polygon)
+- **date-fns** - Date formatting and manipulation with French locale
+- **zod** - Runtime type validation and schema definition
+- **drizzle-orm** - Type-safe database ORM
+
+**Development Tools:**
+- **tsx** - TypeScript execution for development server
+- **esbuild** - Fast production bundling for server code
+- **Replit Vite plugins** - Development tools (error overlay, cartographer, dev banner)
+
+**Map Integration:**
+- Leaflet 1.9.4 for interactive maps
+- React-Leaflet for React integration
+- Custom marker icons for auditor positions
+- Real-time position updates with auto-refresh
+- Bounds fitting for multi-auditor visualization
