@@ -1,38 +1,342 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  users,
+  auditeurs,
+  typesAudit,
+  operateurs,
+  sitesAudit,
+  audits,
+  photosAudit,
+  mouvementsAuditeur,
+  kilometrageAuditeur,
+  type User,
+  type UpsertUser,
+  type Auditeur,
+  type InsertAuditeur,
+  type TypeAudit,
+  type InsertTypeAudit,
+  type Operateur,
+  type InsertOperateur,
+  type SiteAudit,
+  type InsertSiteAudit,
+  type Audit,
+  type InsertAudit,
+  type PhotoAudit,
+  type InsertPhotoAudit,
+  type MouvementAuditeur,
+  type InsertMouvementAuditeur,
+  type KilometrageAuditeur,
+  type InsertKilometrageAuditeur,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, gte, lte, desc } from "drizzle-orm";
 
 export interface IStorage {
+  // User operations
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
+  upsertUser(user: UpsertUser): Promise<User>;
+
+  // Auditeur operations
+  getAuditeurs(): Promise<Auditeur[]>;
+  getAuditeur(id: string): Promise<Auditeur | undefined>;
+  getAuditeurByUserId(userId: string): Promise<Auditeur | undefined>;
+  createAuditeur(auditeur: InsertAuditeur): Promise<Auditeur>;
+  updateAuditeur(id: string, auditeur: Partial<InsertAuditeur>): Promise<Auditeur>;
+  deleteAuditeur(id: string): Promise<void>;
+
+  // TypeAudit operations
+  getTypesAudit(): Promise<TypeAudit[]>;
+  getTypeAudit(id: string): Promise<TypeAudit | undefined>;
+  createTypeAudit(typeAudit: InsertTypeAudit): Promise<TypeAudit>;
+
+  // Operateur operations
+  getOperateurs(): Promise<Operateur[]>;
+  getOperateur(id: string): Promise<Operateur | undefined>;
+  createOperateur(operateur: InsertOperateur): Promise<Operateur>;
+  updateOperateur(id: string, operateur: Partial<InsertOperateur>): Promise<Operateur>;
+  deleteOperateur(id: string): Promise<void>;
+
+  // SiteAudit operations
+  getSites(): Promise<SiteAudit[]>;
+  getSite(id: string): Promise<SiteAudit | undefined>;
+  createSite(site: InsertSiteAudit): Promise<SiteAudit>;
+  updateSite(id: string, site: Partial<InsertSiteAudit>): Promise<SiteAudit>;
+  deleteSite(id: string): Promise<void>;
+
+  // Audit operations
+  getAudits(): Promise<Audit[]>;
+  getAudit(id: string): Promise<Audit | undefined>;
+  getAuditsByAuditeur(auditeurId: string): Promise<Audit[]>;
+  createAudit(audit: InsertAudit): Promise<Audit>;
+  updateAudit(id: string, audit: Partial<InsertAudit>): Promise<Audit>;
+  deleteAudit(id: string): Promise<void>;
+
+  // PhotoAudit operations
+  getPhotosByAudit(auditId: string): Promise<PhotoAudit[]>;
+  createPhoto(photo: InsertPhotoAudit): Promise<PhotoAudit>;
+  deletePhoto(id: string): Promise<void>;
+
+  // MouvementAuditeur operations
+  getMouvementsByAuditeur(auditeurId: string, startDate?: Date, endDate?: Date): Promise<MouvementAuditeur[]>;
+  createMouvement(mouvement: InsertMouvementAuditeur): Promise<MouvementAuditeur>;
+  getLatestPositions(): Promise<MouvementAuditeur[]>;
+
+  // KilometrageAuditeur operations
+  getKilometrages(auditeurId?: string, period?: string): Promise<KilometrageAuditeur[]>;
+  createOrUpdateKilometrage(kilometrage: InsertKilometrageAuditeur): Promise<KilometrageAuditeur>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
+  // User operations
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  // Auditeur operations
+  async getAuditeurs(): Promise<Auditeur[]> {
+    return await db.select().from(auditeurs);
+  }
+
+  async getAuditeur(id: string): Promise<Auditeur | undefined> {
+    const [auditeur] = await db.select().from(auditeurs).where(eq(auditeurs.id, id));
+    return auditeur;
+  }
+
+  async getAuditeurByUserId(userId: string): Promise<Auditeur | undefined> {
+    const [auditeur] = await db.select().from(auditeurs).where(eq(auditeurs.userId, userId));
+    return auditeur;
+  }
+
+  async createAuditeur(auditeurData: InsertAuditeur): Promise<Auditeur> {
+    const [auditeur] = await db
+      .insert(auditeurs)
+      .values(auditeurData)
+      .returning();
+    return auditeur;
+  }
+
+  async updateAuditeur(id: string, auditeurData: Partial<InsertAuditeur>): Promise<Auditeur> {
+    const [auditeur] = await db
+      .update(auditeurs)
+      .set(auditeurData)
+      .where(eq(auditeurs.id, id))
+      .returning();
+    return auditeur;
+  }
+
+  async deleteAuditeur(id: string): Promise<void> {
+    await db.delete(auditeurs).where(eq(auditeurs.id, id));
+  }
+
+  // TypeAudit operations
+  async getTypesAudit(): Promise<TypeAudit[]> {
+    return await db.select().from(typesAudit);
+  }
+
+  async getTypeAudit(id: string): Promise<TypeAudit | undefined> {
+    const [type] = await db.select().from(typesAudit).where(eq(typesAudit.id, id));
+    return type;
+  }
+
+  async createTypeAudit(typeAuditData: InsertTypeAudit): Promise<TypeAudit> {
+    const [type] = await db
+      .insert(typesAudit)
+      .values(typeAuditData)
+      .returning();
+    return type;
+  }
+
+  // Operateur operations
+  async getOperateurs(): Promise<Operateur[]> {
+    return await db.select().from(operateurs);
+  }
+
+  async getOperateur(id: string): Promise<Operateur | undefined> {
+    const [operateur] = await db.select().from(operateurs).where(eq(operateurs.id, id));
+    return operateur;
+  }
+
+  async createOperateur(operateurData: InsertOperateur): Promise<Operateur> {
+    const [operateur] = await db
+      .insert(operateurs)
+      .values(operateurData)
+      .returning();
+    return operateur;
+  }
+
+  async updateOperateur(id: string, operateurData: Partial<InsertOperateur>): Promise<Operateur> {
+    const [operateur] = await db
+      .update(operateurs)
+      .set(operateurData)
+      .where(eq(operateurs.id, id))
+      .returning();
+    return operateur;
+  }
+
+  async deleteOperateur(id: string): Promise<void> {
+    await db.delete(operateurs).where(eq(operateurs.id, id));
+  }
+
+  // SiteAudit operations
+  async getSites(): Promise<SiteAudit[]> {
+    return await db.select().from(sitesAudit);
+  }
+
+  async getSite(id: string): Promise<SiteAudit | undefined> {
+    const [site] = await db.select().from(sitesAudit).where(eq(sitesAudit.id, id));
+    return site;
+  }
+
+  async createSite(siteData: InsertSiteAudit): Promise<SiteAudit> {
+    const [site] = await db
+      .insert(sitesAudit)
+      .values(siteData)
+      .returning();
+    return site;
+  }
+
+  async updateSite(id: string, siteData: Partial<InsertSiteAudit>): Promise<SiteAudit> {
+    const [site] = await db
+      .update(sitesAudit)
+      .set(siteData)
+      .where(eq(sitesAudit.id, id))
+      .returning();
+    return site;
+  }
+
+  async deleteSite(id: string): Promise<void> {
+    await db.delete(sitesAudit).where(eq(sitesAudit.id, id));
+  }
+
+  // Audit operations
+  async getAudits(): Promise<Audit[]> {
+    return await db.select().from(audits);
+  }
+
+  async getAudit(id: string): Promise<Audit | undefined> {
+    const [audit] = await db.select().from(audits).where(eq(audits.id, id));
+    return audit;
+  }
+
+  async getAuditsByAuditeur(auditeurId: string): Promise<Audit[]> {
+    return await db.select().from(audits).where(eq(audits.idAuditeur, auditeurId));
+  }
+
+  async createAudit(auditData: InsertAudit): Promise<Audit> {
+    const [audit] = await db
+      .insert(audits)
+      .values(auditData)
+      .returning();
+    return audit;
+  }
+
+  async updateAudit(id: string, auditData: Partial<InsertAudit>): Promise<Audit> {
+    const [audit] = await db
+      .update(audits)
+      .set({ ...auditData, updatedAt: new Date() })
+      .where(eq(audits.id, id))
+      .returning();
+    return audit;
+  }
+
+  async deleteAudit(id: string): Promise<void> {
+    await db.delete(audits).where(eq(audits.id, id));
+  }
+
+  // PhotoAudit operations
+  async getPhotosByAudit(auditId: string): Promise<PhotoAudit[]> {
+    return await db.select().from(photosAudit).where(eq(photosAudit.idAudit, auditId));
+  }
+
+  async createPhoto(photoData: InsertPhotoAudit): Promise<PhotoAudit> {
+    const [photo] = await db
+      .insert(photosAudit)
+      .values(photoData)
+      .returning();
+    return photo;
+  }
+
+  async deletePhoto(id: string): Promise<void> {
+    await db.delete(photosAudit).where(eq(photosAudit.id, id));
+  }
+
+  // MouvementAuditeur operations
+  async getMouvementsByAuditeur(
+    auditeurId: string,
+    startDate?: Date,
+    endDate?: Date
+  ): Promise<MouvementAuditeur[]> {
+    let query = db.select().from(mouvementsAuditeur).where(eq(mouvementsAuditeur.idAuditeur, auditeurId));
+
+    if (startDate && endDate) {
+      query = query.where(
+        and(
+          eq(mouvementsAuditeur.idAuditeur, auditeurId),
+          gte(mouvementsAuditeur.dateHeure, startDate),
+          lte(mouvementsAuditeur.dateHeure, endDate)
+        )
+      );
+    }
+
+    return await query.orderBy(desc(mouvementsAuditeur.dateHeure));
+  }
+
+  async createMouvement(mouvementData: InsertMouvementAuditeur): Promise<MouvementAuditeur> {
+    const [mouvement] = await db
+      .insert(mouvementsAuditeur)
+      .values(mouvementData)
+      .returning();
+    return mouvement;
+  }
+
+  async getLatestPositions(): Promise<MouvementAuditeur[]> {
+    // Get the latest position for each auditor from the last 30 minutes
+    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
+    return await db
+      .select()
+      .from(mouvementsAuditeur)
+      .where(gte(mouvementsAuditeur.dateHeure, thirtyMinutesAgo))
+      .orderBy(desc(mouvementsAuditeur.dateHeure));
+  }
+
+  // KilometrageAuditeur operations
+  async getKilometrages(auditeurId?: string, period?: string): Promise<KilometrageAuditeur[]> {
+    let query = db.select().from(kilometrageAuditeur);
+
+    if (auditeurId && auditeurId !== "tous") {
+      query = query.where(eq(kilometrageAuditeur.idAuditeur, auditeurId));
+    }
+
+    return await query.orderBy(desc(kilometrageAuditeur.annee), desc(kilometrageAuditeur.mois));
+  }
+
+  async createOrUpdateKilometrage(kilometrageData: InsertKilometrageAuditeur): Promise<KilometrageAuditeur> {
+    const [kilometrage] = await db
+      .insert(kilometrageAuditeur)
+      .values(kilometrageData)
+      .returning();
+    return kilometrage;
+  }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

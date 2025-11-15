@@ -1,18 +1,327 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import {
+  pgTable,
+  varchar,
+  text,
+  timestamp,
+  decimal,
+  integer,
+  index,
+  jsonb,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// ============================================================
+// AUTH TABLES (Required for Replit Auth)
+// ============================================================
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)]
+);
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: varchar("role", { enum: ["admin", "auditeur"] })
+    .notNull()
+    .default("auditeur"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
-
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+
+// ============================================================
+// AUDIT MANAGEMENT TABLES
+// ============================================================
+
+// Table: Auditeurs
+export const auditeurs = pgTable("auditeurs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  nom: varchar("nom").notNull(),
+  prenom: varchar("prenom").notNull(),
+  telephone: varchar("telephone"),
+  courriel: varchar("courriel"),
+  specialite: varchar("specialite"),
+  statut: varchar("statut", { enum: ["actif", "inactif", "en_conge"] })
+    .notNull()
+    .default("actif"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const auditeursRelations = relations(auditeurs, ({ one, many }) => ({
+  user: one(users, {
+    fields: [auditeurs.userId],
+    references: [users.id],
+  }),
+  audits: many(audits),
+  mouvements: many(mouvementsAuditeur),
+  kilometrages: many(kilometrageAuditeur),
+}));
+
+export const insertAuditeurSchema = createInsertSchema(auditeurs).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAuditeur = z.infer<typeof insertAuditeurSchema>;
+export type Auditeur = typeof auditeurs.$inferSelect;
+
+// Table: TypesAudit
+export const typesAudit = pgTable("types_audit", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  typeAudit: varchar("type_audit").notNull().unique(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const typesAuditRelations = relations(typesAudit, ({ many }) => ({
+  operateurs: many(operateurs),
+  audits: many(audits),
+}));
+
+export const insertTypeAuditSchema = createInsertSchema(typesAudit).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertTypeAudit = z.infer<typeof insertTypeAuditSchema>;
+export type TypeAudit = typeof typesAudit.$inferSelect;
+
+// Table: Opérateurs
+export const operateurs = pgTable("operateurs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idTypeAudit: varchar("id_type_audit").references(() => typesAudit.id),
+  nomOperateur: varchar("nom_operateur").notNull(),
+  adresse: text("adresse"),
+  province: varchar("province"),
+  telephone: varchar("telephone"),
+  courriel: varchar("courriel"),
+  dateSignatureContrat: timestamp("date_signature_contrat"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const operateursRelations = relations(operateurs, ({ one, many }) => ({
+  typeAudit: one(typesAudit, {
+    fields: [operateurs.idTypeAudit],
+    references: [typesAudit.id],
+  }),
+  sites: many(sitesAudit),
+}));
+
+export const insertOperateurSchema = createInsertSchema(operateurs).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertOperateur = z.infer<typeof insertOperateurSchema>;
+export type Operateur = typeof operateurs.$inferSelect;
+
+// Table: SitesAudit
+export const sitesAudit = pgTable("sites_audit", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  nomSite: varchar("nom_site").notNull(),
+  adresse: text("adresse"),
+  province: varchar("province"),
+  latitude: decimal("latitude", { precision: 10, scale: 7 }),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => operateurs.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const sitesAuditRelations = relations(sitesAudit, ({ one, many }) => ({
+  operateur: one(operateurs, {
+    fields: [sitesAudit.idOrganisation],
+    references: [operateurs.id],
+  }),
+  audits: many(audits),
+}));
+
+export const insertSiteAuditSchema = createInsertSchema(sitesAudit).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertSiteAudit = z.infer<typeof insertSiteAuditSchema>;
+export type SiteAudit = typeof sitesAudit.$inferSelect;
+
+// Table: Audits
+export const audits = pgTable("audits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idAuditeur: varchar("id_auditeur")
+    .notNull()
+    .references(() => auditeurs.id, { onDelete: "cascade" }),
+  idSiteAudit: varchar("id_site_audit")
+    .notNull()
+    .references(() => sitesAudit.id, { onDelete: "cascade" }),
+  idTypeAudit: varchar("id_type_audit")
+    .notNull()
+    .references(() => typesAudit.id),
+  dateAudit: timestamp("date_audit").notNull(),
+  statutAudit: varchar("statut_audit", {
+    enum: [
+      "planifie",
+      "en_cours",
+      "realise",
+      "valide",
+      "annule",
+      "replanifie",
+      "incomplet",
+    ],
+  })
+    .notNull()
+    .default("planifie"),
+  latitude: decimal("latitude", { precision: 10, scale: 7 }),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }),
+  observations: text("observations"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const auditsRelations = relations(audits, ({ one, many }) => ({
+  auditeur: one(auditeurs, {
+    fields: [audits.idAuditeur],
+    references: [auditeurs.id],
+  }),
+  siteAudit: one(sitesAudit, {
+    fields: [audits.idSiteAudit],
+    references: [sitesAudit.id],
+  }),
+  typeAudit: one(typesAudit, {
+    fields: [audits.idTypeAudit],
+    references: [typesAudit.id],
+  }),
+  photos: many(photosAudit),
+}));
+
+export const insertAuditSchema = createInsertSchema(audits).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertAudit = z.infer<typeof insertAuditSchema>;
+export type Audit = typeof audits.$inferSelect;
+
+// Table: PhotosAudit
+export const photosAudit = pgTable("photos_audit", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idAudit: varchar("id_audit")
+    .notNull()
+    .references(() => audits.id, { onDelete: "cascade" }),
+  lienPhoto: text("lien_photo").notNull(),
+  description: text("description"),
+  dateHeure: timestamp("date_heure").notNull().defaultNow(),
+  latitude: decimal("latitude", { precision: 10, scale: 7 }),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }),
+});
+
+export const photosAuditRelations = relations(photosAudit, ({ one }) => ({
+  audit: one(audits, {
+    fields: [photosAudit.idAudit],
+    references: [audits.id],
+  }),
+}));
+
+export const insertPhotoAuditSchema = createInsertSchema(photosAudit).omit({
+  id: true,
+  dateHeure: true,
+});
+export type InsertPhotoAudit = z.infer<typeof insertPhotoAuditSchema>;
+export type PhotoAudit = typeof photosAudit.$inferSelect;
+
+// Table: MouvementsAuditeur (GPS Tracking)
+export const mouvementsAuditeur = pgTable(
+  "mouvements_auditeur",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    idAuditeur: varchar("id_auditeur")
+      .notNull()
+      .references(() => auditeurs.id, { onDelete: "cascade" }),
+    latitude: decimal("latitude", { precision: 10, scale: 7 }).notNull(),
+    longitude: decimal("longitude", { precision: 10, scale: 7 }).notNull(),
+    dateHeure: timestamp("date_heure").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_mouvements_auditeur_date").on(table.idAuditeur, table.dateHeure),
+  ]
+);
+
+export const mouvementsAuditeurRelations = relations(
+  mouvementsAuditeur,
+  ({ one }) => ({
+    auditeur: one(auditeurs, {
+      fields: [mouvementsAuditeur.idAuditeur],
+      references: [auditeurs.id],
+    }),
+  })
+);
+
+export const insertMouvementAuditeurSchema = createInsertSchema(
+  mouvementsAuditeur
+).omit({
+  id: true,
+  dateHeure: true,
+});
+export type InsertMouvementAuditeur = z.infer<
+  typeof insertMouvementAuditeurSchema
+>;
+export type MouvementAuditeur = typeof mouvementsAuditeur.$inferSelect;
+
+// Table: KilometrageAuditeur (Distance Summary)
+export const kilometrageAuditeur = pgTable(
+  "kilometrage_auditeur",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    idAuditeur: varchar("id_auditeur")
+      .notNull()
+      .references(() => auditeurs.id, { onDelete: "cascade" }),
+    semaine: integer("semaine"),
+    mois: integer("mois"),
+    annee: integer("annee").notNull(),
+    distanceTotale: decimal("distance_totale", {
+      precision: 10,
+      scale: 2,
+    }).notNull(),
+    createdAt: timestamp("created_at").defaultNow(),
+  },
+  (table) => [
+    index("idx_kilometrage_periode").on(
+      table.idAuditeur,
+      table.annee,
+      table.mois,
+      table.semaine
+    ),
+  ]
+);
+
+export const kilometrageAuditeurRelations = relations(
+  kilometrageAuditeur,
+  ({ one }) => ({
+    auditeur: one(auditeurs, {
+      fields: [kilometrageAuditeur.idAuditeur],
+      references: [auditeurs.id],
+    }),
+  })
+);
+
+export const insertKilometrageAuditeurSchema = createInsertSchema(
+  kilometrageAuditeur
+).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertKilometrageAuditeur = z.infer<
+  typeof insertKilometrageAuditeurSchema
+>;
+export type KilometrageAuditeur = typeof kilometrageAuditeur.$inferSelect;
