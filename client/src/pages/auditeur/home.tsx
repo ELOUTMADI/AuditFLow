@@ -16,7 +16,7 @@ export default function AuditeurHomePage() {
   const [filter, setFilter] = useState<string>("tous");
 
   const { data: audits, isLoading } = useQuery<Audit[]>({
-    queryKey: ["/api/auditeur/audits"],
+    queryKey: ["/api/auditeurs/me/audits"],
   });
 
   const filteredAudits = audits?.filter((a) => {

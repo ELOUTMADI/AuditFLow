@@ -14,14 +14,14 @@ import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { useGPSStore } from "@/stores/gps-store";
 
 export default function AuditExecutionPage() {
   const [, params] = useRoute("/auditeur/audit/:id");
   const auditId = params?.id;
   const [observations, setObservations] = useState("");
-  const [isTrackingEnabled, setIsTrackingEnabled] = useState(false);
-  const [currentPosition, setCurrentPosition] = useState<GeolocationPosition | null>(null);
   const { toast } = useToast();
+  const { isTracking, currentPosition, toggleTracking, error: gpsError } = useGPSStore();
 
   const { data: audit, isLoading } = useQuery<Audit>({
     queryKey: ["/api/audits", auditId],
@@ -34,55 +34,76 @@ export default function AuditExecutionPage() {
     }
   }, [audit]);
 
-  // GPS Tracking
   useEffect(() => {
-    let watchId: number | null = null;
-
-    if (isTrackingEnabled && navigator.geolocation) {
-      watchId = navigator.geolocation.watchPosition(
-        (position) => {
-          setCurrentPosition(position);
-          // Send position to backend
-          apiRequest("POST", "/api/auditeur/position", {
-            latitude: position.coords.latitude.toString(),
-            longitude: position.coords.longitude.toString(),
-          }).catch(console.error);
-        },
-        (error) => {
-          console.error("Geolocation error:", error);
-          toast({
-            title: "Erreur GPS",
-            description: "Impossible d'obtenir votre position",
-            variant: "destructive",
-          });
-        },
-        {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-        }
-      );
+    if (gpsError) {
+      toast({
+        title: "Erreur GPS",
+        description: gpsError,
+        variant: "destructive",
+      });
     }
+  }, [gpsError, toast]);
 
-    return () => {
-      if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId);
-      }
-    };
-  }, [isTrackingEnabled, toast]);
-
-  const startAuditMutation = useMutation({
-    mutationFn: async () => {
-      const position = currentPosition || (await getCurrentPosition());
-      await apiRequest("PATCH", `/api/audits/${auditId}/start`, {
-        latitude: position.coords.latitude.toString(),
-        longitude: position.coords.longitude.toString(),
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ statutAudit, latitude, longitude, observations: obs }: {
+      statutAudit: string;
+      latitude?: number;
+      longitude?: number;
+      observations?: string;
+    }) => {
+      await apiRequest("PATCH", `/api/audits/${auditId}/status`, {
+        statutAudit,
+        latitude,
+        longitude,
+        observations: obs,
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/audits", auditId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({
+        title: "Statut mis à jour",
+      });
+    },
+  });
+
+  const startAuditMutation = useMutation({
+    mutationFn: async () => {
+      let position = currentPosition;
+      
+      if (!position) {
+        try {
+          position = await getCurrentPosition();
+        } catch (error) {
+          throw new Error("Impossible d'obtenir votre position GPS. Veuillez vérifier que la géolocalisation est activée.");
+        }
+      }
+      
+      if (!position) {
+        throw new Error("Position GPS non disponible");
+      }
+      
+      await apiRequest("PATCH", `/api/audits/${auditId}/status`, {
+        statutAudit: "en_cours",
+        latitude: position.latitude,
+        longitude: position.longitude,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/audits", auditId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
       toast({
         title: "Audit démarré",
         description: "Votre position GPS a été enregistrée",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erreur",
+        description: error instanceof Error ? error.message : "Impossible de démarrer l'audit",
+        variant: "destructive",
       });
     },
   });
@@ -103,11 +124,11 @@ export default function AuditExecutionPage() {
 
   const completeAuditMutation = useMutation({
     mutationFn: async () => {
-      await apiRequest("PATCH", `/api/audits/${auditId}/complete`);
+      await updateStatusMutation.mutateAsync({
+        statutAudit: "realise",
+      });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/audits", auditId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/auditeur/audits"] });
       toast({
         title: "Audit terminé",
         description: "L'audit a été marqué comme réalisé",
@@ -115,16 +136,25 @@ export default function AuditExecutionPage() {
     },
   });
 
-  const getCurrentPosition = (): Promise<GeolocationPosition> => {
+  const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> => {
     return new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
-      });
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          resolve({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+        },
+        reject,
+        {
+          enableHighAccuracy: true,
+        }
+      );
     });
   };
 
   const handleGetUploadParams = async () => {
-    const response = await apiRequest("POST", "/api/objects/upload");
+    const response = await apiRequest("POST", "/api/objects/upload") as unknown as { uploadURL: string };
     return {
       method: "PUT" as const,
       url: response.uploadURL,
@@ -138,8 +168,8 @@ export default function AuditExecutionPage() {
       await apiRequest("POST", `/api/audits/${auditId}/photos`, {
         lienPhoto: file.uploadURL,
         description: file.name,
-        latitude: position.coords.latitude.toString(),
-        longitude: position.coords.longitude.toString(),
+        latitude: position.latitude.toString(),
+        longitude: position.longitude.toString(),
       });
     }
     toast({
@@ -202,32 +232,32 @@ export default function AuditExecutionPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                  isTrackingEnabled
+                  isTracking
                     ? "bg-green-100 dark:bg-green-900"
                     : "bg-gray-100 dark:bg-gray-800"
                 }`}>
                   <Navigation className={`w-6 h-6 ${
-                    isTrackingEnabled ? "text-green-600" : "text-gray-400"
+                    isTracking ? "text-green-600" : "text-gray-400"
                   }`} />
                 </div>
                 <div>
                   <h3 className="font-semibold">Suivi GPS</h3>
                   <p className="text-sm text-muted-foreground">
-                    {isTrackingEnabled ? "Activé - Position en cours d'enregistrement" : "Désactivé"}
+                    {isTracking ? "Activé - Position en cours d'enregistrement" : "Désactivé"}
                   </p>
                   {currentPosition && (
                     <p className="text-xs text-muted-foreground font-mono mt-1">
-                      {currentPosition.coords.latitude.toFixed(6)}, {currentPosition.coords.longitude.toFixed(6)}
+                      {currentPosition.latitude.toFixed(6)}, {currentPosition.longitude.toFixed(6)}
                     </p>
                   )}
                 </div>
               </div>
               <Button
-                variant={isTrackingEnabled ? "destructive" : "default"}
-                onClick={() => setIsTrackingEnabled(!isTrackingEnabled)}
+                variant={isTracking ? "destructive" : "default"}
+                onClick={toggleTracking}
                 data-testid="button-toggle-gps"
               >
-                {isTrackingEnabled ? "Désactiver" : "Activer"}
+                {isTracking ? "Désactiver" : "Activer"}
               </Button>
             </div>
           </CardContent>

@@ -22,7 +22,6 @@ interface GPSStore {
   updatePosition: (position: GeolocationPosition) => void;
   setError: (error: string | null) => void;
   sendPositionToServer: () => Promise<void>;
-  rehydrateTracking: () => void;
 }
 
 const createGPSStore = () => create<GPSStore>()(
@@ -41,40 +40,49 @@ const createGPSStore = () => create<GPSStore>()(
           return;
         }
 
-        const watchId = navigator.geolocation.watchPosition(
-          (position) => {
-            get().updatePosition(position);
-            get().sendPositionToServer();
-          },
-          (error) => {
-            console.error("GPS error:", error);
-            let errorMessage = "Erreur GPS inconnue";
-            switch (error.code) {
-              case error.PERMISSION_DENIED:
-                errorMessage = "Permission de localisation refusée";
-                get().stopTracking();
-                break;
-              case error.POSITION_UNAVAILABLE:
-                errorMessage = "Position non disponible";
-                break;
-              case error.TIMEOUT:
-                errorMessage = "Timeout de localisation";
-                break;
+        try {
+          const watchId = navigator.geolocation.watchPosition(
+            (position) => {
+              get().updatePosition(position);
+              get().sendPositionToServer();
+            },
+            (error) => {
+              console.error("GPS error:", error);
+              let errorMessage = "Erreur GPS inconnue";
+              switch (error.code) {
+                case error.PERMISSION_DENIED:
+                  errorMessage = "Permission de localisation refusée";
+                  get().stopTracking();
+                  break;
+                case error.POSITION_UNAVAILABLE:
+                  errorMessage = "Position non disponible";
+                  break;
+                case error.TIMEOUT:
+                  errorMessage = "Timeout de localisation";
+                  break;
+              }
+              set({ error: errorMessage });
+            },
+            {
+              enableHighAccuracy: true,
+              timeout: 10000,
+              maximumAge: 0,
             }
-            set({ error: errorMessage });
-          },
-          {
-            enableHighAccuracy: true,
-            timeout: 10000,
-            maximumAge: 0,
-          }
-        );
+          );
 
-        set({ 
-          isTracking: true, 
-          watchId, 
-          error: null 
-        });
+          set({ 
+            isTracking: true, 
+            watchId, 
+            error: null 
+          });
+        } catch (error) {
+          console.error("Synchronous GPS error:", error);
+          set({ 
+            error: error instanceof Error ? error.message : "Erreur lors du démarrage du GPS",
+            isTracking: false,
+            watchId: null
+          });
+        }
       },
 
       stopTracking: () => {
@@ -163,27 +171,12 @@ const createGPSStore = () => create<GPSStore>()(
         }
       },
 
-      rehydrateTracking: () => {
-        const { isTracking, watchId } = get();
-        
-        if (isTracking && watchId === null) {
-          console.log('Restarting GPS tracking after page reload...');
-          get().startTracking();
-        }
-      },
     }),
     {
       name: 'gps-tracking-storage',
       partialize: (state) => ({
         isTracking: state.isTracking,
       }),
-      onRehydrateStorage: () => () => {
-        try {
-          useGPSStore.getState().rehydrateTracking();
-        } catch (error) {
-          console.error('Error during GPS tracking rehydration:', error);
-        }
-      },
     }
   )
 );

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/useAuth";
+import { useGPSRehydration } from "@/hooks/use-gps-rehydration";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import BootstrapAdminPage from "@/pages/bootstrap-admin";
@@ -85,6 +86,8 @@ function Router() {
 }
 
 export default function App() {
+  useGPSRehydration();
+  
   const style = {
     "--sidebar-width": "16rem",
     "--sidebar-width-icon": "3rem",
