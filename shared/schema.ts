@@ -120,10 +120,14 @@ export const operateursRelations = relations(operateurs, ({ one, many }) => ({
   sites: many(sitesAudit),
 }));
 
-export const insertOperateurSchema = createInsertSchema(operateurs).omit({
-  id: true,
-  createdAt: true,
-});
+export const insertOperateurSchema = createInsertSchema(operateurs)
+  .omit({
+    id: true,
+    createdAt: true,
+  })
+  .extend({
+    dateSignatureContrat: z.coerce.date().optional().nullable(),
+  });
 export type InsertOperateur = z.infer<typeof insertOperateurSchema>;
 export type Operateur = typeof operateurs.$inferSelect;
 
@@ -205,11 +209,15 @@ export const auditsRelations = relations(audits, ({ one, many }) => ({
   photos: many(photosAudit),
 }));
 
-export const insertAuditSchema = createInsertSchema(audits).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
+export const insertAuditSchema = createInsertSchema(audits)
+  .omit({
+    id: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    dateAudit: z.coerce.date(),
+  });
 export type InsertAudit = z.infer<typeof insertAuditSchema>;
 export type Audit = typeof audits.$inferSelect;
 
