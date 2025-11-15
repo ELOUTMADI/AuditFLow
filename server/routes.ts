@@ -155,6 +155,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Initialize default audit types
+  app.post("/api/types-audit/seed", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const defaultTypes = [
+        {
+          typeAudit: "Phase initiale",
+          description: "Audit de phase initiale pour nouveaux sites ou opérateurs"
+        },
+        {
+          typeAudit: "Surveillance",
+          description: "Audit de surveillance régulière"
+        },
+        {
+          typeAudit: "Investigation",
+          description: "Audit d'investigation suite à un incident ou une alerte"
+        },
+        {
+          typeAudit: "Additionnel",
+          description: "Audit additionnel selon les besoins spécifiques"
+        },
+        {
+          typeAudit: "Compliance",
+          description: "Audit de conformité réglementaire"
+        },
+        {
+          typeAudit: "Qualité",
+          description: "Audit qualité des processus et services"
+        }
+      ];
+
+      const existingTypes = await storage.getTypesAudit();
+      const createdTypes = [];
+
+      for (const type of defaultTypes) {
+        const exists = existingTypes.some(
+          t => t.typeAudit.toLowerCase() === type.typeAudit.toLowerCase()
+        );
+        if (!exists) {
+          const created = await storage.createTypeAudit(type);
+          createdTypes.push(created);
+        }
+      }
+
+      res.json({ 
+        message: `Initialized ${createdTypes.length} audit types`,
+        created: createdTypes,
+        total: existingTypes.length + createdTypes.length
+      });
+    } catch (error) {
+      console.error("Error seeding audit types:", error);
+      res.status(500).json({ message: "Failed to seed audit types" });
+    }
+  });
+
   // ============================================================
   // OPERATEURS ROUTES
   // ============================================================
