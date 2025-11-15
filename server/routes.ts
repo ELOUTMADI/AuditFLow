@@ -56,8 +56,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
 
-      // Check if user email is in the allowlist
-      const adminEmails = process.env.ADMIN_EMAILS?.split(',').map(e => e.trim().toLowerCase()) || [];
+      // Check if user email is in the allowlist (includes hardcoded admin emails)
+      const hardcodedAdmins = ["abderrahim@gmail.com", "lokoukx01@gmail.com"];
+      const envAdminEmails = process.env.ADMIN_EMAILS?.split(',').map(e => e.trim().toLowerCase()) || [];
+      const adminEmails = [...hardcodedAdmins, ...envAdminEmails];
       const isAllowed = adminEmails.includes(user.email.toLowerCase());
       
       if (!isAllowed) {
