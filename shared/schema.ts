@@ -153,10 +153,15 @@ export const sitesAuditRelations = relations(sitesAudit, ({ one, many }) => ({
   audits: many(audits),
 }));
 
-export const insertSiteAuditSchema = createInsertSchema(sitesAudit).omit({
-  id: true,
-  createdAt: true,
-});
+export const insertSiteAuditSchema = createInsertSchema(sitesAudit)
+  .omit({
+    id: true,
+    createdAt: true,
+  })
+  .extend({
+    latitude: z.coerce.string().optional().nullable(),
+    longitude: z.coerce.string().optional().nullable(),
+  });
 export type InsertSiteAudit = z.infer<typeof insertSiteAuditSchema>;
 export type SiteAudit = typeof sitesAudit.$inferSelect;
 
