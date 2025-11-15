@@ -49,13 +49,20 @@ export default function AuditeurHomePage() {
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-6 max-w-6xl">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl md:text-3xl font-semibold mb-2">
-            Bonjour, {user?.firstName || "Auditeur"}
-          </h1>
-          <p className="text-muted-foreground">
-            Gérez vos audits assignés et suivez votre activité
-          </p>
+        <div className="mb-6 flex items-start justify-between">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-semibold mb-2">
+              Bonjour, {user?.firstName || "Auditeur"}
+            </h1>
+            <p className="text-muted-foreground">
+              Gérez vos audits assignés et suivez votre activité
+            </p>
+          </div>
+          <Link href="/bootstrap-admin">
+            <Button variant="outline" size="sm" data-testid="link-bootstrap-admin">
+              Devenir Admin
+            </Button>
+          </Link>
         </div>
 
         {/* Stats Grid */}

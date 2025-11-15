@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
+import BootstrapAdminPage from "@/pages/bootstrap-admin";
 import AdminDashboard from "@/pages/admin/dashboard";
 import AuditeursPage from "@/pages/admin/auditeurs";
 import OperateursPage from "@/pages/admin/operateurs";
@@ -75,6 +76,7 @@ function Router() {
       <Route path="/" component={AuditeurHomePage} />
       <Route path="/auditeur" component={AuditeurHomePage} />
       <Route path="/auditeur/audit/:id" component={AuditExecutionPage} />
+      <Route path="/bootstrap-admin" component={BootstrapAdminPage} />
       <Route component={NotFound} />
     </Switch>
   );
