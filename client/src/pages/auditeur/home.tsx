@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, MapPin, Clock, CheckCircle2, AlertCircle, PlayCircle, ArrowRight } from "lucide-react";
+import { Calendar, MapPin, Clock, CheckCircle2, AlertCircle, PlayCircle, ArrowRight, User } from "lucide-react";
 import type { Audit } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -60,9 +60,9 @@ export default function AuditeurHomePage() {
                 Gérez vos audits assignés
               </p>
             </div>
-            <Link href="/bootstrap-admin">
-              <Button variant="outline" size="sm" className="hidden md:flex" data-testid="link-bootstrap-admin">
-                Admin
+            <Link href="/auditeur/profile">
+              <Button variant="outline" size="icon" className="md:hidden" data-testid="button-profile-mobile">
+                <User className="w-4 h-4" />
               </Button>
             </Link>
           </div>
