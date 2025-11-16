@@ -31,16 +31,27 @@ Preferred communication style: Simple, everyday language.
 - Inter font for primary typography, JetBrains Mono for monospace elements
 - Responsive design with mobile-first approach for auditor interfaces
 
+**Mobile-First Auditor UI:**
+- Fixed bottom navigation bar (MobileNav) for mobile devices
+- Responsive breakpoint at 768px (md:)
+- Mobile: compact cards, smaller text, pb-20 for nav clearance
+- Desktop: larger text, more spacing, pb-6 normal padding
+- Touch-friendly tap targets (minimum 44px)
+- Horizontal scrolling filter tabs
+- Responsive stat cards with click interactions
+
 **State Management:**
 - TanStack Query (React Query) for server state management and caching
 - React Hook Form with Zod validation for form handling
 - Local React state for UI-specific interactions
+- Zustand for GPS tracking state with localStorage persistence
 
 **Design Philosophy:**
 - Enterprise productivity focus inspired by Linear and Notion
 - Dual-context design: powerful desktop admin tools, streamlined mobile auditor interface
 - Data density without clutter
 - Trust and professionalism for mission-critical business operations
+- Mobile-first responsive design for field auditors
 
 ### Backend Architecture
 
@@ -51,6 +62,7 @@ Preferred communication style: Simple, everyday language.
 
 **API Structure:**
 - `/api/auth/*` - Authentication and user management endpoints
+- `/api/logout` - OIDC logout endpoint (destroys session, redirects to provider)
 - `/api/auditeurs/*` - Auditor CRUD operations and real-time positioning
 - `/api/operateurs/*` - Operator management
 - `/api/sites/*` - Audit site management
