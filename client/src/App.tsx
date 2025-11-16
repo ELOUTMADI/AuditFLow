@@ -36,6 +36,43 @@ function AdminLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
+function AdminRoutes() {
+  const style = {
+    "--sidebar-width": "16rem",
+    "--sidebar-width-icon": "3rem",
+  };
+
+  return (
+    <SidebarProvider style={style as React.CSSProperties}>
+      <Switch>
+        <Route path="/" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
+        <Route path="/admin" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
+        <Route path="/admin/auditeurs" component={() => <AdminLayout><AuditeursPage /></AdminLayout>} />
+        <Route path="/admin/types-audit" component={() => <AdminLayout><TypesAuditPage /></AdminLayout>} />
+        <Route path="/admin/operateurs" component={() => <AdminLayout><OperateursPage /></AdminLayout>} />
+        <Route path="/admin/sites" component={() => <AdminLayout><SitesPage /></AdminLayout>} />
+        <Route path="/admin/audits" component={() => <AdminLayout><AuditsPage /></AdminLayout>} />
+        <Route path="/admin/carte" component={() => <AdminLayout><CartePage /></AdminLayout>} />
+        <Route path="/admin/kilometrages" component={() => <AdminLayout><KilometragesPage /></AdminLayout>} />
+        <Route component={NotFound} />
+      </Switch>
+    </SidebarProvider>
+  );
+}
+
+function AuditeurRoutes() {
+  return (
+    <Switch>
+      <Route path="/" component={AuditeurHomePage} />
+      <Route path="/auditeur" component={AuditeurHomePage} />
+      <Route path="/auditeur/audit/:id" component={AuditExecutionPage} />
+      <Route path="/auditeur/profile" component={AuditeurProfilePage} />
+      <Route path="/bootstrap-admin" component={BootstrapAdminPage} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
 function Router() {
   const { isAuthenticated, isLoading, isAdmin } = useAuth();
 
@@ -56,52 +93,21 @@ function Router() {
     );
   }
 
-  // Administrateur routes
   if (isAdmin) {
-    return (
-      <Switch>
-        <Route path="/" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
-        <Route path="/admin" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
-        <Route path="/admin/auditeurs" component={() => <AdminLayout><AuditeursPage /></AdminLayout>} />
-        <Route path="/admin/types-audit" component={() => <AdminLayout><TypesAuditPage /></AdminLayout>} />
-        <Route path="/admin/operateurs" component={() => <AdminLayout><OperateursPage /></AdminLayout>} />
-        <Route path="/admin/sites" component={() => <AdminLayout><SitesPage /></AdminLayout>} />
-        <Route path="/admin/audits" component={() => <AdminLayout><AuditsPage /></AdminLayout>} />
-        <Route path="/admin/carte" component={() => <AdminLayout><CartePage /></AdminLayout>} />
-        <Route path="/admin/kilometrages" component={() => <AdminLayout><KilometragesPage /></AdminLayout>} />
-        <Route component={NotFound} />
-      </Switch>
-    );
+    return <AdminRoutes />;
   }
 
-  // Auditeur routes
-  return (
-    <Switch>
-      <Route path="/" component={AuditeurHomePage} />
-      <Route path="/auditeur" component={AuditeurHomePage} />
-      <Route path="/auditeur/audit/:id" component={AuditExecutionPage} />
-      <Route path="/auditeur/profile" component={AuditeurProfilePage} />
-      <Route path="/bootstrap-admin" component={BootstrapAdminPage} />
-      <Route component={NotFound} />
-    </Switch>
-  );
+  return <AuditeurRoutes />;
 }
 
 export default function App() {
   useGPSRehydration();
-  
-  const style = {
-    "--sidebar-width": "16rem",
-    "--sidebar-width-icon": "3rem",
-  };
 
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <SidebarProvider style={style as React.CSSProperties}>
-          <Router />
-          <Toaster />
-        </SidebarProvider>
+        <Router />
+        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   );
