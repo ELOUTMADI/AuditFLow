@@ -39,6 +39,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
+type AuditWithDetails = Audit & {
+  nomSite?: string;
+  typeAudit?: string;
+  nomAuditeur?: string;
+  prenomAuditeur?: string;
+};
+
 type AuditDetails = Audit & {
   photos: PhotoAudit[];
   site: SiteAudit;
@@ -52,7 +59,7 @@ export default function AuditsPage() {
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const { data: audits, isLoading } = useQuery<Audit[]>({
+  const { data: audits, isLoading } = useQuery<AuditWithDetails[]>({
     queryKey: ["/api/audits"],
   });
 
@@ -208,18 +215,20 @@ export default function AuditsPage() {
                         <div className="min-w-[130px]">
                           <div>{format(new Date(audit.dateAudit), "dd/MM/yyyy HH:mm", { locale: fr })}</div>
                           <div className="text-xs text-muted-foreground md:hidden mt-1">
-                            Site: {audit.idSiteAudit.substring(0, 8)}...
+                            {audit.nomSite || "-"}
                           </div>
                         </div>
                       </TableCell>
                       <TableCell className="max-md:hidden font-medium">
-                        Site ID: {audit.idSiteAudit.substring(0, 8)}...
+                        {audit.nomSite || "-"}
                       </TableCell>
                       <TableCell className="max-lg:hidden">
-                        Type ID: {audit.idTypeAudit.substring(0, 8)}...
+                        {audit.typeAudit || "-"}
                       </TableCell>
                       <TableCell className="max-lg:hidden">
-                        Auditeur ID: {audit.idAuditeur.substring(0, 8)}...
+                        {audit.prenomAuditeur && audit.nomAuditeur 
+                          ? `${audit.prenomAuditeur} ${audit.nomAuditeur}`
+                          : "-"}
                       </TableCell>
                       <TableCell>{getStatusBadge(audit.statutAudit)}</TableCell>
                     </TableRow>

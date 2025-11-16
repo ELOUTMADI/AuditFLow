@@ -30,6 +30,13 @@ import {
 import { db } from "./db";
 import { eq, and, gte, lte, desc } from "drizzle-orm";
 
+export type AuditWithDetails = Audit & {
+  nomSite?: string;
+  typeAudit?: string;
+  nomAuditeur?: string;
+  prenomAuditeur?: string;
+};
+
 export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
@@ -64,7 +71,7 @@ export interface IStorage {
   deleteSite(id: string): Promise<void>;
 
   // Audit operations
-  getAudits(): Promise<Audit[]>;
+  getAudits(): Promise<AuditWithDetails[]>;
   getAudit(id: string): Promise<Audit | undefined>;
   getAuditsByAuditeur(auditeurId: string): Promise<Audit[]>;
   createAudit(audit: InsertAudit): Promise<Audit>;
@@ -229,8 +236,28 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Audit operations
-  async getAudits(): Promise<Audit[]> {
-    return await db.select().from(audits);
+  async getAudits(): Promise<AuditWithDetails[]> {
+    const results = await db
+      .select({
+        audit: audits,
+        nomSite: sitesAudit.nomSite,
+        typeAudit: typesAudit.typeAudit,
+        nomAuditeur: auditeurs.nom,
+        prenomAuditeur: auditeurs.prenom,
+      })
+      .from(audits)
+      .leftJoin(sitesAudit, eq(audits.idSiteAudit, sitesAudit.id))
+      .leftJoin(typesAudit, eq(audits.idTypeAudit, typesAudit.id))
+      .leftJoin(auditeurs, eq(audits.idAuditeur, auditeurs.id))
+      .orderBy(desc(audits.dateAudit));
+
+    return results.map((row) => ({
+      ...row.audit,
+      nomSite: row.nomSite ?? undefined,
+      typeAudit: row.typeAudit ?? undefined,
+      nomAuditeur: row.nomAuditeur ?? undefined,
+      prenomAuditeur: row.prenomAuditeur ?? undefined,
+    }));
   }
 
   async getAudit(id: string): Promise<Audit | undefined> {
