@@ -32,7 +32,7 @@ import { eq, and, gte, lte, desc } from "drizzle-orm";
 
 export type AuditWithDetails = Audit & {
   nomSite?: string;
-  typeAudit?: string;
+  nomTypeAudit?: string;
   nomAuditeur?: string;
   prenomAuditeur?: string;
 };
@@ -241,7 +241,7 @@ export class DatabaseStorage implements IStorage {
       .select({
         audit: audits,
         nomSite: sitesAudit.nomSite,
-        typeAudit: typesAudit.typeAudit,
+        nomTypeAudit: typesAudit.typeAudit,
         nomAuditeur: auditeurs.nom,
         prenomAuditeur: auditeurs.prenom,
       })
@@ -254,7 +254,7 @@ export class DatabaseStorage implements IStorage {
     return results.map((row) => ({
       ...row.audit,
       nomSite: row.nomSite ?? undefined,
-      typeAudit: row.typeAudit ?? undefined,
+      nomTypeAudit: row.nomTypeAudit ?? undefined,
       nomAuditeur: row.nomAuditeur ?? undefined,
       prenomAuditeur: row.prenomAuditeur ?? undefined,
     }));

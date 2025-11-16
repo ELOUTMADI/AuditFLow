@@ -41,7 +41,7 @@ import { fr } from "date-fns/locale";
 
 type AuditWithDetails = Audit & {
   nomSite?: string;
-  typeAudit?: string;
+  nomTypeAudit?: string;
   nomAuditeur?: string;
   prenomAuditeur?: string;
 };
@@ -223,7 +223,7 @@ export default function AuditsPage() {
                         {audit.nomSite || "-"}
                       </TableCell>
                       <TableCell className="max-lg:hidden">
-                        {audit.typeAudit || "-"}
+                        {audit.nomTypeAudit || "-"}
                       </TableCell>
                       <TableCell className="max-lg:hidden">
                         {audit.prenomAuditeur && audit.nomAuditeur 
