@@ -72,6 +72,7 @@ export default function AuditExecutionPage() {
   const startAuditMutation = useMutation({
     mutationFn: async () => {
       let position = currentPosition;
+
       
       if (!position) {
         try {
@@ -183,7 +184,7 @@ export default function AuditExecutionPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-6 pb-20 md:pb-6">
+      <div className="min-h-screen bg-background p-4 md:p-6 pb-20">
         <Skeleton className="h-96 w-full max-w-2xl mx-auto rounded-xl" />
       </div>
     );
@@ -191,7 +192,7 @@ export default function AuditExecutionPage() {
 
   if (!audit) {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-6 pb-20 md:pb-6 flex items-center justify-center">
+      <div className="min-h-screen bg-background p-4 md:p-6 pb-20 flex items-center justify-center">
         <Card className="max-w-md">
           <CardContent className="p-8 md:p-12 text-center">
             <p className="text-muted-foreground">Audit non trouvé</p>
@@ -202,7 +203,7 @@ export default function AuditExecutionPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-6">
+    <div className="min-h-screen bg-background pb-20">
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl">
         {/* Header */}
         <div className="mb-4 md:mb-6">

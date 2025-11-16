@@ -47,7 +47,7 @@ export default function AuditeurHomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-6">
+    <div className="min-h-screen bg-background pb-20">
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-6xl">
         {/* Header */}
         <div className="mb-4 md:mb-6">
@@ -60,11 +60,6 @@ export default function AuditeurHomePage() {
                 Gérez vos audits assignés
               </p>
             </div>
-            <Link href="/auditeur/profile">
-              <Button variant="outline" size="icon" className="md:hidden" data-testid="button-profile-mobile">
-                <User className="w-4 h-4" />
-              </Button>
-            </Link>
           </div>
         </div>
 
