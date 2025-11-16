@@ -157,11 +157,14 @@ export default function AuditExecutionPage() {
     });
   };
 
-  const handleGetUploadParams = async () => {
+  const handleGetUploadParams = async (file: any) => {
     const response = await apiRequest("POST", "/api/objects/upload") as unknown as { uploadURL: string };
     return {
       method: "PUT" as const,
       url: response.uploadURL,
+      headers: {
+        "Content-Type": file.type || "image/jpeg",
+      },
     };
   };
 
