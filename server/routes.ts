@@ -326,6 +326,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/audits/:id/details", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const audit = await storage.getAudit(req.params.id);
+      if (!audit) {
+        return res.status(404).json({ error: "Audit not found" });
+      }
+
+      const [photos, site, typeAudit, auditeur] = await Promise.all([
+        storage.getPhotosByAudit(req.params.id),
+        storage.getSite(audit.idSiteAudit),
+        storage.getTypeAudit(audit.idTypeAudit),
+        storage.getAuditeur(audit.idAuditeur),
+      ]);
+
+      res.json({
+        ...audit,
+        photos,
+        site,
+        typeAudit,
+        auditeur,
+      });
+    } catch (error) {
+      console.error("Error fetching audit details:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.post("/api/audits", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const validated = insertAuditSchema.parse(req.body);

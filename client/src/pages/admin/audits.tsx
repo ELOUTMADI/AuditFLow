@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Search, Calendar } from "lucide-react";
+import { Plus, Search, Calendar, MapPin, FileText, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Audit, InsertAudit, Auditeur, SiteAudit, TypeAudit } from "@shared/schema";
+import type { Audit, InsertAudit, Auditeur, SiteAudit, TypeAudit, PhotoAudit } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -39,9 +39,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
+type AuditDetails = Audit & {
+  photos: PhotoAudit[];
+  site: SiteAudit;
+  typeAudit: TypeAudit;
+  auditeur: Auditeur;
+};
+
 export default function AuditsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: audits, isLoading } = useQuery<Audit[]>({
@@ -59,6 +67,26 @@ export default function AuditsPage() {
   const { data: typesAudit } = useQuery<TypeAudit[]>({
     queryKey: ["/api/types-audit"],
   });
+
+  const { data: auditDetails, isLoading: isLoadingDetails, isError: isErrorDetails } = useQuery<AuditDetails>({
+    queryKey: ["/api/audits", selectedAuditId, "details"],
+    queryFn: async ({ queryKey }) => {
+      const [_base, auditId] = queryKey;
+      if (!auditId) throw new Error("No audit ID");
+      const res = await fetch(`/api/audits/${auditId}/details`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch audit details");
+      return res.json();
+    },
+    enabled: !!selectedAuditId,
+  });
+
+  useEffect(() => {
+    return () => {
+      if (selectedAuditId) {
+        queryClient.removeQueries({ queryKey: ["/api/audits", selectedAuditId, "details"], exact: true });
+      }
+    };
+  }, [selectedAuditId]);
 
   const form = useForm<InsertAudit>({
     resolver: zodResolver(insertAuditSchema),
@@ -168,7 +196,12 @@ export default function AuditsPage() {
               </TableHeader>
               <TableBody>
                 {filteredAudits?.map((audit) => (
-                  <TableRow key={audit.id} data-testid={`row-audit-${audit.id}`}>
+                  <TableRow 
+                    key={audit.id} 
+                    data-testid={`row-audit-${audit.id}`}
+                    className="cursor-pointer hover-elevate"
+                    onClick={() => setSelectedAuditId(audit.id)}
+                  >
                     <TableCell className="font-mono text-sm">
                       {format(new Date(audit.dateAudit), "dd/MM/yyyy HH:mm", { locale: fr })}
                     </TableCell>
@@ -316,6 +349,141 @@ export default function AuditsPage() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!selectedAuditId} onOpenChange={() => setSelectedAuditId(null)}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-audit-details">
+          <DialogHeader>
+            <DialogTitle>Détails de l'audit</DialogTitle>
+            <DialogDescription>
+              Informations complètes, photos et observations
+            </DialogDescription>
+          </DialogHeader>
+          
+          {isLoadingDetails ? (
+            <div className="space-y-3" data-testid="loading-audit-details">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-40 w-full" />
+            </div>
+          ) : isErrorDetails ? (
+            <div className="text-center py-8 text-destructive" data-testid="error-audit-details">
+              <p>Erreur lors du chargement des détails de l'audit</p>
+            </div>
+          ) : auditDetails ? (
+            <div className="space-y-6" data-testid="content-audit-details">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    Date
+                  </h3>
+                  <p className="text-sm text-muted-foreground" data-testid="text-audit-date">
+                    {format(new Date(auditDetails.dateAudit), "dd/MM/yyyy à HH:mm", { locale: fr })}
+                  </p>
+                </div>
+                
+                <div className="space-y-2">
+                  <h3 className="font-semibold">Statut</h3>
+                  <div data-testid="badge-audit-status">{getStatusBadge(auditDetails.statutAudit)}</div>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="font-semibold">Auditeur</h3>
+                  <p className="text-sm text-muted-foreground" data-testid="text-audit-auditeur">
+                    {auditDetails.auditeur.prenom} {auditDetails.auditeur.nom}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="font-semibold">Type d'audit</h3>
+                  <p className="text-sm text-muted-foreground" data-testid="text-audit-type">
+                    {auditDetails.typeAudit.typeAudit}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <MapPin className="w-4 h-4" />
+                    Site
+                  </h3>
+                  <p className="text-sm text-muted-foreground" data-testid="text-audit-site">
+                    {auditDetails.site.nomSite}
+                  </p>
+                  <p className="text-xs text-muted-foreground" data-testid="text-audit-site-coords">
+                    {auditDetails.site.latitude}, {auditDetails.site.longitude}
+                  </p>
+                </div>
+
+                {auditDetails.latitude && auditDetails.longitude && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2">
+                      <MapPin className="w-4 h-4" />
+                      Position de démarrage
+                    </h3>
+                    <p className="text-xs text-muted-foreground" data-testid="text-audit-start-coords">
+                      {auditDetails.latitude}, {auditDetails.longitude}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {auditDetails.observations && (
+                <div className="space-y-2">
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <FileText className="w-4 h-4" />
+                    Observations
+                  </h3>
+                  <p className="text-sm text-muted-foreground whitespace-pre-wrap" data-testid="text-audit-observations">
+                    {auditDetails.observations}
+                  </p>
+                </div>
+              )}
+
+              {auditDetails.photos.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4" />
+                    Photos ({auditDetails.photos.length})
+                  </h3>
+                  <div className="grid grid-cols-2 gap-4" data-testid="grid-audit-photos">
+                    {auditDetails.photos.map((photo) => (
+                      <Card key={photo.id} className="overflow-hidden" data-testid={`card-photo-${photo.id}`}>
+                        <CardContent className="p-0">
+                          <div className="aspect-video bg-muted relative">
+                            <img
+                              src={photo.lienPhoto}
+                              alt={photo.description || "Photo d'audit"}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="p-3 space-y-1">
+                            {photo.description && (
+                              <p className="text-sm font-medium">{photo.description}</p>
+                            )}
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <MapPin className="w-3 h-3" />
+                              <span>{photo.latitude}, {photo.longitude}</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {format(new Date(photo.dateHeure), "dd/MM/yyyy à HH:mm", { locale: fr })}
+                            </p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {auditDetails.photos.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground" data-testid="empty-audit-photos">
+                  <ImageIcon className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                  <p>Aucune photo pour cet audit</p>
+                </div>
+              )}
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>
