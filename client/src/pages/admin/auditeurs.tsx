@@ -192,9 +192,9 @@ export default function AuditeursPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Nom</TableHead>
-                    <TableHead className="hidden md:table-cell">Courriel</TableHead>
-                    <TableHead className="hidden lg:table-cell">Téléphone</TableHead>
-                    <TableHead className="hidden lg:table-cell">Spécialité</TableHead>
+                    <TableHead className="max-md:hidden">Courriel</TableHead>
+                    <TableHead className="max-lg:hidden">Téléphone</TableHead>
+                    <TableHead className="max-lg:hidden">Spécialité</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -210,13 +210,13 @@ export default function AuditeursPage() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden md:table-cell font-mono text-sm">
+                    <TableCell className="max-md:hidden font-mono text-sm">
                       {auditeur.courriel || "-"}
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell font-mono text-sm">
+                    <TableCell className="max-lg:hidden font-mono text-sm">
                       {auditeur.telephone || "-"}
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell">{auditeur.specialite || "-"}</TableCell>
+                    <TableCell className="max-lg:hidden">{auditeur.specialite || "-"}</TableCell>
                     <TableCell>{getStatusBadge(auditeur.statut)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">

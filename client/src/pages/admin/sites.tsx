@@ -183,9 +183,9 @@ export default function SitesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Nom du site</TableHead>
-                    <TableHead className="hidden md:table-cell">Adresse</TableHead>
-                    <TableHead className="hidden lg:table-cell">Province</TableHead>
-                    <TableHead className="hidden lg:table-cell">Coordonnées GPS</TableHead>
+                    <TableHead className="max-md:hidden">Adresse</TableHead>
+                    <TableHead className="max-lg:hidden">Province</TableHead>
+                    <TableHead className="max-lg:hidden">Coordonnées GPS</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -200,9 +200,9 @@ export default function SitesPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell">{site.adresse || "-"}</TableCell>
-                      <TableCell className="hidden lg:table-cell">{site.province || "-"}</TableCell>
-                      <TableCell className="hidden lg:table-cell font-mono text-sm">
+                      <TableCell className="max-md:hidden">{site.adresse || "-"}</TableCell>
+                      <TableCell className="max-lg:hidden">{site.province || "-"}</TableCell>
+                      <TableCell className="max-lg:hidden font-mono text-sm">
                         {site.latitude && site.longitude ? (
                           <span className="flex items-center gap-1">
                             <MapPin className="w-3 h-3" />

@@ -187,10 +187,10 @@ export default function OperateursPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Nom</TableHead>
-                    <TableHead className="hidden md:table-cell">Province</TableHead>
-                    <TableHead className="hidden lg:table-cell">Courriel</TableHead>
-                    <TableHead className="hidden lg:table-cell">Téléphone</TableHead>
-                    <TableHead className="hidden lg:table-cell">Date Contrat</TableHead>
+                    <TableHead className="max-md:hidden">Province</TableHead>
+                    <TableHead className="max-lg:hidden">Courriel</TableHead>
+                    <TableHead className="max-lg:hidden">Téléphone</TableHead>
+                    <TableHead className="max-lg:hidden">Date Contrat</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -205,10 +205,10 @@ export default function OperateursPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell">{operateur.province || "-"}</TableCell>
-                      <TableCell className="hidden lg:table-cell font-mono text-sm">{operateur.courriel || "-"}</TableCell>
-                      <TableCell className="hidden lg:table-cell font-mono text-sm">{operateur.telephone || "-"}</TableCell>
-                      <TableCell className="hidden lg:table-cell font-mono text-sm">
+                      <TableCell className="max-md:hidden">{operateur.province || "-"}</TableCell>
+                      <TableCell className="max-lg:hidden font-mono text-sm">{operateur.courriel || "-"}</TableCell>
+                      <TableCell className="max-lg:hidden font-mono text-sm">{operateur.telephone || "-"}</TableCell>
+                      <TableCell className="max-lg:hidden font-mono text-sm">
                         {operateur.dateSignatureContrat
                           ? format(new Date(operateur.dateSignatureContrat), "dd/MM/yyyy", { locale: fr })
                           : "-"}

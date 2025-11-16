@@ -190,9 +190,9 @@ export default function AuditsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
-                    <TableHead className="hidden md:table-cell">Site</TableHead>
-                    <TableHead className="hidden lg:table-cell">Type</TableHead>
-                    <TableHead className="hidden lg:table-cell">Auditeur</TableHead>
+                    <TableHead className="max-md:hidden">Site</TableHead>
+                    <TableHead className="max-lg:hidden">Type</TableHead>
+                    <TableHead className="max-lg:hidden">Auditeur</TableHead>
                     <TableHead>Statut</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -212,13 +212,13 @@ export default function AuditsPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell font-medium">
+                      <TableCell className="max-md:hidden font-medium">
                         Site ID: {audit.idSiteAudit.substring(0, 8)}...
                       </TableCell>
-                      <TableCell className="hidden lg:table-cell">
+                      <TableCell className="max-lg:hidden">
                         Type ID: {audit.idTypeAudit.substring(0, 8)}...
                       </TableCell>
-                      <TableCell className="hidden lg:table-cell">
+                      <TableCell className="max-lg:hidden">
                         Auditeur ID: {audit.idAuditeur.substring(0, 8)}...
                       </TableCell>
                       <TableCell>{getStatusBadge(audit.statutAudit)}</TableCell>

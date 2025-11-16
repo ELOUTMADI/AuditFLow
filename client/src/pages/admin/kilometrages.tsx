@@ -155,7 +155,7 @@ export default function KilometragesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Période</TableHead>
-                    <TableHead className="hidden md:table-cell">Auditeur</TableHead>
+                    <TableHead className="max-md:hidden">Auditeur</TableHead>
                     <TableHead className="text-right">Distance (km)</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -170,7 +170,7 @@ export default function KilometragesPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell font-medium">
+                      <TableCell className="max-md:hidden font-medium">
                         Auditeur ID: {km.idAuditeur.substring(0, 8)}...
                       </TableCell>
                       <TableCell className="text-right font-mono font-semibold">
