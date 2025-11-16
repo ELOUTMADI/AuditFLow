@@ -20,6 +20,7 @@ import CartePage from "@/pages/admin/carte";
 import KilometragesPage from "@/pages/admin/kilometrages";
 import AuditeurHomePage from "@/pages/auditeur/home";
 import AuditExecutionPage from "@/pages/auditeur/audit-execution";
+import AuditeurProfilePage from "@/pages/auditeur/profile";
 
 function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -79,6 +80,7 @@ function Router() {
       <Route path="/" component={AuditeurHomePage} />
       <Route path="/auditeur" component={AuditeurHomePage} />
       <Route path="/auditeur/audit/:id" component={AuditExecutionPage} />
+      <Route path="/auditeur/profile" component={AuditeurProfilePage} />
       <Route path="/bootstrap-admin" component={BootstrapAdminPage} />
       <Route component={NotFound} />
     </Switch>

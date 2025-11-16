@@ -4,12 +4,13 @@ import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, MapPin, Clock, CheckCircle2, AlertCircle } from "lucide-react";
+import { Calendar, MapPin, Clock, CheckCircle2, AlertCircle, PlayCircle, ArrowRight } from "lucide-react";
 import type { Audit } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { MobileNav } from "@/components/auditeur/mobile-nav";
 
 export default function AuditeurHomePage() {
   const { user } = useAuth();
@@ -46,66 +47,80 @@ export default function AuditeurHomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-6 max-w-6xl">
+    <div className="min-h-screen bg-background pb-20 md:pb-6">
+      <div className="container mx-auto px-4 py-4 md:py-6 max-w-6xl">
         {/* Header */}
-        <div className="mb-6 flex items-start justify-between">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-semibold mb-2">
-              Bonjour, {user?.firstName || "Auditeur"}
-            </h1>
-            <p className="text-muted-foreground">
-              Gérez vos audits assignés et suivez votre activité
-            </p>
+        <div className="mb-4 md:mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h1 className="text-2xl md:text-3xl font-semibold mb-1">
+                Bonjour, {user?.firstName || "Auditeur"} 👋
+              </h1>
+              <p className="text-sm md:text-base text-muted-foreground">
+                Gérez vos audits assignés
+              </p>
+            </div>
+            <Link href="/bootstrap-admin">
+              <Button variant="outline" size="sm" className="hidden md:flex" data-testid="link-bootstrap-admin">
+                Admin
+              </Button>
+            </Link>
           </div>
-          <Link href="/bootstrap-admin">
-            <Button variant="outline" size="sm" data-testid="link-bootstrap-admin">
-              Devenir Admin
-            </Button>
-          </Link>
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <Card className="hover-elevate cursor-pointer" onClick={() => setFilter("planifie")}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                À réaliser
-              </CardTitle>
-              <Calendar className="w-5 h-5 text-blue-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{stats.planifies}</div>
+        <div className="grid grid-cols-3 gap-2 md:gap-4 mb-4 md:mb-6">
+          <Card 
+            className="hover-elevate active-elevate-2 cursor-pointer transition-all" 
+            onClick={() => setFilter("planifie")}
+            data-testid="card-stat-planifies"
+          >
+            <CardContent className="p-3 md:p-6">
+              <div className="flex flex-col gap-1 md:gap-2">
+                <Calendar className="w-4 h-4 md:w-5 md:h-5 text-primary mb-1" />
+                <div className="text-xl md:text-3xl font-bold">{stats.planifies}</div>
+                <div className="text-[10px] md:text-sm text-muted-foreground font-medium">
+                  À réaliser
+                </div>
+              </div>
             </CardContent>
           </Card>
 
-          <Card className="hover-elevate cursor-pointer" onClick={() => setFilter("en_cours")}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                En cours
-              </CardTitle>
-              <Clock className="w-5 h-5 text-amber-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{stats.enCours}</div>
+          <Card 
+            className="hover-elevate active-elevate-2 cursor-pointer transition-all" 
+            onClick={() => setFilter("en_cours")}
+            data-testid="card-stat-en-cours"
+          >
+            <CardContent className="p-3 md:p-6">
+              <div className="flex flex-col gap-1 md:gap-2">
+                <Clock className="w-4 h-4 md:w-5 md:h-5 text-amber-600 mb-1" />
+                <div className="text-xl md:text-3xl font-bold">{stats.enCours}</div>
+                <div className="text-[10px] md:text-sm text-muted-foreground font-medium">
+                  En cours
+                </div>
+              </div>
             </CardContent>
           </Card>
 
-          <Card className="hover-elevate cursor-pointer" onClick={() => setFilter("realise")}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                Réalisés
-              </CardTitle>
-              <CheckCircle2 className="w-5 h-5 text-green-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{stats.realises}</div>
+          <Card 
+            className="hover-elevate active-elevate-2 cursor-pointer transition-all" 
+            onClick={() => setFilter("realise")}
+            data-testid="card-stat-realises"
+          >
+            <CardContent className="p-3 md:p-6">
+              <div className="flex flex-col gap-1 md:gap-2">
+                <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5 text-green-600 mb-1" />
+                <div className="text-xl md:text-3xl font-bold">{stats.realises}</div>
+                <div className="text-[10px] md:text-sm text-muted-foreground font-medium">
+                  Réalisés
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
           {[
             { value: "tous", label: "Tous" },
             { value: "planifie", label: "Planifiés" },
@@ -116,6 +131,7 @@ export default function AuditeurHomePage() {
               key={tab.value}
               variant={filter === tab.value ? "default" : "outline"}
               size="sm"
+              className="whitespace-nowrap"
               onClick={() => setFilter(tab.value)}
               data-testid={`filter-${tab.value}`}
             >
@@ -128,88 +144,98 @@ export default function AuditeurHomePage() {
         <div className="space-y-3">
           {isLoading ? (
             [...Array(3)].map((_, i) => (
-              <Skeleton key={i} className="h-32 w-full" />
+              <Skeleton key={i} className="h-32 w-full rounded-xl" />
             ))
           ) : filteredAudits && filteredAudits.length > 0 ? (
             filteredAudits.map((audit) => (
-              <Card key={audit.id} className="hover-elevate" data-testid={`card-audit-${audit.id}`}>
-                <CardContent className="p-4 md:p-6">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2 mb-1">
-                            {getStatusBadge(audit.statutAudit)}
-                            {isPast(audit.dateAudit) && audit.statutAudit === "planifie" && (
-                              <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
-                                <AlertCircle className="w-3 h-3 mr-1" />
-                                En retard
-                              </Badge>
-                            )}
-                          </div>
-                          <h3 className="font-semibold">
-                            Site: {audit.idSiteAudit.substring(0, 12)}...
-                          </h3>
+              <Card key={audit.id} className="hover-elevate active-elevate-2 overflow-hidden" data-testid={`card-audit-${audit.id}`}>
+                <CardContent className="p-0">
+                  <div className="p-4 md:p-5">
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
+                          {getStatusBadge(audit.statutAudit)}
+                          {isPast(audit.dateAudit) && audit.statutAudit === "planifie" && (
+                            <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                              <AlertCircle className="w-3 h-3 mr-1" />
+                              En retard
+                            </Badge>
+                          )}
                         </div>
+                        <h3 className="font-semibold text-base md:text-lg truncate">
+                          Site: {audit.idSiteAudit.substring(0, 20)}...
+                        </h3>
                       </div>
-
-                      <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1">
-                          <Calendar className="w-4 h-4" />
-                          <span className="font-mono">
-                            {format(new Date(audit.dateAudit), "dd/MM/yyyy HH:mm", { locale: fr })}
-                          </span>
-                        </div>
-                        {audit.latitude && audit.longitude && (
-                          <div className="flex items-center gap-1">
-                            <MapPin className="w-4 h-4" />
-                            <span className="font-mono text-xs">
-                              {audit.latitude}, {audit.longitude}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      {audit.observations && (
-                        <p className="text-sm text-muted-foreground line-clamp-2">
-                          {audit.observations}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex gap-2">
+                      
                       {audit.statutAudit === "planifie" && (
                         <Link href={`/auditeur/audit/${audit.id}`}>
-                          <Button data-testid={`button-start-audit-${audit.id}`}>
-                            Commencer l'audit
+                          <Button 
+                            size="sm" 
+                            className="shrink-0"
+                            data-testid={`button-start-audit-${audit.id}`}
+                          >
+                            <PlayCircle className="w-4 h-4 mr-1" />
+                            Démarrer
                           </Button>
                         </Link>
                       )}
                       {audit.statutAudit === "en_cours" && (
                         <Link href={`/auditeur/audit/${audit.id}`}>
-                          <Button variant="outline" data-testid={`button-continue-audit-${audit.id}`}>
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            className="shrink-0"
+                            data-testid={`button-continue-audit-${audit.id}`}
+                          >
                             Continuer
+                            <ArrowRight className="w-4 h-4 ml-1" />
                           </Button>
                         </Link>
                       )}
                     </div>
+
+                    <div className="flex flex-col gap-2 text-sm">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Calendar className="w-4 h-4 shrink-0" />
+                        <span className="font-mono text-xs md:text-sm">
+                          {format(new Date(audit.dateAudit), "dd/MM/yyyy à HH:mm", { locale: fr })}
+                        </span>
+                      </div>
+                      
+                      {audit.latitude && audit.longitude && (
+                        <div className="flex items-center gap-2 text-muted-foreground">
+                          <MapPin className="w-4 h-4 shrink-0" />
+                          <span className="font-mono text-xs truncate">
+                            {parseFloat(audit.latitude).toFixed(6)}, {parseFloat(audit.longitude).toFixed(6)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {audit.observations && (
+                      <p className="text-sm text-muted-foreground line-clamp-2 mt-3 pt-3 border-t">
+                        {audit.observations}
+                      </p>
+                    )}
                   </div>
                 </CardContent>
               </Card>
             ))
           ) : (
             <Card>
-              <CardContent className="p-12 text-center">
+              <CardContent className="p-8 md:p-12 text-center">
                 <Calendar className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
                 <h3 className="text-lg font-semibold mb-2">Aucun audit</h3>
-                <p className="text-muted-foreground">
-                  Vous n'avez pas d'audits {filter !== "tous" && `"${filter}"`} pour le moment
+                <p className="text-sm md:text-base text-muted-foreground">
+                  Vous n'avez pas d'audits {filter !== "tous" && filter} pour le moment
                 </p>
               </CardContent>
             </Card>
           )}
         </div>
       </div>
+      
+      <MobileNav />
     </div>
   );
 }

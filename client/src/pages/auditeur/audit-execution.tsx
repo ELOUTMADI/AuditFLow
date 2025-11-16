@@ -8,13 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Audit } from "@shared/schema";
-import { MapPin, Camera, Navigation, Check, ArrowLeft } from "lucide-react";
+import { MapPin, Camera, Navigation, Check, ArrowLeft, Save, Play } from "lucide-react";
 import { ObjectUploader } from "@/components/ObjectUploader";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useGPSStore } from "@/stores/gps-store";
+import { MobileNav } from "@/components/auditeur/mobile-nav";
 
 export default function AuditExecutionPage() {
   const [, params] = useRoute("/auditeur/audit/:id");
@@ -136,13 +137,15 @@ export default function AuditExecutionPage() {
     },
   });
 
-  const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> => {
+  const getCurrentPosition = (): Promise<{ latitude: number; longitude: number; accuracy: number; timestamp: number }> => {
     return new Promise((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           resolve({
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+            timestamp: position.timestamp,
           });
         },
         reject,
@@ -180,17 +183,17 @@ export default function AuditExecutionPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background p-6">
-        <Skeleton className="h-96 w-full max-w-2xl mx-auto" />
+      <div className="min-h-screen bg-background p-4 md:p-6 pb-20 md:pb-6">
+        <Skeleton className="h-96 w-full max-w-2xl mx-auto rounded-xl" />
       </div>
     );
   }
 
   if (!audit) {
     return (
-      <div className="min-h-screen bg-background p-6 flex items-center justify-center">
+      <div className="min-h-screen bg-background p-4 md:p-6 pb-20 md:pb-6 flex items-center justify-center">
         <Card className="max-w-md">
-          <CardContent className="p-12 text-center">
+          <CardContent className="p-8 md:p-12 text-center">
             <p className="text-muted-foreground">Audit non trouvé</p>
           </CardContent>
         </Card>
@@ -199,20 +202,25 @@ export default function AuditExecutionPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-6 max-w-3xl">
+    <div className="min-h-screen bg-background pb-20 md:pb-6">
+      <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl">
         {/* Header */}
-        <div className="mb-6">
+        <div className="mb-4 md:mb-6">
           <Link href="/auditeur">
-            <Button variant="ghost" size="sm" className="mb-4">
+            <Button variant="ghost" size="sm" className="mb-3 md:mb-4 -ml-2" data-testid="button-back">
               <ArrowLeft className="w-4 h-4 mr-2" />
               Retour
             </Button>
           </Link>
-          <div className="flex items-center justify-between mb-2">
-            <h1 className="text-2xl md:text-3xl font-semibold">
-              Exécution d'audit
-            </h1>
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl md:text-2xl font-semibold mb-1">
+                Exécution d'audit
+              </h1>
+              <p className="text-xs md:text-sm text-muted-foreground font-mono">
+                {format(new Date(audit.dateAudit), "dd MMM yyyy 'à' HH:mm", { locale: fr })}
+              </p>
+            </div>
             <Badge className={
               audit.statutAudit === "planifie"
                 ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
@@ -221,32 +229,29 @@ export default function AuditExecutionPage() {
               {audit.statutAudit === "planifie" ? "Planifié" : "En cours"}
             </Badge>
           </div>
-          <p className="text-muted-foreground font-mono text-sm">
-            {format(new Date(audit.dateAudit), "dd MMMM yyyy 'à' HH:mm", { locale: fr })}
-          </p>
         </div>
 
         {/* GPS Tracking Toggle */}
-        <Card className="mb-6">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
+        <Card className="mb-4 md:mb-6">
+          <CardContent className="p-4 md:p-6">
+            <div className="flex items-start md:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 flex-1 min-w-0">
+                <div className={`w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center shrink-0 ${
                   isTracking
                     ? "bg-green-100 dark:bg-green-900"
-                    : "bg-gray-100 dark:bg-gray-800"
+                    : "bg-muted"
                 }`}>
-                  <Navigation className={`w-6 h-6 ${
-                    isTracking ? "text-green-600" : "text-gray-400"
+                  <Navigation className={`w-5 h-5 md:w-6 md:h-6 ${
+                    isTracking ? "text-green-600" : "text-muted-foreground"
                   }`} />
                 </div>
-                <div>
-                  <h3 className="font-semibold">Suivi GPS</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {isTracking ? "Activé - Position en cours d'enregistrement" : "Désactivé"}
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold text-sm md:text-base">Suivi GPS</h3>
+                  <p className="text-xs md:text-sm text-muted-foreground">
+                    {isTracking ? "Position enregistrée" : "Désactivé"}
                   </p>
                   {currentPosition && (
-                    <p className="text-xs text-muted-foreground font-mono mt-1">
+                    <p className="text-[10px] md:text-xs text-muted-foreground font-mono mt-1 truncate">
                       {currentPosition.latitude.toFixed(6)}, {currentPosition.longitude.toFixed(6)}
                     </p>
                   )}
@@ -254,10 +259,12 @@ export default function AuditExecutionPage() {
               </div>
               <Button
                 variant={isTracking ? "destructive" : "default"}
+                size="sm"
                 onClick={toggleTracking}
+                className="shrink-0"
                 data-testid="button-toggle-gps"
               >
-                {isTracking ? "Désactiver" : "Activer"}
+                {isTracking ? "Stop" : "Activer"}
               </Button>
             </div>
           </CardContent>
@@ -265,85 +272,93 @@ export default function AuditExecutionPage() {
 
         {/* Start Audit Button */}
         {audit.statutAudit === "planifie" && (
-          <Card className="mb-6">
-            <CardContent className="p-6">
+          <Card className="mb-4 md:mb-6 border-primary/20 bg-primary/5">
+            <CardContent className="p-4 md:p-6">
               <Button
-                className="w-full"
+                className="w-full h-auto py-3 md:py-4"
                 size="lg"
                 onClick={() => startAuditMutation.mutate()}
                 disabled={startAuditMutation.isPending}
                 data-testid="button-start-audit"
               >
-                <MapPin className="w-5 h-5 mr-2" />
-                Démarrer l'audit (Capturer position GPS)
+                <Play className="w-5 h-5 mr-2" />
+                <span className="text-sm md:text-base">Démarrer l'audit</span>
               </Button>
+              <p className="text-xs text-center text-muted-foreground mt-2">
+                Votre position GPS sera capturée automatiquement
+              </p>
             </CardContent>
           </Card>
         )}
 
         {/* Photo Upload */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
+        <Card className="mb-4 md:mb-6">
+          <CardHeader className="p-4 md:p-6">
+            <CardTitle className="text-base md:text-lg flex items-center gap-2">
               <Camera className="w-5 h-5" />
               Photos (1-10 JPEG)
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 md:p-6 md:pt-0">
             <ObjectUploader
               maxNumberOfFiles={10}
               onGetUploadParameters={handleGetUploadParams}
               onComplete={handleUploadComplete}
               variant="outline"
-              buttonClassName="w-full"
+              buttonClassName="w-full h-auto py-3"
             >
               <Camera className="w-4 h-4 mr-2" />
-              Télécharger des photos
+              <span className="text-sm md:text-base">Ajouter des photos</span>
             </ObjectUploader>
           </CardContent>
         </Card>
 
         {/* Observations */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="text-lg">Observations</CardTitle>
+        <Card className="mb-4 md:mb-6">
+          <CardHeader className="p-4 md:p-6">
+            <CardTitle className="text-base md:text-lg">Observations</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="p-4 pt-0 md:p-6 md:pt-0 space-y-3 md:space-y-4">
             <Textarea
               placeholder="Notez vos observations sur l'audit..."
               value={observations}
               onChange={(e) => setObservations(e.target.value)}
-              rows={6}
+              rows={5}
+              className="resize-none text-sm md:text-base"
               data-testid="input-observations"
             />
             <Button
               onClick={() => updateObservationsMutation.mutate(observations)}
               disabled={updateObservationsMutation.isPending}
+              className="w-full md:w-auto"
               data-testid="button-save-observations"
             >
-              Enregistrer les observations
+              <Save className="w-4 h-4 mr-2" />
+              Enregistrer
             </Button>
           </CardContent>
         </Card>
 
         {/* Complete Audit */}
         {audit.statutAudit === "en_cours" && (
-          <Card>
-            <CardContent className="p-6">
+          <Card className="border-green-200 dark:border-green-900 bg-green-50/50 dark:bg-green-950/20">
+            <CardContent className="p-4 md:p-6">
               <Button
-                className="w-full"
+                className="w-full h-auto py-3 md:py-4 bg-green-600 hover:bg-green-700"
                 size="lg"
                 onClick={() => completeAuditMutation.mutate()}
                 disabled={completeAuditMutation.isPending}
                 data-testid="button-complete-audit"
               >
                 <Check className="w-5 h-5 mr-2" />
-                Terminer l'audit
+                <span className="text-sm md:text-base font-semibold">Terminer l'audit</span>
               </Button>
             </CardContent>
           </Card>
         )}
       </div>
+      
+      <MobileNav />
     </div>
   );
 }
