@@ -142,10 +142,10 @@ export default function AuditsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold mb-2">Audits</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Audits</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
             Créez et gérez les audits assignés aux auditeurs
           </p>
         </div>
@@ -155,6 +155,7 @@ export default function AuditsPage() {
             setIsDialogOpen(true);
           }}
           data-testid="button-create-audit"
+          className="w-full sm:w-auto"
         >
           <Plus className="w-4 h-4 mr-2" />
           Nouvel Audit
@@ -184,41 +185,48 @@ export default function AuditsPage() {
               ))}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Site</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Auditeur</TableHead>
-                  <TableHead>Statut</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredAudits?.map((audit) => (
-                  <TableRow 
-                    key={audit.id} 
-                    data-testid={`row-audit-${audit.id}`}
-                    className="cursor-pointer hover-elevate"
-                    onClick={() => setSelectedAuditId(audit.id)}
-                  >
-                    <TableCell className="font-mono text-sm">
-                      {format(new Date(audit.dateAudit), "dd/MM/yyyy HH:mm", { locale: fr })}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      Site ID: {audit.idSiteAudit.substring(0, 8)}...
-                    </TableCell>
-                    <TableCell>
-                      Type ID: {audit.idTypeAudit.substring(0, 8)}...
-                    </TableCell>
-                    <TableCell>
-                      Auditeur ID: {audit.idAuditeur.substring(0, 8)}...
-                    </TableCell>
-                    <TableCell>{getStatusBadge(audit.statutAudit)}</TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="hidden md:table-cell">Site</TableHead>
+                    <TableHead className="hidden lg:table-cell">Type</TableHead>
+                    <TableHead className="hidden lg:table-cell">Auditeur</TableHead>
+                    <TableHead>Statut</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredAudits?.map((audit) => (
+                    <TableRow 
+                      key={audit.id} 
+                      data-testid={`row-audit-${audit.id}`}
+                      className="cursor-pointer hover-elevate"
+                      onClick={() => setSelectedAuditId(audit.id)}
+                    >
+                      <TableCell className="font-mono text-sm">
+                        <div className="min-w-[130px]">
+                          <div>{format(new Date(audit.dateAudit), "dd/MM/yyyy HH:mm", { locale: fr })}</div>
+                          <div className="text-xs text-muted-foreground md:hidden mt-1">
+                            Site: {audit.idSiteAudit.substring(0, 8)}...
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell font-medium">
+                        Site ID: {audit.idSiteAudit.substring(0, 8)}...
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell">
+                        Type ID: {audit.idTypeAudit.substring(0, 8)}...
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell">
+                        Auditeur ID: {audit.idAuditeur.substring(0, 8)}...
+                      </TableCell>
+                      <TableCell>{getStatusBadge(audit.statutAudit)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>

@@ -143,10 +143,10 @@ export default function AuditeursPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold mb-2">Auditeurs</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Auditeurs</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
             Gérez les auditeurs et leurs informations
           </p>
         </div>
@@ -157,6 +157,7 @@ export default function AuditeursPage() {
             setIsDialogOpen(true);
           }}
           data-testid="button-add-auditeur"
+          className="w-full sm:w-auto"
         >
           <Plus className="w-4 h-4 mr-2" />
           Nouvel Auditeur
@@ -186,30 +187,36 @@ export default function AuditeursPage() {
               ))}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nom</TableHead>
-                  <TableHead>Courriel</TableHead>
-                  <TableHead>Téléphone</TableHead>
-                  <TableHead>Spécialité</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nom</TableHead>
+                    <TableHead className="hidden md:table-cell">Courriel</TableHead>
+                    <TableHead className="hidden lg:table-cell">Téléphone</TableHead>
+                    <TableHead className="hidden lg:table-cell">Spécialité</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                 {filteredAuditeurs?.map((auditeur) => (
                   <TableRow key={auditeur.id} data-testid={`row-auditeur-${auditeur.id}`}>
                     <TableCell className="font-medium">
-                      {auditeur.prenom} {auditeur.nom}
+                      <div className="min-w-[120px]">
+                        <div>{auditeur.prenom} {auditeur.nom}</div>
+                        <div className="text-xs text-muted-foreground md:hidden mt-1">
+                          {auditeur.courriel || "-"}
+                        </div>
+                      </div>
                     </TableCell>
-                    <TableCell className="font-mono text-sm">
+                    <TableCell className="hidden md:table-cell font-mono text-sm">
                       {auditeur.courriel || "-"}
                     </TableCell>
-                    <TableCell className="font-mono text-sm">
+                    <TableCell className="hidden lg:table-cell font-mono text-sm">
                       {auditeur.telephone || "-"}
                     </TableCell>
-                    <TableCell>{auditeur.specialite || "-"}</TableCell>
+                    <TableCell className="hidden lg:table-cell">{auditeur.specialite || "-"}</TableCell>
                     <TableCell>{getStatusBadge(auditeur.statut)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -237,8 +244,9 @@ export default function AuditeursPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-              </TableBody>
-            </Table>
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>

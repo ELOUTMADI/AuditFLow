@@ -54,13 +54,13 @@ export default function KilometragesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold mb-2">Kilométrages</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Kilométrages</h1>
+        <p className="text-sm sm:text-base text-muted-foreground">
           Consultez les distances parcourues par les auditeurs
         </p>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -115,9 +115,9 @@ export default function KilometragesPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
             <Select value={selectedAuditeur} onValueChange={setSelectedAuditeur}>
-              <SelectTrigger className="w-[240px]" data-testid="select-auditeur-filter">
+              <SelectTrigger className="w-full sm:w-[240px]" data-testid="select-auditeur-filter">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -131,7 +131,7 @@ export default function KilometragesPage() {
             </Select>
 
             <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-              <SelectTrigger className="w-[180px]" data-testid="select-period-filter">
+              <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-period-filter">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -150,37 +150,44 @@ export default function KilometragesPage() {
               ))}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Période</TableHead>
-                  <TableHead>Auditeur</TableHead>
-                  <TableHead className="text-right">Distance (km)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {kilometrages?.map((km) => (
-                  <TableRow key={km.id} data-testid={`row-kilometrage-${km.id}`}>
-                    <TableCell className="font-mono text-sm">
-                      {getPeriodLabel(km)}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      Auditeur ID: {km.idAuditeur.substring(0, 8)}...
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-semibold">
-                      {parseFloat(km.distanceTotale).toFixed(2)} km
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {!kilometrages || kilometrages.length === 0 && (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                      Aucun kilométrage enregistré pour cette période
-                    </TableCell>
+                    <TableHead>Période</TableHead>
+                    <TableHead className="hidden md:table-cell">Auditeur</TableHead>
+                    <TableHead className="text-right">Distance (km)</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {kilometrages?.map((km) => (
+                    <TableRow key={km.id} data-testid={`row-kilometrage-${km.id}`}>
+                      <TableCell className="font-mono text-sm">
+                        <div className="min-w-[100px]">
+                          <div>{getPeriodLabel(km)}</div>
+                          <div className="text-xs text-muted-foreground md:hidden mt-1">
+                            Auditeur: {km.idAuditeur.substring(0, 8)}...
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell font-medium">
+                        Auditeur ID: {km.idAuditeur.substring(0, 8)}...
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold">
+                        {parseFloat(km.distanceTotale).toFixed(2)} km
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {!kilometrages || kilometrages.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                        Aucun kilométrage enregistré pour cette période
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>

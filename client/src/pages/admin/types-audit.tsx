@@ -81,19 +81,20 @@ export default function TypesAuditPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Types d'Audit</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold">Types d'Audit</h1>
+          <p className="text-sm sm:text-base text-muted-foreground mt-1">
             Gérer les différents types d'audit disponibles
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <Button
             variant="outline"
             onClick={() => seedMutation.mutate()}
             disabled={seedMutation.isPending}
             data-testid="button-seed-types"
+            className="w-full sm:w-auto"
           >
             {seedMutation.isPending ? (
               <>
@@ -109,7 +110,7 @@ export default function TypesAuditPage() {
           </Button>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button data-testid="button-add-type">
+              <Button data-testid="button-add-type" className="w-full sm:w-auto">
                 <Plus className="mr-2 h-4 w-4" />
                 Ajouter un type
               </Button>

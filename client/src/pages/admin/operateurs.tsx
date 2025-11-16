@@ -138,10 +138,10 @@ export default function OperateursPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold mb-2">Opérateurs</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Opérateurs</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
             Gérez les opérateurs et leurs sites
           </p>
         </div>
@@ -152,6 +152,7 @@ export default function OperateursPage() {
             setIsDialogOpen(true);
           }}
           data-testid="button-add-operateur"
+          className="w-full sm:w-auto"
         >
           <Plus className="w-4 h-4 mr-2" />
           Nouvel Opérateur
@@ -181,57 +182,66 @@ export default function OperateursPage() {
               ))}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nom</TableHead>
-                  <TableHead>Province</TableHead>
-                  <TableHead>Courriel</TableHead>
-                  <TableHead>Téléphone</TableHead>
-                  <TableHead>Date Contrat</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredOperateurs?.map((operateur) => (
-                  <TableRow key={operateur.id} data-testid={`row-operateur-${operateur.id}`}>
-                    <TableCell className="font-medium">{operateur.nomOperateur}</TableCell>
-                    <TableCell>{operateur.province || "-"}</TableCell>
-                    <TableCell className="font-mono text-sm">{operateur.courriel || "-"}</TableCell>
-                    <TableCell className="font-mono text-sm">{operateur.telephone || "-"}</TableCell>
-                    <TableCell className="font-mono text-sm">
-                      {operateur.dateSignatureContrat
-                        ? format(new Date(operateur.dateSignatureContrat), "dd/MM/yyyy", { locale: fr })
-                        : "-"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleEdit(operateur)}
-                          data-testid={`button-edit-operateur-${operateur.id}`}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            if (confirm("Êtes-vous sûr de vouloir supprimer cet opérateur ?")) {
-                              deleteMutation.mutate(operateur.id);
-                            }
-                          }}
-                          data-testid={`button-delete-operateur-${operateur.id}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nom</TableHead>
+                    <TableHead className="hidden md:table-cell">Province</TableHead>
+                    <TableHead className="hidden lg:table-cell">Courriel</TableHead>
+                    <TableHead className="hidden lg:table-cell">Téléphone</TableHead>
+                    <TableHead className="hidden lg:table-cell">Date Contrat</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredOperateurs?.map((operateur) => (
+                    <TableRow key={operateur.id} data-testid={`row-operateur-${operateur.id}`}>
+                      <TableCell className="font-medium">
+                        <div className="min-w-[120px]">
+                          <div>{operateur.nomOperateur}</div>
+                          <div className="text-xs text-muted-foreground md:hidden mt-1">
+                            {operateur.province || "-"}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{operateur.province || "-"}</TableCell>
+                      <TableCell className="hidden lg:table-cell font-mono text-sm">{operateur.courriel || "-"}</TableCell>
+                      <TableCell className="hidden lg:table-cell font-mono text-sm">{operateur.telephone || "-"}</TableCell>
+                      <TableCell className="hidden lg:table-cell font-mono text-sm">
+                        {operateur.dateSignatureContrat
+                          ? format(new Date(operateur.dateSignatureContrat), "dd/MM/yyyy", { locale: fr })
+                          : "-"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(operateur)}
+                            data-testid={`button-edit-operateur-${operateur.id}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              if (confirm("Êtes-vous sûr de vouloir supprimer cet opérateur ?")) {
+                                deleteMutation.mutate(operateur.id);
+                              }
+                            }}
+                            data-testid={`button-delete-operateur-${operateur.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>

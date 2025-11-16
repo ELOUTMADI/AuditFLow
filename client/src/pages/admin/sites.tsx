@@ -134,10 +134,10 @@ export default function SitesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold mb-2">Sites d'audit</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Sites d'audit</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
             Gérez les sites et leurs localisations
           </p>
         </div>
@@ -148,6 +148,7 @@ export default function SitesPage() {
             setIsDialogOpen(true);
           }}
           data-testid="button-add-site"
+          className="w-full sm:w-auto"
         >
           <Plus className="w-4 h-4 mr-2" />
           Nouveau Site
@@ -177,60 +178,69 @@ export default function SitesPage() {
               ))}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nom du site</TableHead>
-                  <TableHead>Adresse</TableHead>
-                  <TableHead>Province</TableHead>
-                  <TableHead>Coordonnées GPS</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSites?.map((site) => (
-                  <TableRow key={site.id} data-testid={`row-site-${site.id}`}>
-                    <TableCell className="font-medium">{site.nomSite}</TableCell>
-                    <TableCell>{site.adresse || "-"}</TableCell>
-                    <TableCell>{site.province || "-"}</TableCell>
-                    <TableCell className="font-mono text-sm">
-                      {site.latitude && site.longitude ? (
-                        <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3" />
-                          {site.latitude}, {site.longitude}
-                        </span>
-                      ) : (
-                        "-"
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleEdit(site)}
-                          data-testid={`button-edit-site-${site.id}`}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            if (confirm("Êtes-vous sûr de vouloir supprimer ce site ?")) {
-                              deleteMutation.mutate(site.id);
-                            }
-                          }}
-                          data-testid={`button-delete-site-${site.id}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nom du site</TableHead>
+                    <TableHead className="hidden md:table-cell">Adresse</TableHead>
+                    <TableHead className="hidden lg:table-cell">Province</TableHead>
+                    <TableHead className="hidden lg:table-cell">Coordonnées GPS</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredSites?.map((site) => (
+                    <TableRow key={site.id} data-testid={`row-site-${site.id}`}>
+                      <TableCell className="font-medium">
+                        <div className="min-w-[120px]">
+                          <div>{site.nomSite}</div>
+                          <div className="text-xs text-muted-foreground md:hidden mt-1">
+                            {site.province || "-"}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{site.adresse || "-"}</TableCell>
+                      <TableCell className="hidden lg:table-cell">{site.province || "-"}</TableCell>
+                      <TableCell className="hidden lg:table-cell font-mono text-sm">
+                        {site.latitude && site.longitude ? (
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-3 h-3" />
+                            {site.latitude}, {site.longitude}
+                          </span>
+                        ) : (
+                          "-"
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(site)}
+                            data-testid={`button-edit-site-${site.id}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              if (confirm("Êtes-vous sûr de vouloir supprimer ce site ?")) {
+                                deleteMutation.mutate(site.id);
+                              }
+                            }}
+                            data-testid={`button-delete-site-${site.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>
