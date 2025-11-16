@@ -65,39 +65,39 @@ export interface IStorage {
   deleteUser(id: string): Promise<void>;
 
   // Auditeur operations
-  getAuditeurs(): Promise<Auditeur[]>;
-  getAuditeur(id: string): Promise<Auditeur | undefined>;
+  getAuditeurs(organisationId?: string): Promise<Auditeur[]>;
+  getAuditeur(id: string, organisationId?: string): Promise<Auditeur | undefined>;
   getAuditeurByUserId(userId: string): Promise<Auditeur | undefined>;
   createAuditeur(auditeur: InsertAuditeur): Promise<Auditeur>;
-  updateAuditeur(id: string, auditeur: Partial<InsertAuditeur>): Promise<Auditeur>;
-  deleteAuditeur(id: string): Promise<void>;
+  updateAuditeur(id: string, auditeur: Partial<InsertAuditeur>, organisationId?: string): Promise<Auditeur>;
+  deleteAuditeur(id: string, organisationId?: string): Promise<void>;
 
   // TypeAudit operations
-  getTypesAudit(): Promise<TypeAudit[]>;
-  getTypeAudit(id: string): Promise<TypeAudit | undefined>;
+  getTypesAudit(organisationId?: string): Promise<TypeAudit[]>;
+  getTypeAudit(id: string, organisationId?: string): Promise<TypeAudit | undefined>;
   createTypeAudit(typeAudit: InsertTypeAudit): Promise<TypeAudit>;
 
   // Operateur operations
-  getOperateurs(): Promise<Operateur[]>;
-  getOperateur(id: string): Promise<Operateur | undefined>;
+  getOperateurs(organisationId?: string): Promise<Operateur[]>;
+  getOperateur(id: string, organisationId?: string): Promise<Operateur | undefined>;
   createOperateur(operateur: InsertOperateur): Promise<Operateur>;
-  updateOperateur(id: string, operateur: Partial<InsertOperateur>): Promise<Operateur>;
-  deleteOperateur(id: string): Promise<void>;
+  updateOperateur(id: string, operateur: Partial<InsertOperateur>, organisationId?: string): Promise<Operateur>;
+  deleteOperateur(id: string, organisationId?: string): Promise<void>;
 
   // SiteAudit operations
-  getSites(): Promise<SiteAudit[]>;
-  getSite(id: string): Promise<SiteAudit | undefined>;
+  getSites(organisationId?: string): Promise<SiteAudit[]>;
+  getSite(id: string, organisationId?: string): Promise<SiteAudit | undefined>;
   createSite(site: InsertSiteAudit): Promise<SiteAudit>;
-  updateSite(id: string, site: Partial<InsertSiteAudit>): Promise<SiteAudit>;
-  deleteSite(id: string): Promise<void>;
+  updateSite(id: string, site: Partial<InsertSiteAudit>, organisationId?: string): Promise<SiteAudit>;
+  deleteSite(id: string, organisationId?: string): Promise<void>;
 
   // Audit operations
-  getAudits(): Promise<AuditWithDetails[]>;
-  getAudit(id: string): Promise<Audit | undefined>;
-  getAuditsByAuditeur(auditeurId: string): Promise<Audit[]>;
+  getAudits(organisationId?: string): Promise<AuditWithDetails[]>;
+  getAudit(id: string, organisationId?: string): Promise<Audit | undefined>;
+  getAuditsByAuditeur(auditeurId: string, organisationId?: string): Promise<Audit[]>;
   createAudit(audit: InsertAudit): Promise<Audit>;
-  updateAudit(id: string, audit: Partial<InsertAudit>): Promise<Audit>;
-  deleteAudit(id: string): Promise<void>;
+  updateAudit(id: string, audit: Partial<InsertAudit>, organisationId?: string): Promise<Audit>;
+  deleteAudit(id: string, organisationId?: string): Promise<void>;
 
   // PhotoAudit operations
   getPhotosByAudit(auditId: string): Promise<PhotoAudit[]>;
@@ -270,11 +270,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Auditeur operations
-  async getAuditeurs(): Promise<Auditeur[]> {
+  async getAuditeurs(organisationId?: string): Promise<Auditeur[]> {
+    if (organisationId) {
+      return await db.select().from(auditeurs).where(eq(auditeurs.idOrganisation, organisationId));
+    }
     return await db.select().from(auditeurs);
   }
 
-  async getAuditeur(id: string): Promise<Auditeur | undefined> {
+  async getAuditeur(id: string, organisationId?: string): Promise<Auditeur | undefined> {
+    if (organisationId) {
+      const [auditeur] = await db
+        .select()
+        .from(auditeurs)
+        .where(and(eq(auditeurs.id, id), eq(auditeurs.idOrganisation, organisationId)));
+      return auditeur;
+    }
     const [auditeur] = await db.select().from(auditeurs).where(eq(auditeurs.id, id));
     return auditeur;
   }
@@ -292,7 +302,16 @@ export class DatabaseStorage implements IStorage {
     return auditeur;
   }
 
-  async updateAuditeur(id: string, auditeurData: Partial<InsertAuditeur>): Promise<Auditeur> {
+  async updateAuditeur(id: string, auditeurData: Partial<InsertAuditeur>, organisationId?: string): Promise<Auditeur> {
+    if (organisationId) {
+      const [auditeur] = await db
+        .update(auditeurs)
+        .set(auditeurData)
+        .where(and(eq(auditeurs.id, id), eq(auditeurs.idOrganisation, organisationId)))
+        .returning();
+      if (!auditeur) throw new Error("Auditeur not found or access denied");
+      return auditeur;
+    }
     const [auditeur] = await db
       .update(auditeurs)
       .set(auditeurData)
@@ -301,16 +320,30 @@ export class DatabaseStorage implements IStorage {
     return auditeur;
   }
 
-  async deleteAuditeur(id: string): Promise<void> {
-    await db.delete(auditeurs).where(eq(auditeurs.id, id));
+  async deleteAuditeur(id: string, organisationId?: string): Promise<void> {
+    if (organisationId) {
+      await db.delete(auditeurs).where(and(eq(auditeurs.id, id), eq(auditeurs.idOrganisation, organisationId)));
+    } else {
+      await db.delete(auditeurs).where(eq(auditeurs.id, id));
+    }
   }
 
   // TypeAudit operations
-  async getTypesAudit(): Promise<TypeAudit[]> {
+  async getTypesAudit(organisationId?: string): Promise<TypeAudit[]> {
+    if (organisationId) {
+      return await db.select().from(typesAudit).where(eq(typesAudit.idOrganisation, organisationId));
+    }
     return await db.select().from(typesAudit);
   }
 
-  async getTypeAudit(id: string): Promise<TypeAudit | undefined> {
+  async getTypeAudit(id: string, organisationId?: string): Promise<TypeAudit | undefined> {
+    if (organisationId) {
+      const [type] = await db
+        .select()
+        .from(typesAudit)
+        .where(and(eq(typesAudit.id, id), eq(typesAudit.idOrganisation, organisationId)));
+      return type;
+    }
     const [type] = await db.select().from(typesAudit).where(eq(typesAudit.id, id));
     return type;
   }
@@ -324,11 +357,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Operateur operations
-  async getOperateurs(): Promise<Operateur[]> {
+  async getOperateurs(organisationId?: string): Promise<Operateur[]> {
+    if (organisationId) {
+      return await db.select().from(operateurs).where(eq(operateurs.idOrganisation, organisationId));
+    }
     return await db.select().from(operateurs);
   }
 
-  async getOperateur(id: string): Promise<Operateur | undefined> {
+  async getOperateur(id: string, organisationId?: string): Promise<Operateur | undefined> {
+    if (organisationId) {
+      const [operateur] = await db
+        .select()
+        .from(operateurs)
+        .where(and(eq(operateurs.id, id), eq(operateurs.idOrganisation, organisationId)));
+      return operateur;
+    }
     const [operateur] = await db.select().from(operateurs).where(eq(operateurs.id, id));
     return operateur;
   }
@@ -341,7 +384,16 @@ export class DatabaseStorage implements IStorage {
     return operateur;
   }
 
-  async updateOperateur(id: string, operateurData: Partial<InsertOperateur>): Promise<Operateur> {
+  async updateOperateur(id: string, operateurData: Partial<InsertOperateur>, organisationId?: string): Promise<Operateur> {
+    if (organisationId) {
+      const [operateur] = await db
+        .update(operateurs)
+        .set(operateurData)
+        .where(and(eq(operateurs.id, id), eq(operateurs.idOrganisation, organisationId)))
+        .returning();
+      if (!operateur) throw new Error("Operateur not found or access denied");
+      return operateur;
+    }
     const [operateur] = await db
       .update(operateurs)
       .set(operateurData)
@@ -350,16 +402,30 @@ export class DatabaseStorage implements IStorage {
     return operateur;
   }
 
-  async deleteOperateur(id: string): Promise<void> {
-    await db.delete(operateurs).where(eq(operateurs.id, id));
+  async deleteOperateur(id: string, organisationId?: string): Promise<void> {
+    if (organisationId) {
+      await db.delete(operateurs).where(and(eq(operateurs.id, id), eq(operateurs.idOrganisation, organisationId)));
+    } else {
+      await db.delete(operateurs).where(eq(operateurs.id, id));
+    }
   }
 
   // SiteAudit operations
-  async getSites(): Promise<SiteAudit[]> {
+  async getSites(organisationId?: string): Promise<SiteAudit[]> {
+    if (organisationId) {
+      return await db.select().from(sitesAudit).where(eq(sitesAudit.idOrganisation, organisationId));
+    }
     return await db.select().from(sitesAudit);
   }
 
-  async getSite(id: string): Promise<SiteAudit | undefined> {
+  async getSite(id: string, organisationId?: string): Promise<SiteAudit | undefined> {
+    if (organisationId) {
+      const [site] = await db
+        .select()
+        .from(sitesAudit)
+        .where(and(eq(sitesAudit.id, id), eq(sitesAudit.idOrganisation, organisationId)));
+      return site;
+    }
     const [site] = await db.select().from(sitesAudit).where(eq(sitesAudit.id, id));
     return site;
   }
@@ -372,7 +438,16 @@ export class DatabaseStorage implements IStorage {
     return site;
   }
 
-  async updateSite(id: string, siteData: Partial<InsertSiteAudit>): Promise<SiteAudit> {
+  async updateSite(id: string, siteData: Partial<InsertSiteAudit>, organisationId?: string): Promise<SiteAudit> {
+    if (organisationId) {
+      const [site] = await db
+        .update(sitesAudit)
+        .set(siteData)
+        .where(and(eq(sitesAudit.id, id), eq(sitesAudit.idOrganisation, organisationId)))
+        .returning();
+      if (!site) throw new Error("Site not found or access denied");
+      return site;
+    }
     const [site] = await db
       .update(sitesAudit)
       .set(siteData)
@@ -381,13 +456,17 @@ export class DatabaseStorage implements IStorage {
     return site;
   }
 
-  async deleteSite(id: string): Promise<void> {
-    await db.delete(sitesAudit).where(eq(sitesAudit.id, id));
+  async deleteSite(id: string, organisationId?: string): Promise<void> {
+    if (organisationId) {
+      await db.delete(sitesAudit).where(and(eq(sitesAudit.id, id), eq(sitesAudit.idOrganisation, organisationId)));
+    } else {
+      await db.delete(sitesAudit).where(eq(sitesAudit.id, id));
+    }
   }
 
   // Audit operations
-  async getAudits(): Promise<AuditWithDetails[]> {
-    const results = await db
+  async getAudits(organisationId?: string): Promise<AuditWithDetails[]> {
+    const query = db
       .select({
         audit: audits,
         nomSite: sitesAudit.nomSite,
@@ -398,8 +477,11 @@ export class DatabaseStorage implements IStorage {
       .from(audits)
       .leftJoin(sitesAudit, eq(audits.idSiteAudit, sitesAudit.id))
       .leftJoin(typesAudit, eq(audits.idTypeAudit, typesAudit.id))
-      .leftJoin(auditeurs, eq(audits.idAuditeur, auditeurs.id))
-      .orderBy(desc(audits.dateAudit));
+      .leftJoin(auditeurs, eq(audits.idAuditeur, auditeurs.id));
+
+    const results = organisationId
+      ? await query.where(eq(audits.idOrganisation, organisationId)).orderBy(desc(audits.dateAudit))
+      : await query.orderBy(desc(audits.dateAudit));
 
     return results.map((row) => ({
       ...row.audit,
@@ -410,12 +492,25 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getAudit(id: string): Promise<Audit | undefined> {
+  async getAudit(id: string, organisationId?: string): Promise<Audit | undefined> {
+    if (organisationId) {
+      const [audit] = await db
+        .select()
+        .from(audits)
+        .where(and(eq(audits.id, id), eq(audits.idOrganisation, organisationId)));
+      return audit;
+    }
     const [audit] = await db.select().from(audits).where(eq(audits.id, id));
     return audit;
   }
 
-  async getAuditsByAuditeur(auditeurId: string): Promise<Audit[]> {
+  async getAuditsByAuditeur(auditeurId: string, organisationId?: string): Promise<Audit[]> {
+    if (organisationId) {
+      return await db
+        .select()
+        .from(audits)
+        .where(and(eq(audits.idAuditeur, auditeurId), eq(audits.idOrganisation, organisationId)));
+    }
     return await db.select().from(audits).where(eq(audits.idAuditeur, auditeurId));
   }
 
@@ -427,7 +522,16 @@ export class DatabaseStorage implements IStorage {
     return audit;
   }
 
-  async updateAudit(id: string, auditData: Partial<InsertAudit>): Promise<Audit> {
+  async updateAudit(id: string, auditData: Partial<InsertAudit>, organisationId?: string): Promise<Audit> {
+    if (organisationId) {
+      const [audit] = await db
+        .update(audits)
+        .set({ ...auditData, updatedAt: new Date() })
+        .where(and(eq(audits.id, id), eq(audits.idOrganisation, organisationId)))
+        .returning();
+      if (!audit) throw new Error("Audit not found or access denied");
+      return audit;
+    }
     const [audit] = await db
       .update(audits)
       .set({ ...auditData, updatedAt: new Date() })
@@ -436,8 +540,12 @@ export class DatabaseStorage implements IStorage {
     return audit;
   }
 
-  async deleteAudit(id: string): Promise<void> {
-    await db.delete(audits).where(eq(audits.id, id));
+  async deleteAudit(id: string, organisationId?: string): Promise<void> {
+    if (organisationId) {
+      await db.delete(audits).where(and(eq(audits.id, id), eq(audits.idOrganisation, organisationId)));
+    } else {
+      await db.delete(audits).where(eq(audits.id, id));
+    }
   }
 
   // PhotoAudit operations

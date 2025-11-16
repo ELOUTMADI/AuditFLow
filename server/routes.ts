@@ -1,22 +1,40 @@
 import type { Express, RequestHandler } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupAuth } from "./replitAuth";
 import { ObjectStorageService } from "./objectStorage";
-import { insertAuditeurSchema, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, insertPhotoAuditSchema, updateAuditStatusSchema } from "@shared/schema";
+import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, insertPhotoAuditSchema, updateAuditStatusSchema } from "@shared/schema";
+import { hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import distance from "@turf/distance";
 import { point } from "@turf/helpers";
+import { z } from "zod";
 
-// Admin authorization middleware
-const isAdmin: RequestHandler = async (req: any, res, next) => {
+// Authentication middleware for email/password
+const isAuthenticated: RequestHandler = async (req: any, res, next) => {
   try {
-    const userId = req.user?.claims?.sub;
+    const userId = req.session?.userId;
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
     const dbUser = await storage.getUser(userId);
-    if (!dbUser || dbUser.role !== "admin") {
+    if (!dbUser || dbUser.statut !== "actif") {
+      return res.status(403).json({ message: "Account inactive or suspended" });
+    }
+
+    req.currentUser = dbUser;
+    return next();
+  } catch (error) {
+    console.error("Authentication error:", error);
+    return res.status(500).json({ message: "Server error" });
+  }
+};
+
+// Admin authorization middleware
+const isAdmin: RequestHandler = async (req: any, res, next) => {
+  try {
+    const user = req.currentUser;
+    if (!user || (user.role !== "admin" && user.role !== "super_admin")) {
       return res.status(403).json({ message: "Forbidden - Admin access required" });
     }
     return next();
@@ -36,8 +54,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
+      const { passwordHash, invitationToken, ...user } = req.currentUser;
       res.json(user);
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -45,44 +62,243 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Bootstrap endpoint - promotes allowlisted user to admin
-  // Set ADMIN_EMAILS environment variable with comma-separated emails
-  app.post("/api/auth/bootstrap-admin", isAuthenticated, async (req: any, res) => {
+  // Email/Password authentication endpoints
+  const loginSchema = z.object({
+    email: z.string().email(),
+    password: z.string().min(1),
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      
-      if (!user || !user.email) {
-        return res.status(404).json({ message: "User not found" });
+      const { email, password } = loginSchema.parse(req.body);
+
+      const user = await storage.getUserByEmail(email);
+      if (!user || !user.passwordHash) {
+        return res.status(401).json({ message: "Email ou mot de passe incorrect" });
       }
 
-      // Check if user email is in the allowlist (includes hardcoded admin emails)
-      const hardcodedAdmins = ["abderrahim@gmail.com", "lokoukx01@gmail.com"];
-      const envAdminEmails = process.env.ADMIN_EMAILS?.split(',').map(e => e.trim().toLowerCase()) || [];
-      const adminEmails = [...hardcodedAdmins, ...envAdminEmails];
-      const isAllowed = adminEmails.includes(user.email.toLowerCase());
-      
-      if (!isAllowed) {
-        console.warn(`Unauthorized bootstrap attempt by ${user.email}`);
-        return res.status(403).json({ message: "Not authorized to become admin" });
+      if (user.statut !== "actif") {
+        return res.status(403).json({ message: "Compte inactif ou en attente d'activation" });
       }
 
-      // Atomically check and promote (prevents race conditions)
-      const currentRole = (await storage.getUser(userId))?.role;
-      if (currentRole === "admin") {
-        return res.status(200).json({ message: "Already an admin", user });
+      const isValidPassword = await verifyPassword(password, user.passwordHash);
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "Email ou mot de passe incorrect" });
       }
 
-      await storage.upsertUser({
-        ...user,
-        role: "admin",
+      (req as any).session.userId = user.id;
+      (req as any).session.role = user.role;
+      (req as any).session.organisationId = user.idOrganisation;
+
+      res.json({
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+          idOrganisation: user.idOrganisation,
+        },
       });
-
-      console.log(`✓ Admin role granted to ${user.email} (${userId})`);
-      res.json({ message: "Successfully promoted to admin", user: { ...user, role: "admin" } });
     } catch (error) {
-      console.error("Error bootstrapping admin:", error);
-      res.status(500).json({ message: "Failed to bootstrap admin" });
+      console.error("Login error:", error);
+      res.status(500).json({ message: "Erreur lors de la connexion" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    (req as any).session.destroy((err: any) => {
+      if (err) {
+        console.error("Logout error:", err);
+        return res.status(500).json({ message: "Erreur lors de la déconnexion" });
+      }
+      res.json({ message: "Déconnecté avec succès" });
+    });
+  });
+
+  // ============================================================
+  // ORGANISATION ROUTES (Super Admin only for now)
+  // ============================================================
+
+  app.get("/api/organisations", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const organisations = await storage.getOrganisations();
+      res.json(organisations);
+    } catch (error) {
+      console.error("Error fetching organisations:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/organisations", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const validated = insertOrganisationSchema.parse(req.body);
+      const organisation = await storage.createOrganisation(validated);
+      res.json(organisation);
+    } catch (error) {
+      console.error("Error creating organisation:", error);
+      res.status(400).json({ error: "Invalid data" });
+    }
+  });
+
+  app.patch("/api/organisations/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const organisation = await storage.updateOrganisation(req.params.id, req.body);
+      res.json(organisation);
+    } catch (error) {
+      console.error("Error updating organisation:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/organisations/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      await storage.deleteOrganisation(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting organisation:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ============================================================
+  // USER MANAGEMENT ROUTES (Admin only)
+  // ============================================================
+
+  app.get("/api/users", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      const sanitizedUsers = users.map(({ passwordHash, invitationToken, ...user }) => user);
+      res.json(sanitizedUsers);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/users/invite", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const validated = insertUserSchema.parse(req.body);
+
+      const existingUser = await storage.getUserByEmail(validated.email);
+      if (existingUser) {
+        return res.status(400).json({ error: "Un utilisateur avec cet email existe déjà" });
+      }
+
+      const { user, invitationToken } = await storage.createUserWithInvitation(validated);
+
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const invitationLink = generateInvitationLink(invitationToken, baseUrl);
+
+      res.json({
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+          statut: user.statut,
+        },
+        invitationLink,
+      });
+    } catch (error) {
+      console.error("Error inviting user:", error);
+      res.status(400).json({ error: "Invalid data" });
+    }
+  });
+
+  app.patch("/api/users/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { passwordHash, invitationToken, ...updateData } = req.body;
+      const user = await storage.updateUser(req.params.id, updateData);
+      const { passwordHash: _, invitationToken: __, ...sanitized } = user;
+      res.json(sanitized);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/users/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      await storage.deleteUser(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ============================================================
+  // INVITATION ACCEPTANCE ROUTES (Public)
+  // ============================================================
+
+  const acceptInvitationSchema = z.object({
+    token: z.string(),
+    password: z.string().min(8),
+  });
+
+  app.post("/api/auth/accept-invitation", async (req, res) => {
+    try {
+      const { token, password } = acceptInvitationSchema.parse(req.body);
+
+      const validation = validatePassword(password);
+      if (!validation.valid) {
+        return res.status(400).json({ errors: validation.errors });
+      }
+
+      const user = await storage.getUserByInvitationToken(token);
+      if (!user) {
+        return res.status(404).json({ message: "Invitation invalide ou expirée" });
+      }
+
+      if (user.invitationExpires && user.invitationExpires < new Date()) {
+        return res.status(410).json({ message: "Cette invitation a expiré" });
+      }
+
+      const passwordHash = await hashPassword(password);
+      const activatedUser = await storage.activateUserAccount(token, passwordHash);
+
+      (req as any).session.userId = activatedUser.id;
+      (req as any).session.role = activatedUser.role;
+      (req as any).session.organisationId = activatedUser.idOrganisation;
+
+      res.json({
+        user: {
+          id: activatedUser.id,
+          email: activatedUser.email,
+          firstName: activatedUser.firstName,
+          lastName: activatedUser.lastName,
+          role: activatedUser.role,
+          idOrganisation: activatedUser.idOrganisation,
+        },
+      });
+    } catch (error) {
+      console.error("Error accepting invitation:", error);
+      res.status(500).json({ message: "Erreur lors de l'activation du compte" });
+    }
+  });
+
+  app.get("/api/auth/validate-invitation/:token", async (req, res) => {
+    try {
+      const user = await storage.getUserByInvitationToken(req.params.token);
+      if (!user) {
+        return res.status(404).json({ valid: false, message: "Invitation invalide" });
+      }
+
+      if (user.invitationExpires && user.invitationExpires < new Date()) {
+        return res.status(410).json({ valid: false, message: "Invitation expirée" });
+      }
+
+      res.json({
+        valid: true,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+      });
+    } catch (error) {
+      console.error("Error validating invitation:", error);
+      res.status(500).json({ valid: false, message: "Erreur serveur" });
     }
   });
 
@@ -156,30 +372,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Initialize default audit types
-  app.post("/api/types-audit/seed", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/types-audit/seed", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (!user?.idOrganisation) {
+        return res.status(400).json({ message: "User must belong to an organisation" });
+      }
+
       const defaultTypes = [
         {
+          idOrganisation: user.idOrganisation,
           typeAudit: "Phase initiale",
           description: "Audit de phase initiale pour nouveaux sites ou opérateurs"
         },
         {
+          idOrganisation: user.idOrganisation,
           typeAudit: "Surveillance",
           description: "Audit de surveillance régulière"
         },
         {
+          idOrganisation: user.idOrganisation,
           typeAudit: "Investigation",
           description: "Audit d'investigation suite à un incident ou une alerte"
         },
         {
+          idOrganisation: user.idOrganisation,
           typeAudit: "Additionnel",
           description: "Audit additionnel selon les besoins spécifiques"
         },
         {
+          idOrganisation: user.idOrganisation,
           typeAudit: "Compliance",
           description: "Audit de conformité réglementaire"
         },
         {
+          idOrganisation: user.idOrganisation,
           typeAudit: "Qualité",
           description: "Audit qualité des processus et services"
         }
@@ -190,7 +417,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       for (const type of defaultTypes) {
         const exists = existingTypes.some(
-          t => t.typeAudit.toLowerCase() === type.typeAudit.toLowerCase()
+          t => t.typeAudit.toLowerCase() === type.typeAudit.toLowerCase() && t.idOrganisation === user.idOrganisation
         );
         if (!exists) {
           const created = await storage.createTypeAudit(type);
