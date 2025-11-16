@@ -7,6 +7,9 @@ import type { UploadResult } from "@uppy/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
+import "@uppy/core/css/style.css";
+import "@uppy/dashboard/css/style.css";
+
 interface ObjectUploaderProps {
   maxNumberOfFiles?: number;
   maxFileSize?: number;
