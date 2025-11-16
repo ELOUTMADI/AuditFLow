@@ -1,5 +1,6 @@
 import {
   users,
+  organisations,
   auditeurs,
   typesAudit,
   operateurs,
@@ -10,6 +11,9 @@ import {
   kilometrageAuditeur,
   type User,
   type UpsertUser,
+  type InsertUser,
+  type Organisation,
+  type InsertOrganisation,
   type Auditeur,
   type InsertAuditeur,
   type TypeAudit,
@@ -29,6 +33,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc } from "drizzle-orm";
+import { randomBytes } from "crypto";
 
 export type AuditWithDetails = Audit & {
   nomSite?: string;
@@ -38,10 +43,26 @@ export type AuditWithDetails = Audit & {
 };
 
 export interface IStorage {
+  // Organisation operations
+  getOrganisations(): Promise<Organisation[]>;
+  getOrganisation(id: string): Promise<Organisation | undefined>;
+  createOrganisation(organisation: InsertOrganisation): Promise<Organisation>;
+  updateOrganisation(id: string, organisation: Partial<InsertOrganisation>): Promise<Organisation>;
+  deleteOrganisation(id: string): Promise<void>;
+
   // User operations
   getUser(id: string): Promise<User | undefined>;
   getAllUsers(): Promise<User[]>;
+  getUsersByOrganisation(organisationId: string): Promise<User[]>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByInvitationToken(token: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  createUserWithInvitation(user: InsertUser): Promise<{ user: User; invitationToken: string }>;
+  activateUserAccount(token: string, passwordHash: string): Promise<User>;
+  updateUserPassword(userId: string, passwordHash: string): Promise<User>;
+  updateUserStatus(userId: string, statut: string): Promise<User>;
+  updateUser(id: string, user: Partial<InsertUser>): Promise<User>;
+  deleteUser(id: string): Promise<void>;
 
   // Auditeur operations
   getAuditeurs(): Promise<Auditeur[]>;
@@ -94,6 +115,37 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // Organisation operations
+  async getOrganisations(): Promise<Organisation[]> {
+    return await db.select().from(organisations);
+  }
+
+  async getOrganisation(id: string): Promise<Organisation | undefined> {
+    const [organisation] = await db.select().from(organisations).where(eq(organisations.id, id));
+    return organisation;
+  }
+
+  async createOrganisation(organisationData: InsertOrganisation): Promise<Organisation> {
+    const [organisation] = await db
+      .insert(organisations)
+      .values(organisationData)
+      .returning();
+    return organisation;
+  }
+
+  async updateOrganisation(id: string, organisationData: Partial<InsertOrganisation>): Promise<Organisation> {
+    const [organisation] = await db
+      .update(organisations)
+      .set({ ...organisationData, updatedAt: new Date() })
+      .where(eq(organisations.id, id))
+      .returning();
+    return organisation;
+  }
+
+  async deleteOrganisation(id: string): Promise<void> {
+    await db.delete(organisations).where(eq(organisations.id, id));
+  }
+
   // User operations
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
@@ -102,6 +154,20 @@ export class DatabaseStorage implements IStorage {
 
   async getAllUsers(): Promise<User[]> {
     return await db.select().from(users);
+  }
+
+  async getUsersByOrganisation(organisationId: string): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.idOrganisation, organisationId));
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async getUserByInvitationToken(token: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.invitationToken, token));
+    return user;
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
@@ -117,6 +183,90 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
+  }
+
+  async createUserWithInvitation(userData: InsertUser): Promise<{ user: User; invitationToken: string }> {
+    const invitationToken = randomBytes(32).toString("hex");
+    const invitationExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+    const [user] = await db
+      .insert(users)
+      .values({
+        ...userData,
+        invitationToken,
+        invitationExpires,
+        statut: "invite",
+      })
+      .returning();
+
+    return { user, invitationToken };
+  }
+
+  async activateUserAccount(token: string, passwordHash: string): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({
+        passwordHash,
+        statut: "actif",
+        invitationToken: null,
+        invitationExpires: null,
+        emailVerified: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(users.invitationToken, token))
+      .returning();
+
+    if (!user) {
+      throw new Error("Invalid or expired invitation token");
+    }
+
+    return user;
+  }
+
+  async updateUserPassword(userId: string, passwordHash: string): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ passwordHash, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    return user;
+  }
+
+  async updateUserStatus(userId: string, statut: string): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ statut: statut as "actif" | "inactif" | "invite", updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    return user;
+  }
+
+  async updateUser(id: string, userData: Partial<InsertUser>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ ...userData, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    return user;
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
   }
 
   // Auditeur operations

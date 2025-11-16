@@ -14,7 +14,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // ============================================================
-// AUTH TABLES (Required for Replit Auth)
+// AUTH TABLES
 // ============================================================
 
 export const sessions = pgTable(
@@ -27,21 +27,74 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)]
 );
 
-export const users = pgTable("users", {
+export const organisations = pgTable("organisations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: varchar("email").unique(),
-  firstName: varchar("first_name"),
-  lastName: varchar("last_name"),
-  profileImageUrl: varchar("profile_image_url"),
-  role: varchar("role", { enum: ["admin", "auditeur"] })
+  nom: varchar("nom").notNull().unique(),
+  description: text("description"),
+  statut: varchar("statut", { enum: ["actif", "inactif", "suspendu"] })
     .notNull()
-    .default("auditeur"),
+    .default("actif"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const organisationsRelations = relations(organisations, ({ many }) => ({
+  users: many(users),
+  auditeurs: many(auditeurs),
+  operateurs: many(operateurs),
+  sites: many(sitesAudit),
+  audits: many(audits),
+}));
+
+export const insertOrganisationSchema = createInsertSchema(organisations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertOrganisation = z.infer<typeof insertOrganisationSchema>;
+export type Organisation = typeof organisations.$inferSelect;
+
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation").references(() => organisations.id, { onDelete: "cascade" }),
+  email: varchar("email").unique().notNull(),
+  passwordHash: varchar("password_hash"),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: varchar("role", { enum: ["super_admin", "admin", "auditeur"] })
+    .notNull()
+    .default("auditeur"),
+  statut: varchar("statut", { enum: ["actif", "inactif", "invite"] })
+    .notNull()
+    .default("invite"),
+  invitationToken: varchar("invitation_token").unique(),
+  invitationExpires: timestamp("invitation_expires"),
+  emailVerified: timestamp("email_verified"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const usersRelations = relations(users, ({ one, many }) => ({
+  organisation: one(organisations, {
+    fields: [users.idOrganisation],
+    references: [organisations.id],
+  }),
+  auditeur: many(auditeurs),
+}));
+
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  passwordHash: true,
+  invitationToken: true,
+  invitationExpires: true,
+});
+export type InsertUser = z.infer<typeof insertUserSchema>;
 
 // ============================================================
 // AUDIT MANAGEMENT TABLES
@@ -50,6 +103,9 @@ export type User = typeof users.$inferSelect;
 // Table: Auditeurs
 export const auditeurs = pgTable("auditeurs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
   userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
   nom: varchar("nom").notNull(),
   prenom: varchar("prenom").notNull(),
@@ -63,6 +119,10 @@ export const auditeurs = pgTable("auditeurs", {
 });
 
 export const auditeursRelations = relations(auditeurs, ({ one, many }) => ({
+  organisation: one(organisations, {
+    fields: [auditeurs.idOrganisation],
+    references: [organisations.id],
+  }),
   user: one(users, {
     fields: [auditeurs.userId],
     references: [users.id],
@@ -82,12 +142,19 @@ export type Auditeur = typeof auditeurs.$inferSelect;
 // Table: TypesAudit
 export const typesAudit = pgTable("types_audit", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  typeAudit: varchar("type_audit").notNull().unique(),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  typeAudit: varchar("type_audit").notNull(),
   description: text("description"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const typesAuditRelations = relations(typesAudit, ({ many }) => ({
+export const typesAuditRelations = relations(typesAudit, ({ one, many }) => ({
+  organisation: one(organisations, {
+    fields: [typesAudit.idOrganisation],
+    references: [organisations.id],
+  }),
   operateurs: many(operateurs),
   audits: many(audits),
 }));
@@ -102,6 +169,9 @@ export type TypeAudit = typeof typesAudit.$inferSelect;
 // Table: Opérateurs
 export const operateurs = pgTable("operateurs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
   idTypeAudit: varchar("id_type_audit").references(() => typesAudit.id),
   nomOperateur: varchar("nom_operateur").notNull(),
   adresse: text("adresse"),
@@ -113,6 +183,10 @@ export const operateurs = pgTable("operateurs", {
 });
 
 export const operateursRelations = relations(operateurs, ({ one, many }) => ({
+  organisation: one(organisations, {
+    fields: [operateurs.idOrganisation],
+    references: [organisations.id],
+  }),
   typeAudit: one(typesAudit, {
     fields: [operateurs.idTypeAudit],
     references: [typesAudit.id],
@@ -134,20 +208,27 @@ export type Operateur = typeof operateurs.$inferSelect;
 // Table: SitesAudit
 export const sitesAudit = pgTable("sites_audit", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  idOperateur: varchar("id_operateur")
+    .notNull()
+    .references(() => operateurs.id, { onDelete: "cascade" }),
   nomSite: varchar("nom_site").notNull(),
   adresse: text("adresse"),
   province: varchar("province"),
   latitude: decimal("latitude", { precision: 10, scale: 7 }),
   longitude: decimal("longitude", { precision: 10, scale: 7 }),
-  idOrganisation: varchar("id_organisation")
-    .notNull()
-    .references(() => operateurs.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const sitesAuditRelations = relations(sitesAudit, ({ one, many }) => ({
-  operateur: one(operateurs, {
+  organisation: one(organisations, {
     fields: [sitesAudit.idOrganisation],
+    references: [organisations.id],
+  }),
+  operateur: one(operateurs, {
+    fields: [sitesAudit.idOperateur],
     references: [operateurs.id],
   }),
   audits: many(audits),
@@ -168,6 +249,9 @@ export type SiteAudit = typeof sitesAudit.$inferSelect;
 // Table: Audits
 export const audits = pgTable("audits", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
   idAuditeur: varchar("id_auditeur")
     .notNull()
     .references(() => auditeurs.id, { onDelete: "cascade" }),
@@ -199,6 +283,10 @@ export const audits = pgTable("audits", {
 });
 
 export const auditsRelations = relations(audits, ({ one, many }) => ({
+  organisation: one(organisations, {
+    fields: [audits.idOrganisation],
+    references: [organisations.id],
+  }),
   auditeur: one(auditeurs, {
     fields: [audits.idAuditeur],
     references: [auditeurs.id],
