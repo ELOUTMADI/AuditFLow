@@ -162,6 +162,7 @@ export default function AuditExecutionPage() {
     return {
       method: "PUT" as const,
       url: response.uploadURL,
+      fields: {},
       headers: {
         "Content-Type": file.type || "image/jpeg",
       },

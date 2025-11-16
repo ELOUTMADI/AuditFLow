@@ -24,7 +24,7 @@ import AuditeurProfilePage from "@/pages/auditeur/profile";
 
 function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-screen w-full">
+    <>
       <AppSidebar />
       <div className="flex flex-col flex-1 overflow-hidden">
         <header className="flex items-center justify-between p-4 border-b bg-background">
@@ -32,7 +32,7 @@ function AdminLayout({ children }: { children: React.ReactNode }) {
         </header>
         <main className="flex-1 overflow-auto p-6">{children}</main>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -44,18 +44,20 @@ function AdminRoutes() {
 
   return (
     <SidebarProvider style={style as React.CSSProperties}>
-      <Switch>
-        <Route path="/" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
-        <Route path="/admin" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
-        <Route path="/admin/auditeurs" component={() => <AdminLayout><AuditeursPage /></AdminLayout>} />
-        <Route path="/admin/types-audit" component={() => <AdminLayout><TypesAuditPage /></AdminLayout>} />
-        <Route path="/admin/operateurs" component={() => <AdminLayout><OperateursPage /></AdminLayout>} />
-        <Route path="/admin/sites" component={() => <AdminLayout><SitesPage /></AdminLayout>} />
-        <Route path="/admin/audits" component={() => <AdminLayout><AuditsPage /></AdminLayout>} />
-        <Route path="/admin/carte" component={() => <AdminLayout><CartePage /></AdminLayout>} />
-        <Route path="/admin/kilometrages" component={() => <AdminLayout><KilometragesPage /></AdminLayout>} />
-        <Route component={NotFound} />
-      </Switch>
+      <div className="flex h-screen w-full">
+        <Switch>
+          <Route path="/" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
+          <Route path="/admin" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
+          <Route path="/admin/auditeurs" component={() => <AdminLayout><AuditeursPage /></AdminLayout>} />
+          <Route path="/admin/types-audit" component={() => <AdminLayout><TypesAuditPage /></AdminLayout>} />
+          <Route path="/admin/operateurs" component={() => <AdminLayout><OperateursPage /></AdminLayout>} />
+          <Route path="/admin/sites" component={() => <AdminLayout><SitesPage /></AdminLayout>} />
+          <Route path="/admin/audits" component={() => <AdminLayout><AuditsPage /></AdminLayout>} />
+          <Route path="/admin/carte" component={() => <AdminLayout><CartePage /></AdminLayout>} />
+          <Route path="/admin/kilometrages" component={() => <AdminLayout><KilometragesPage /></AdminLayout>} />
+          <Route component={NotFound} />
+        </Switch>
+      </div>
     </SidebarProvider>
   );
 }
