@@ -44,6 +44,27 @@ const isAdmin: RequestHandler = async (req: any, res, next) => {
   }
 };
 
+// Helper to get organisation ID for multi-tenant isolation
+// Returns undefined for super_admin (access to all organisations)
+// Returns the user's organisation ID for regular admin/auditeur
+function getOrganisationId(user: any): string | undefined {
+  if (user.role === "super_admin") {
+    return undefined;
+  }
+  return user.idOrganisation;
+}
+
+// Helper to validate that request body doesn't try to set a different organisation
+function validateOrganisationInBody(user: any, bodyOrganisationId?: string): boolean {
+  if (user.role === "super_admin") {
+    return true;
+  }
+  if (bodyOrganisationId && bodyOrganisationId !== user.idOrganisation) {
+    return false;
+  }
+  return true;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
@@ -165,9 +186,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // USER MANAGEMENT ROUTES (Admin only)
   // ============================================================
 
-  app.get("/api/users", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/users", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const users = await storage.getAllUsers();
+      const organisationId = getOrganisationId(req.currentUser);
+      const users = await storage.getAllUsers(organisationId);
       const sanitizedUsers = users.map(({ passwordHash, invitationToken, ...user }) => user);
       res.json(sanitizedUsers);
     } catch (error) {
@@ -176,16 +198,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/users/invite", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/users/invite", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const validated = insertUserSchema.parse(req.body);
 
-      const existingUser = await storage.getUserByEmail(validated.email);
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Vous ne pouvez pas créer des utilisateurs pour une autre organisation" });
+      }
+
+      const userDataWithOrg = {
+        ...validated,
+        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+      };
+
+      const existingUser = await storage.getUserByEmail(userDataWithOrg.email);
       if (existingUser) {
         return res.status(400).json({ error: "Un utilisateur avec cet email existe déjà" });
       }
 
-      const { user, invitationToken } = await storage.createUserWithInvitation(validated);
+      const { user, invitationToken } = await storage.createUserWithInvitation(userDataWithOrg);
 
       const baseUrl = `${req.protocol}://${req.get('host')}`;
       const invitationLink = generateInvitationLink(invitationToken, baseUrl);
@@ -207,9 +238,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/users/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.patch("/api/users/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const { passwordHash, invitationToken, ...updateData } = req.body;
+      const { passwordHash, invitationToken, idOrganisation, ...updateData } = req.body;
+      
+      const existingUser = await storage.getUser(req.params.id);
+      if (!existingUser) {
+        return res.status(404).json({ error: "Utilisateur non trouvé" });
+      }
+
+      if (req.currentUser.role !== "super_admin" && existingUser.idOrganisation !== req.currentUser.idOrganisation) {
+        return res.status(403).json({ error: "Accès refusé" });
+      }
+
       const user = await storage.updateUser(req.params.id, updateData);
       const { passwordHash: _, invitationToken: __, ...sanitized } = user;
       res.json(sanitized);
@@ -219,8 +260,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/users/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.delete("/api/users/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
+      const existingUser = await storage.getUser(req.params.id);
+      if (!existingUser) {
+        return res.status(404).json({ error: "Utilisateur non trouvé" });
+      }
+
+      if (req.currentUser.role !== "super_admin" && existingUser.idOrganisation !== req.currentUser.idOrganisation) {
+        return res.status(403).json({ error: "Accès refusé" });
+      }
+
       await storage.deleteUser(req.params.id);
       res.status(204).send();
     } catch (error) {
@@ -306,9 +356,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AUDITEURS ROUTES
   // ============================================================
 
-  app.get("/api/auditeurs", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/auditeurs", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const auditeurs = await storage.getAuditeurs();
+      const organisationId = getOrganisationId(req.currentUser);
+      const auditeurs = await storage.getAuditeurs(organisationId);
       res.json(auditeurs);
     } catch (error) {
       console.error("Error fetching auditeurs:", error);
@@ -316,10 +367,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/auditeurs", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/auditeurs", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const validated = insertAuditeurSchema.parse(req.body);
-      const auditeur = await storage.createAuditeur(validated);
+      
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Vous ne pouvez pas créer des auditeurs pour une autre organisation" });
+      }
+
+      const auditeurDataWithOrg = {
+        ...validated,
+        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+      };
+
+      const auditeur = await storage.createAuditeur(auditeurDataWithOrg);
       res.json(auditeur);
     } catch (error) {
       console.error("Error creating auditeur:", error);
@@ -327,19 +388,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/auditeurs/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.patch("/api/auditeurs/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const auditeur = await storage.updateAuditeur(req.params.id, req.body);
+      const { idOrganisation, ...updateData } = req.body;
+      const organisationId = getOrganisationId(req.currentUser);
+      const auditeur = await storage.updateAuditeur(req.params.id, updateData, organisationId);
       res.json(auditeur);
     } catch (error) {
       console.error("Error updating auditeur:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
     }
   });
 
-  app.delete("/api/auditeurs/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.delete("/api/auditeurs/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      await storage.deleteAuditeur(req.params.id);
+      const organisationId = getOrganisationId(req.currentUser);
+      await storage.deleteAuditeur(req.params.id, organisationId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting auditeur:", error);
@@ -351,9 +415,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // TYPES AUDIT ROUTES
   // ============================================================
 
-  app.get("/api/types-audit", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/types-audit", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const types = await storage.getTypesAudit();
+      const organisationId = getOrganisationId(req.currentUser);
+      const types = await storage.getTypesAudit(organisationId);
       res.json(types);
     } catch (error) {
       console.error("Error fetching types audit:", error);
@@ -361,9 +426,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/types-audit", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/types-audit", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const type = await storage.createTypeAudit(req.body);
+      if (!validateOrganisationInBody(req.currentUser, req.body.idOrganisation)) {
+        return res.status(403).json({ error: "Vous ne pouvez pas créer des types d'audit pour une autre organisation" });
+      }
+
+      const typeDataWithOrg = {
+        ...req.body,
+        idOrganisation: req.currentUser.role === "super_admin" ? req.body.idOrganisation : req.currentUser.idOrganisation,
+      };
+
+      const type = await storage.createTypeAudit(typeDataWithOrg);
       res.json(type);
     } catch (error) {
       console.error("Error creating type audit:", error);
@@ -374,50 +448,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Initialize default audit types
   app.post("/api/types-audit/seed", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
-      if (!user?.idOrganisation) {
+      if (!req.currentUser?.idOrganisation) {
         return res.status(400).json({ message: "User must belong to an organisation" });
       }
 
       const defaultTypes = [
         {
-          idOrganisation: user.idOrganisation,
+          idOrganisation: req.currentUser.idOrganisation,
           typeAudit: "Phase initiale",
           description: "Audit de phase initiale pour nouveaux sites ou opérateurs"
         },
         {
-          idOrganisation: user.idOrganisation,
+          idOrganisation: req.currentUser.idOrganisation,
           typeAudit: "Surveillance",
           description: "Audit de surveillance régulière"
         },
         {
-          idOrganisation: user.idOrganisation,
+          idOrganisation: req.currentUser.idOrganisation,
           typeAudit: "Investigation",
           description: "Audit d'investigation suite à un incident ou une alerte"
         },
         {
-          idOrganisation: user.idOrganisation,
+          idOrganisation: req.currentUser.idOrganisation,
           typeAudit: "Additionnel",
           description: "Audit additionnel selon les besoins spécifiques"
         },
         {
-          idOrganisation: user.idOrganisation,
+          idOrganisation: req.currentUser.idOrganisation,
           typeAudit: "Compliance",
           description: "Audit de conformité réglementaire"
         },
         {
-          idOrganisation: user.idOrganisation,
+          idOrganisation: req.currentUser.idOrganisation,
           typeAudit: "Qualité",
           description: "Audit qualité des processus et services"
         }
       ];
 
-      const existingTypes = await storage.getTypesAudit();
+      const organisationId = getOrganisationId(req.currentUser);
+      const existingTypes = await storage.getTypesAudit(organisationId);
       const createdTypes = [];
 
       for (const type of defaultTypes) {
         const exists = existingTypes.some(
-          t => t.typeAudit.toLowerCase() === type.typeAudit.toLowerCase() && t.idOrganisation === user.idOrganisation
+          t => t.typeAudit.toLowerCase() === type.typeAudit.toLowerCase() && t.idOrganisation === req.currentUser.idOrganisation
         );
         if (!exists) {
           const created = await storage.createTypeAudit(type);
@@ -440,9 +514,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // OPERATEURS ROUTES
   // ============================================================
 
-  app.get("/api/operateurs", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/operateurs", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const operateurs = await storage.getOperateurs();
+      const organisationId = getOrganisationId(req.currentUser);
+      const operateurs = await storage.getOperateurs(organisationId);
       res.json(operateurs);
     } catch (error) {
       console.error("Error fetching operateurs:", error);
@@ -450,10 +525,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/operateurs", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/operateurs", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const validated = insertOperateurSchema.parse(req.body);
-      const operateur = await storage.createOperateur(validated);
+      
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Vous ne pouvez pas créer des opérateurs pour une autre organisation" });
+      }
+
+      const operateurDataWithOrg = {
+        ...validated,
+        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+      };
+
+      const operateur = await storage.createOperateur(operateurDataWithOrg);
       res.json(operateur);
     } catch (error) {
       console.error("Error creating operateur:", error);
@@ -461,19 +546,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/operateurs/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.patch("/api/operateurs/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const operateur = await storage.updateOperateur(req.params.id, req.body);
+      const { idOrganisation, ...updateData } = req.body;
+      const organisationId = getOrganisationId(req.currentUser);
+      const operateur = await storage.updateOperateur(req.params.id, updateData, organisationId);
       res.json(operateur);
     } catch (error) {
       console.error("Error updating operateur:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
     }
   });
 
-  app.delete("/api/operateurs/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.delete("/api/operateurs/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      await storage.deleteOperateur(req.params.id);
+      const organisationId = getOrganisationId(req.currentUser);
+      await storage.deleteOperateur(req.params.id, organisationId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting operateur:", error);
@@ -485,9 +573,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // SITES ROUTES
   // ============================================================
 
-  app.get("/api/sites", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/sites", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const sites = await storage.getSites();
+      const organisationId = getOrganisationId(req.currentUser);
+      const sites = await storage.getSites(organisationId);
       res.json(sites);
     } catch (error) {
       console.error("Error fetching sites:", error);
@@ -495,10 +584,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/sites", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/sites", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const validated = insertSiteAuditSchema.parse(req.body);
-      const site = await storage.createSite(validated);
+      
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Vous ne pouvez pas créer des sites pour une autre organisation" });
+      }
+
+      const siteDataWithOrg = {
+        ...validated,
+        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+      };
+
+      const site = await storage.createSite(siteDataWithOrg);
       res.json(site);
     } catch (error) {
       console.error("Error creating site:", error);
@@ -506,19 +605,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/sites/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.patch("/api/sites/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const site = await storage.updateSite(req.params.id, req.body);
+      const { idOrganisation, ...updateData } = req.body;
+      const organisationId = getOrganisationId(req.currentUser);
+      const site = await storage.updateSite(req.params.id, updateData, organisationId);
       res.json(site);
     } catch (error) {
       console.error("Error updating site:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
     }
   });
 
-  app.delete("/api/sites/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.delete("/api/sites/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      await storage.deleteSite(req.params.id);
+      const organisationId = getOrganisationId(req.currentUser);
+      await storage.deleteSite(req.params.id, organisationId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting site:", error);
@@ -530,9 +632,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AUDITS ROUTES
   // ============================================================
 
-  app.get("/api/audits", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/audits", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const audits = await storage.getAudits();
+      const organisationId = getOrganisationId(req.currentUser);
+      const audits = await storage.getAudits(organisationId);
       res.json(audits);
     } catch (error) {
       console.error("Error fetching audits:", error);
@@ -540,9 +643,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/audits/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/audits/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const audit = await storage.getAudit(req.params.id);
+      const organisationId = getOrganisationId(req.currentUser);
+      const audit = await storage.getAudit(req.params.id, organisationId);
       if (!audit) {
         return res.status(404).json({ error: "Audit not found" });
       }
@@ -553,18 +657,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/audits/:id/details", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/audits/:id/details", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const audit = await storage.getAudit(req.params.id);
+      const organisationId = getOrganisationId(req.currentUser);
+      const audit = await storage.getAudit(req.params.id, organisationId);
       if (!audit) {
         return res.status(404).json({ error: "Audit not found" });
       }
 
       const [photos, site, typeAudit, auditeur] = await Promise.all([
         storage.getPhotosByAudit(req.params.id),
-        storage.getSite(audit.idSiteAudit),
-        storage.getTypeAudit(audit.idTypeAudit),
-        storage.getAuditeur(audit.idAuditeur),
+        storage.getSite(audit.idSiteAudit, organisationId),
+        storage.getTypeAudit(audit.idTypeAudit, organisationId),
+        storage.getAuditeur(audit.idAuditeur, organisationId),
       ]);
 
       res.json({
@@ -580,10 +685,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/audits", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/audits", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const validated = insertAuditSchema.parse(req.body);
-      const audit = await storage.createAudit(validated);
+      
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Vous ne pouvez pas créer des audits pour une autre organisation" });
+      }
+
+      const auditDataWithOrg = {
+        ...validated,
+        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+      };
+
+      const audit = await storage.createAudit(auditDataWithOrg);
       res.json(audit);
     } catch (error) {
       console.error("Error creating audit:", error);
@@ -591,40 +706,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/audits/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/audits/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const audit = await storage.updateAudit(req.params.id, req.body);
+      const { idOrganisation, ...updateData } = req.body;
+      const organisationId = getOrganisationId(req.currentUser);
+      const audit = await storage.updateAudit(req.params.id, updateData, organisationId);
       res.json(audit);
     } catch (error) {
       console.error("Error updating audit:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
     }
   });
 
-  app.patch("/api/audits/:id/start", isAuthenticated, async (req, res) => {
+  app.patch("/api/audits/:id/start", isAuthenticated, async (req: any, res) => {
     try {
       const { latitude, longitude } = req.body;
+      const organisationId = getOrganisationId(req.currentUser);
       const audit = await storage.updateAudit(req.params.id, {
         statutAudit: "en_cours",
         latitude,
         longitude,
-      });
+      }, organisationId);
       res.json(audit);
     } catch (error) {
       console.error("Error starting audit:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
     }
   });
 
-  app.patch("/api/audits/:id/complete", isAuthenticated, async (req, res) => {
+  app.patch("/api/audits/:id/complete", isAuthenticated, async (req: any, res) => {
     try {
+      const organisationId = getOrganisationId(req.currentUser);
       const audit = await storage.updateAudit(req.params.id, {
         statutAudit: "realise",
-      });
+      }, organisationId);
       res.json(audit);
     } catch (error) {
       console.error("Error completing audit:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
     }
   });
 
@@ -634,8 +753,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auditeurs/me", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const auditeur = await storage.getAuditeurByUserId(userId);
+      const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
       
       if (!auditeur) {
         return res.status(404).json({ error: "Auditeur profile not found" });
@@ -650,14 +768,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auditeurs/me/audits", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const auditeur = await storage.getAuditeurByUserId(userId);
+      const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
       
       if (!auditeur) {
         return res.json([]);
       }
 
-      const audits = await storage.getAuditsByAuditeur(auditeur.id);
+      const organisationId = getOrganisationId(req.currentUser);
+      const audits = await storage.getAuditsByAuditeur(auditeur.id, organisationId);
       res.json(audits);
     } catch (error) {
       console.error("Error fetching auditeur audits:", error);
@@ -672,20 +790,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = updateAuditStatusSchema.parse(req.body);
       const { statutAudit, latitude, longitude, observations } = validated;
 
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      const auditeur = await storage.getAuditeurByUserId(userId);
+      const user = req.currentUser;
+      const auditeur = await storage.getAuditeurByUserId(user.id);
       
-      const audit = await storage.getAudit(auditId);
+      const organisationId = getOrganisationId(user);
+      const audit = await storage.getAudit(auditId, organisationId);
       if (!audit) {
         return res.status(404).json({ error: "Audit not found" });
       }
 
-      if (!auditeur && user?.role !== "admin") {
+      if (!auditeur && user.role !== "admin" && user.role !== "super_admin") {
         return res.status(403).json({ error: "Only auditeurs or admins can change audit status" });
       }
 
-      if (auditeur && audit.idAuditeur !== auditeur.id && user?.role !== "admin") {
+      if (auditeur && audit.idAuditeur !== auditeur.id && user.role !== "admin" && user.role !== "super_admin") {
         return res.status(403).json({ error: "You can only update your own audits" });
       }
 
@@ -700,7 +818,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const currentStatus = audit.statutAudit;
-      const isAdmin = user?.role === "admin";
+      const isAdmin = user.role === "admin" || user.role === "super_admin";
       
       if (!isAdmin && !allowedTransitions[currentStatus]?.includes(statutAudit)) {
         return res.status(400).json({ 
@@ -719,14 +837,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updateData.observations = observations;
       }
 
-      const updatedAudit = await storage.updateAudit(auditId, updateData);
+      const updatedAudit = await storage.updateAudit(auditId, updateData, organisationId);
       res.json(updatedAudit);
     } catch (error) {
       console.error("Error updating audit status:", error);
       if (error instanceof Error && error.name === "ZodError") {
         return res.status(400).json({ error: "Invalid data format" });
       }
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
     }
   });
 
