@@ -9,9 +9,16 @@ import { queryClient } from "@/lib/queryClient";
 export default function AuditeurProfilePage() {
   const { user } = useAuth();
 
-  const handleLogout = () => {
-    queryClient.clear();
-    window.location.href = "/api/logout";
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      queryClient.clear();
+      window.location.href = "/login";
+    } catch (error) {
+      console.error("Logout error:", error);
+      queryClient.clear();
+      window.location.href = "/login";
+    }
   };
 
   return (

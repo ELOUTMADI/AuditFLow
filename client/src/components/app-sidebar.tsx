@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { queryClient } from "@/lib/queryClient";
 
 const adminMenuItems = [
   {
@@ -133,8 +134,16 @@ export function AppSidebar() {
         <Button
           variant="ghost"
           className="w-full justify-start"
-          onClick={() => {
-            window.location.href = "/api/logout";
+          onClick={async () => {
+            try {
+              await fetch("/api/auth/logout", { method: "POST" });
+              queryClient.clear();
+              window.location.href = "/login";
+            } catch (error) {
+              console.error("Logout error:", error);
+              queryClient.clear();
+              window.location.href = "/login";
+            }
           }}
           data-testid="button-logout"
         >
