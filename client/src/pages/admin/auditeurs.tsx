@@ -31,11 +31,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Auditeur, InsertAuditeur } from "@shared/schema";
+import type { Auditeur, InsertAuditeur, CreateAuditeurWithAccount } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertAuditeurSchema } from "@shared/schema";
+import { insertAuditeurSchema, createAuditeurWithAccountSchema } from "@shared/schema";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AuditeursPage() {
@@ -48,8 +48,8 @@ export default function AuditeursPage() {
     queryKey: ["/api/auditeurs"],
   });
 
-  const form = useForm<InsertAuditeur>({
-    resolver: zodResolver(insertAuditeurSchema),
+  const form = useForm<CreateAuditeurWithAccount>({
+    resolver: zodResolver(createAuditeurWithAccountSchema),
     defaultValues: {
       nom: "",
       prenom: "",
@@ -57,22 +57,30 @@ export default function AuditeursPage() {
       courriel: "",
       specialite: "",
       statut: "actif",
-      userId: null,
+      email: "",
+      password: "",
     },
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: InsertAuditeur) => {
+    mutationFn: async (data: CreateAuditeurWithAccount) => {
       await apiRequest("POST", "/api/auditeurs", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auditeurs"] });
       toast({
         title: "Auditeur créé",
-        description: "L'auditeur a été créé avec succès",
+        description: "L'auditeur et son compte ont été créés avec succès",
       });
       setIsDialogOpen(false);
       form.reset();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible de créer l'auditeur",
+        variant: "destructive",
+      });
     },
   });
 
@@ -105,9 +113,17 @@ export default function AuditeursPage() {
     },
   });
 
-  const handleSubmit = (data: InsertAuditeur) => {
+  const handleSubmit = (data: CreateAuditeurWithAccount) => {
     if (editingAuditeur) {
-      updateMutation.mutate({ id: editingAuditeur.id, data });
+      const updateData: any = {
+        nom: data.nom,
+        prenom: data.prenom,
+        telephone: data.telephone,
+        courriel: data.courriel,
+        specialite: data.specialite,
+        statut: data.statut,
+      };
+      updateMutation.mutate({ id: editingAuditeur.id, data: updateData });
     } else {
       createMutation.mutate(data);
     }
@@ -122,7 +138,8 @@ export default function AuditeursPage() {
       courriel: auditeur.courriel || "",
       specialite: auditeur.specialite || "",
       statut: auditeur.statut,
-      userId: auditeur.userId,
+      email: "",
+      password: "",
     });
     setIsDialogOpen(true);
   };
@@ -356,6 +373,43 @@ export default function AuditeursPage() {
                   )}
                 />
               </div>
+              {!editingAuditeur && (
+                <>
+                  <div className="border-t pt-4 mt-4">
+                    <p className="text-sm font-medium mb-4 text-muted-foreground">
+                      Informations de connexion
+                    </p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Email (connexion) *</FormLabel>
+                            <FormControl>
+                              <Input type="email" {...field} data-testid="input-email" placeholder="auditeur@example.com" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="password"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Mot de passe *</FormLabel>
+                            <FormControl>
+                              <Input type="password" {...field} data-testid="input-password" placeholder="Minimum 6 caractères" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
               <DialogFooter>
                 <Button
                   type="button"

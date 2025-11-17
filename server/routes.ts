@@ -3,10 +3,14 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupEmailPasswordAuth, isAuthenticated, isAdmin, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import { ObjectStorageService } from "./objectStorage";
-import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, insertPhotoAuditSchema, updateAuditStatusSchema } from "@shared/schema";
+import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema } from "@shared/schema";
 import distance from "@turf/distance";
 import { point } from "@turf/helpers";
 import { z } from "zod";
+import { db } from "./db";
+import { users } from "@shared/schema";
+import { eq } from "drizzle-orm";
+import bcrypt from "bcrypt";
 
 // Helper to get organisation ID for multi-tenant isolation
 // Returns undefined for super_admin (access to all organisations)
@@ -393,22 +397,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auditeurs", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const validated = insertAuditeurSchema.parse(req.body);
+      const validated = createAuditeurWithAccountSchema.parse(req.body);
       
       if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
         return res.status(403).json({ error: "Vous ne pouvez pas créer des auditeurs pour une autre organisation" });
       }
 
-      const auditeurDataWithOrg = {
-        ...validated,
-        idOrganisation: validated.idOrganisation || req.currentUser.idOrganisation,
+      const organisationId = validated.idOrganisation || req.currentUser.idOrganisation;
+
+      const existingUser = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, validated.email))
+        .limit(1);
+
+      if (existingUser.length > 0) {
+        return res.status(400).json({ error: "Un compte avec cet email existe déjà" });
+      }
+
+      const passwordHash = await bcrypt.hash(validated.password, 10);
+
+      const [newUser] = await db
+        .insert(users)
+        .values({
+          email: validated.email,
+          passwordHash,
+          firstName: validated.prenom,
+          lastName: validated.nom,
+          role: "auditeur",
+          statut: "actif",
+          idOrganisation: organisationId,
+        })
+        .returning();
+
+      const auditeurDataWithOrg: InsertAuditeur = {
+        nom: validated.nom,
+        prenom: validated.prenom,
+        telephone: validated.telephone || null,
+        courriel: validated.courriel || null,
+        specialite: validated.specialite || null,
+        statut: validated.statut,
+        idOrganisation: organisationId,
+        userId: newUser.id,
       };
 
       const auditeur = await storage.createAuditeur(auditeurDataWithOrg);
-      res.json(auditeur);
+      res.json({ auditeur, user: { id: newUser.id, email: newUser.email } });
     } catch (error) {
       console.error("Error creating auditeur:", error);
-      res.status(400).json({ error: "Invalid data" });
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Données invalides", details: error.errors });
+      }
+      res.status(400).json({ error: error instanceof Error ? error.message : "Erreur lors de la création" });
     }
   });
 

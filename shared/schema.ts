@@ -141,6 +141,19 @@ export const insertAuditeurSchema = createInsertSchema(auditeurs).omit({
 export type InsertAuditeur = z.infer<typeof insertAuditeurSchema>;
 export type Auditeur = typeof auditeurs.$inferSelect;
 
+export const createAuditeurWithAccountSchema = z.object({
+  nom: z.string().min(1, "Le nom est requis"),
+  prenom: z.string().min(1, "Le prénom est requis"),
+  telephone: z.string().optional(),
+  courriel: z.string().email("Email invalide").optional(),
+  specialite: z.string().optional(),
+  statut: z.enum(["actif", "inactif", "en_conge"]).default("actif"),
+  email: z.string().email("Email invalide pour le compte"),
+  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères"),
+  idOrganisation: z.string().optional(),
+});
+export type CreateAuditeurWithAccount = z.infer<typeof createAuditeurWithAccountSchema>;
+
 // Table: TypesAudit
 export const typesAudit = pgTable("types_audit", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
