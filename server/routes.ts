@@ -114,8 +114,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/setup-first-admin", async (req, res) => {
     try {
       const existingUsers = await storage.getAllUsers();
-      if (existingUsers.length > 0) {
-        return res.status(403).json({ message: "Un administrateur existe déjà" });
+      const hasSuperAdmin = existingUsers.some(u => u.role === "super_admin");
+      if (hasSuperAdmin) {
+        return res.status(403).json({ message: "Un super administrateur existe déjà" });
       }
 
       const { email, password, organisationNom } = setupFirstAdminSchema.parse(req.body);
