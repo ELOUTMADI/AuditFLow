@@ -452,6 +452,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/types-audit", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
+      console.log("Creating type audit - currentUser:", { 
+        role: req.currentUser.role, 
+        idOrganisation: req.currentUser.idOrganisation 
+      });
+      console.log("Creating type audit - body:", req.body);
+
       if (!validateOrganisationInBody(req.currentUser, req.body.idOrganisation)) {
         return res.status(403).json({ error: "Vous ne pouvez pas créer des types d'audit pour une autre organisation" });
       }
@@ -460,6 +466,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.body,
         idOrganisation: req.currentUser.role === "super_admin" ? req.body.idOrganisation : req.currentUser.idOrganisation,
       };
+
+      console.log("Creating type audit - data to insert:", typeDataWithOrg);
 
       const type = await storage.createTypeAudit(typeDataWithOrg);
       res.json(type);
