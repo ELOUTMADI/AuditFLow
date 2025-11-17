@@ -59,7 +59,7 @@ export default function SitesPage() {
       province: "",
       latitude: null,
       longitude: null,
-      idOrganisation: "",
+      idOperateur: "",
     },
   });
 
@@ -123,7 +123,7 @@ export default function SitesPage() {
       province: site.province || "",
       latitude: site.latitude || null,
       longitude: site.longitude || null,
-      idOrganisation: site.idOrganisation,
+      idOperateur: site.idOperateur,
     });
     setIsDialogOpen(true);
   };
@@ -272,7 +272,7 @@ export default function SitesPage() {
               />
               <FormField
                 control={form.control}
-                name="idOrganisation"
+                name="idOperateur"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Opérateur</FormLabel>
