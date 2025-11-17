@@ -62,7 +62,10 @@ Preferred communication style: Simple, everyday language.
 
 **API Structure:**
 - `/api/auth/*` - Authentication and user management endpoints
-- `/api/logout` - OIDC logout endpoint (destroys session, redirects to provider)
+  - POST `/api/auth/login` - Email/password authentication
+  - POST `/api/auth/logout` - Session destruction (clears server session)
+  - GET `/api/auth/user` - Current user information
+  - POST `/api/auth/setup-first-admin` - Bootstrap first super_admin account
 - `/api/auditeurs/*` - Auditor CRUD operations and real-time positioning
 - `/api/operateurs/*` - Operator management
 - `/api/sites/*` - Audit site management
@@ -100,16 +103,26 @@ Preferred communication style: Simple, everyday language.
 ### Authentication & Authorization
 
 **Authentication System:**
-- Replit Auth with OpenID Connect (OIDC)
-- Passport.js strategy for session management
+- Email/password authentication with bcrypt hashing
+- Session-based authentication using express-session
 - PostgreSQL-backed session store using connect-pg-simple
 - Secure cookie-based sessions with 7-day TTL
+- Bootstrap endpoint for creating first super_admin account
 
 **Authorization Model:**
-- Role-based access control (RBAC) with two roles: `admin` and `auditeur`
-- Admin bootstrap endpoint for initial setup using allowlisted emails
+- Role-based access control (RBAC) with three roles: `super_admin`, `admin`, and `auditeur`
+- `super_admin`: Full access across all organizations
+- `admin`: Organization-scoped administrative access
+- `auditeur`: Field auditor with limited access to assigned audits
+- Frontend routing uses `useAuth` hook with check: `isAdmin = user?.role === "admin" || user?.role === "super_admin"`
 - Middleware guards (`isAuthenticated`, `isAdmin`) for route protection
-- User-auditor linkage through `userId` field in auditeurs table
+- Multi-tenant isolation enforced via `idOrganisation` filtering
+
+**Logout Implementation:**
+- Backend: POST `/api/auth/logout` destroys session via `session.destroy()`
+- Frontend: Uses `queryClient.removeQueries()` then `queryClient.clear()` before redirect
+- Both admin sidebar and auditeur profile use consistent logout flow with try-finally block
+- Hard redirect to `/login` after cache cleanup to ensure clean state
 
 ### External Dependencies
 
