@@ -135,6 +135,8 @@ export const auditeursRelations = relations(auditeurs, ({ one, many }) => ({
 export const insertAuditeurSchema = createInsertSchema(auditeurs).omit({
   id: true,
   createdAt: true,
+}).extend({
+  idOrganisation: z.string().optional(),
 });
 export type InsertAuditeur = z.infer<typeof insertAuditeurSchema>;
 export type Auditeur = typeof auditeurs.$inferSelect;
@@ -162,6 +164,8 @@ export const typesAuditRelations = relations(typesAudit, ({ one, many }) => ({
 export const insertTypeAuditSchema = createInsertSchema(typesAudit).omit({
   id: true,
   createdAt: true,
+}).extend({
+  idOrganisation: z.string().optional(),
 });
 export type InsertTypeAudit = z.infer<typeof insertTypeAuditSchema>;
 export type TypeAudit = typeof typesAudit.$inferSelect;
@@ -200,6 +204,7 @@ export const insertOperateurSchema = createInsertSchema(operateurs)
     createdAt: true,
   })
   .extend({
+    idOrganisation: z.string().optional(),
     dateSignatureContrat: z.coerce.date().optional().nullable(),
   });
 export type InsertOperateur = z.infer<typeof insertOperateurSchema>;
@@ -240,6 +245,7 @@ export const insertSiteAuditSchema = createInsertSchema(sitesAudit)
     createdAt: true,
   })
   .extend({
+    idOrganisation: z.string().optional(),
     latitude: z.coerce.string().optional().nullable(),
     longitude: z.coerce.string().optional().nullable(),
   });
@@ -309,6 +315,7 @@ export const insertAuditSchema = createInsertSchema(audits)
     updatedAt: true,
   })
   .extend({
+    idOrganisation: z.string().optional(),
     dateAudit: z.coerce.date(),
   });
 export type InsertAudit = z.infer<typeof insertAuditSchema>;
