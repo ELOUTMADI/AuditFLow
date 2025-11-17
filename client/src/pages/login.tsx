@@ -59,7 +59,7 @@ export default function Login() {
       });
 
       if (result.user.role === "admin" || result.user.role === "super_admin") {
-        setLocation("/admin/dashboard");
+        setLocation("/admin");
       } else {
         setLocation("/auditeur/audits");
       }

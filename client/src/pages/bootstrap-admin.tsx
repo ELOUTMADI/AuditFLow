@@ -57,7 +57,7 @@ export default function BootstrapAdminPage() {
         description: "Vous êtes maintenant super administrateur. Redirection...",
       });
       setTimeout(() => {
-        setLocation("/dashboard");
+        setLocation("/admin");
       }, 1500);
     },
     onError: (error: any) => {
