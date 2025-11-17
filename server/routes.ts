@@ -401,7 +401,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const auditeurDataWithOrg = {
         ...validated,
-        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+        idOrganisation: validated.idOrganisation || req.currentUser.idOrganisation,
       };
 
       const auditeur = await storage.createAuditeur(auditeurDataWithOrg);
@@ -452,22 +452,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/types-audit", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      console.log("Creating type audit - currentUser:", { 
-        role: req.currentUser.role, 
-        idOrganisation: req.currentUser.idOrganisation 
-      });
-      console.log("Creating type audit - body:", req.body);
-
       if (!validateOrganisationInBody(req.currentUser, req.body.idOrganisation)) {
         return res.status(403).json({ error: "Vous ne pouvez pas créer des types d'audit pour une autre organisation" });
       }
 
       const typeDataWithOrg = {
         ...req.body,
-        idOrganisation: req.currentUser.role === "super_admin" ? req.body.idOrganisation : req.currentUser.idOrganisation,
+        idOrganisation: req.body.idOrganisation || req.currentUser.idOrganisation,
       };
-
-      console.log("Creating type audit - data to insert:", typeDataWithOrg);
 
       const type = await storage.createTypeAudit(typeDataWithOrg);
       res.json(type);
@@ -567,7 +559,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const operateurDataWithOrg = {
         ...validated,
-        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+        idOrganisation: validated.idOrganisation || req.currentUser.idOrganisation,
       };
 
       const operateur = await storage.createOperateur(operateurDataWithOrg);
@@ -626,7 +618,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const siteDataWithOrg = {
         ...validated,
-        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+        idOrganisation: validated.idOrganisation || req.currentUser.idOrganisation,
       };
 
       const site = await storage.createSite(siteDataWithOrg);
@@ -727,7 +719,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const auditDataWithOrg = {
         ...validated,
-        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+        idOrganisation: validated.idOrganisation || req.currentUser.idOrganisation,
       };
 
       const audit = await storage.createAudit(auditDataWithOrg);

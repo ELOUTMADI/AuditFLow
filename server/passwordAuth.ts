@@ -92,7 +92,6 @@ export const isAuthenticated: RequestHandler = async (req: any, res, next) => {
       return res.status(403).json({ message: "Compte inactif" });
     }
 
-    console.log("Authenticated user:", { id: user.id, email: user.email, role: user.role, idOrganisation: user.idOrganisation });
     req.currentUser = user;
     next();
   } catch (error) {
