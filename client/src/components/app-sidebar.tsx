@@ -137,10 +137,10 @@ export function AppSidebar() {
           onClick={async () => {
             try {
               await fetch("/api/auth/logout", { method: "POST" });
-              queryClient.clear();
-              window.location.href = "/login";
             } catch (error) {
               console.error("Logout error:", error);
+            } finally {
+              queryClient.removeQueries({ queryKey: ["/api/auth/user"] });
               queryClient.clear();
               window.location.href = "/login";
             }
