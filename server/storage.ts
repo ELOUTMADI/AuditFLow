@@ -592,29 +592,29 @@ export class DatabaseStorage implements IStorage {
     endDate?: Date,
     organisationId?: string
   ): Promise<MouvementAuditeur[]> {
-    if (organisationId) {
-      const auditeur = await this.getAuditeur(auditeurId, organisationId);
-      if (!auditeur) return [];
+    const baseConditions = [eq(mouvementsAuditeur.idAuditeur, auditeurId)];
+    
+    if (startDate && endDate) {
+      baseConditions.push(
+        gte(mouvementsAuditeur.dateHeure, startDate),
+        lte(mouvementsAuditeur.dateHeure, endDate)
+      );
     }
 
-    if (startDate && endDate) {
-      return await db
-        .select()
+    if (organisationId) {
+      const results = await db
+        .select({ mouvement: mouvementsAuditeur, auditeur: auditeurs })
         .from(mouvementsAuditeur)
-        .where(
-          and(
-            eq(mouvementsAuditeur.idAuditeur, auditeurId),
-            gte(mouvementsAuditeur.dateHeure, startDate),
-            lte(mouvementsAuditeur.dateHeure, endDate)
-          )
-        )
+        .innerJoin(auditeurs, eq(mouvementsAuditeur.idAuditeur, auditeurs.id))
+        .where(and(...baseConditions, eq(auditeurs.idOrganisation, organisationId)))
         .orderBy(desc(mouvementsAuditeur.dateHeure));
+      return results.filter(r => r.auditeur !== null).map(r => r.mouvement);
     }
 
     return await db
       .select()
       .from(mouvementsAuditeur)
-      .where(eq(mouvementsAuditeur.idAuditeur, auditeurId))
+      .where(and(...baseConditions))
       .orderBy(desc(mouvementsAuditeur.dateHeure));
   }
 
@@ -631,15 +631,15 @@ export class DatabaseStorage implements IStorage {
     
     if (organisationId) {
       const results = await db
-        .select({ mouvement: mouvementsAuditeur })
+        .select({ mouvement: mouvementsAuditeur, auditeur: auditeurs })
         .from(mouvementsAuditeur)
-        .leftJoin(auditeurs, eq(mouvementsAuditeur.idAuditeur, auditeurs.id))
+        .innerJoin(auditeurs, eq(mouvementsAuditeur.idAuditeur, auditeurs.id))
         .where(and(
           gte(mouvementsAuditeur.dateHeure, thirtyMinutesAgo),
           eq(auditeurs.idOrganisation, organisationId)
         ))
         .orderBy(desc(mouvementsAuditeur.dateHeure));
-      return results.map(r => r.mouvement);
+      return results.filter(r => r.auditeur !== null).map(r => r.mouvement);
     }
 
     return await db
@@ -653,23 +653,25 @@ export class DatabaseStorage implements IStorage {
   async getKilometrages(auditeurId?: string, period?: string, organisationId?: string): Promise<KilometrageAuditeur[]> {
     if (organisationId) {
       if (auditeurId && auditeurId !== "tous") {
-        const auditeur = await this.getAuditeur(auditeurId, organisationId);
-        if (!auditeur) return [];
-
-        return await db
-          .select()
+        const results = await db
+          .select({ kilometrage: kilometrageAuditeur, auditeur: auditeurs })
           .from(kilometrageAuditeur)
-          .where(eq(kilometrageAuditeur.idAuditeur, auditeurId))
+          .innerJoin(auditeurs, eq(kilometrageAuditeur.idAuditeur, auditeurs.id))
+          .where(and(
+            eq(kilometrageAuditeur.idAuditeur, auditeurId),
+            eq(auditeurs.idOrganisation, organisationId)
+          ))
           .orderBy(desc(kilometrageAuditeur.annee), desc(kilometrageAuditeur.mois));
+        return results.filter(r => r.auditeur !== null).map(r => r.kilometrage);
       }
 
       const results = await db
-        .select({ kilometrage: kilometrageAuditeur })
+        .select({ kilometrage: kilometrageAuditeur, auditeur: auditeurs })
         .from(kilometrageAuditeur)
-        .leftJoin(auditeurs, eq(kilometrageAuditeur.idAuditeur, auditeurs.id))
+        .innerJoin(auditeurs, eq(kilometrageAuditeur.idAuditeur, auditeurs.id))
         .where(eq(auditeurs.idOrganisation, organisationId))
         .orderBy(desc(kilometrageAuditeur.annee), desc(kilometrageAuditeur.mois));
-      return results.map(r => r.kilometrage);
+      return results.filter(r => r.auditeur !== null).map(r => r.kilometrage);
     }
 
     if (auditeurId && auditeurId !== "tous") {

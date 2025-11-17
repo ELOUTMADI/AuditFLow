@@ -51,7 +51,11 @@ function getOrganisationId(user: any): string | undefined {
   if (user.role === "super_admin") {
     return undefined;
   }
-  return user.idOrganisation;
+  const orgId = user.idOrganisation;
+  if (!orgId || typeof orgId !== 'string' || orgId.trim() === '') {
+    throw new Error("User missing valid organisation ID");
+  }
+  return orgId;
 }
 
 // Helper to validate that request body doesn't try to set a different organisation
