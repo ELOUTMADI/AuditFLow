@@ -1,48 +1,12 @@
 import type { Express, RequestHandler } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth } from "./replitAuth";
+import { setupEmailPasswordAuth, isAuthenticated, isAdmin, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import { ObjectStorageService } from "./objectStorage";
 import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, insertPhotoAuditSchema, updateAuditStatusSchema } from "@shared/schema";
-import { hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import distance from "@turf/distance";
 import { point } from "@turf/helpers";
 import { z } from "zod";
-
-// Authentication middleware for email/password
-const isAuthenticated: RequestHandler = async (req: any, res, next) => {
-  try {
-    const userId = req.session?.userId;
-    if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-
-    const dbUser = await storage.getUser(userId);
-    if (!dbUser || dbUser.statut !== "actif") {
-      return res.status(403).json({ message: "Account inactive or suspended" });
-    }
-
-    req.currentUser = dbUser;
-    return next();
-  } catch (error) {
-    console.error("Authentication error:", error);
-    return res.status(500).json({ message: "Server error" });
-  }
-};
-
-// Admin authorization middleware
-const isAdmin: RequestHandler = async (req: any, res, next) => {
-  try {
-    const user = req.currentUser;
-    if (!user || (user.role !== "admin" && user.role !== "super_admin")) {
-      return res.status(403).json({ message: "Forbidden - Admin access required" });
-    }
-    return next();
-  } catch (error) {
-    console.error("Authorization error:", error);
-    return res.status(500).json({ message: "Server error" });
-  }
-};
 
 // Helper to get organisation ID for multi-tenant isolation
 // Returns undefined for super_admin (access to all organisations)
@@ -71,7 +35,7 @@ function validateOrganisationInBody(user: any, bodyOrganisationId?: string): boo
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
-  await setupAuth(app);
+  setupEmailPasswordAuth(app);
 
   // ============================================================
   // AUTH ROUTES
@@ -206,7 +170,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validated = insertUserSchema.parse(req.body);
 
-      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation ?? undefined)) {
         return res.status(403).json({ error: "Vous ne pouvez pas créer des utilisateurs pour une autre organisation" });
       }
 

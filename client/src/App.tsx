@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useGPSRehydration } from "@/hooks/use-gps-rehydration";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
+import Login from "@/pages/login";
 import BootstrapAdminPage from "@/pages/bootstrap-admin";
 import AdminDashboard from "@/pages/admin/dashboard";
 import AuditeursPage from "@/pages/admin/auditeurs";
@@ -90,6 +91,8 @@ function Router() {
     return (
       <Switch>
         <Route path="/" component={Landing} />
+        <Route path="/login" component={Login} />
+        <Route path="/bootstrap-admin" component={BootstrapAdminPage} />
         <Route component={Landing} />
       </Switch>
     );

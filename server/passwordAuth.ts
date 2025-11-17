@@ -1,4 +1,8 @@
 import bcrypt from "bcrypt";
+import session from "express-session";
+import connectPg from "connect-pg-simple";
+import type { Express, RequestHandler } from "express";
+import { storage } from "./storage";
 
 const SALT_ROUNDS = 10;
 
@@ -44,3 +48,61 @@ export function validatePassword(password: string): {
     errors,
   };
 }
+
+export function setupEmailPasswordAuth(app: Express) {
+  app.set("trust proxy", 1);
+  
+  const sessionTtl = 7 * 24 * 60 * 60 * 1000;
+  const pgStore = connectPg(session);
+  const sessionStore = new pgStore({
+    conString: process.env.DATABASE_URL,
+    createTableIfMissing: false,
+    ttl: sessionTtl,
+    tableName: "sessions",
+  });
+
+  const isProduction = process.env.NODE_ENV === "production";
+
+  app.use(session({
+    secret: process.env.SESSION_SECRET!,
+    store: sessionStore,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: isProduction ? "strict" : "lax",
+      maxAge: sessionTtl,
+    },
+  }));
+}
+
+export const isAuthenticated: RequestHandler = async (req: any, res, next) => {
+  if (!req.session?.userId) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  try {
+    const user = await storage.getUser(req.session.userId);
+    if (!user) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    if (user.statut !== "actif") {
+      return res.status(403).json({ message: "Compte inactif" });
+    }
+
+    req.currentUser = user;
+    next();
+  } catch (error) {
+    console.error("Auth error:", error);
+    res.status(401).json({ message: "Unauthorized" });
+  }
+};
+
+export const isAdmin: RequestHandler = (req: any, res, next) => {
+  if (req.currentUser?.role !== "admin" && req.currentUser?.role !== "super_admin") {
+    return res.status(403).json({ message: "Forbidden: Admin access required" });
+  }
+  next();
+};

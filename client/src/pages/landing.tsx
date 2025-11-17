@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClipboardList, Map, Camera, TrendingUp } from "lucide-react";
@@ -16,14 +17,12 @@ export default function Landing() {
               Gérez l'ensemble du cycle de vie de vos audits, du terrain à la validation, avec suivi GPS en temps réel et collecte de données géolocalisées.
             </p>
             <Button
+              asChild
               size="lg"
-              onClick={() => {
-                window.location.href = "/api/login";
-              }}
               data-testid="button-login"
               className="text-base px-8"
             >
-              Se connecter
+              <Link href="/login">Se connecter</Link>
             </Button>
           </div>
         </div>
