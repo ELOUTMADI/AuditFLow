@@ -61,7 +61,7 @@ export default function Login() {
       if (result.user.role === "admin" || result.user.role === "super_admin") {
         setLocation("/admin");
       } else {
-        setLocation("/auditeur/audits");
+        setLocation("/auditeur");
       }
     } catch (error) {
       toast({
