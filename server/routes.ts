@@ -105,6 +105,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  const setupFirstAdminSchema = z.object({
+    email: z.string().email(),
+    password: z.string().min(1),
+    organisationNom: z.string().min(1),
+  });
+
+  app.post("/api/auth/setup-first-admin", async (req, res) => {
+    try {
+      const existingUsers = await storage.getAllUsers();
+      if (existingUsers.length > 0) {
+        return res.status(403).json({ message: "Un administrateur existe déjà" });
+      }
+
+      const { email, password, organisationNom } = setupFirstAdminSchema.parse(req.body);
+
+      const validation = validatePassword(password);
+      if (!validation.valid) {
+        return res.status(400).json({ errors: validation.errors });
+      }
+
+      const organisation = await storage.createOrganisation({
+        nom: organisationNom,
+      });
+
+      const passwordHash = await hashPassword(password);
+      const user = await storage.upsertUser({
+        email,
+        passwordHash,
+        firstName: "Super",
+        lastName: "Admin",
+        role: "super_admin",
+        statut: "actif",
+        idOrganisation: organisation.id,
+      });
+
+      (req as any).session.userId = user.id;
+      (req as any).session.role = user.role;
+      (req as any).session.organisationId = user.idOrganisation;
+
+      res.json({
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+          idOrganisation: user.idOrganisation,
+        },
+      });
+    } catch (error) {
+      console.error("Setup first admin error:", error);
+      res.status(500).json({ message: "Erreur lors de la création du compte" });
+    }
+  });
+
   // ============================================================
   // ORGANISATION ROUTES (Super Admin only for now)
   // ============================================================

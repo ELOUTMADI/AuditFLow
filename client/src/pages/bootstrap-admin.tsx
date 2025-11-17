@@ -1,37 +1,69 @@
-import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ShieldCheck, AlertCircle, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, AlertCircle } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+const setupSchema = z.object({
+  email: z.string().email("Email invalide"),
+  password: z.string()
+    .min(8, "Le mot de passe doit contenir au moins 8 caractères")
+    .regex(/[A-Z]/, "Le mot de passe doit contenir au moins une majuscule")
+    .regex(/[a-z]/, "Le mot de passe doit contenir au moins une minuscule")
+    .regex(/[0-9]/, "Le mot de passe doit contenir au moins un chiffre"),
+  confirmPassword: z.string(),
+  organisationNom: z.string().min(1, "Le nom de l'organisation est requis"),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Les mots de passe ne correspondent pas",
+  path: ["confirmPassword"],
+});
+
+type SetupFormData = z.infer<typeof setupSchema>;
 
 export default function BootstrapAdminPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [success, setSuccess] = useState(false);
 
-  const bootstrapMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/auth/bootstrap-admin");
+  const form = useForm<SetupFormData>({
+    resolver: zodResolver(setupSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+      confirmPassword: "",
+      organisationNom: "",
+    },
+  });
+
+  const setupMutation = useMutation({
+    mutationFn: async (data: SetupFormData) => {
+      const res = await apiRequest("POST", "/api/auth/setup-first-admin", {
+        email: data.email,
+        password: data.password,
+        organisationNom: data.organisationNom,
+      });
       return res;
     },
     onSuccess: () => {
-      setSuccess(true);
       toast({
-        title: "Promotion réussie !",
-        description: "Vous êtes maintenant administrateur. Rechargement de la page...",
+        title: "Compte créé avec succès !",
+        description: "Vous êtes maintenant super administrateur. Redirection...",
       });
       setTimeout(() => {
-        window.location.href = "/";
-      }, 2000);
+        setLocation("/dashboard");
+      }, 1500);
     },
     onError: (error: any) => {
       toast({
         title: "Erreur",
-        description: error.message || "Impossible de devenir administrateur",
+        description: error.message || "Impossible de créer le compte",
         variant: "destructive",
       });
     },
@@ -39,98 +71,124 @@ export default function BootstrapAdminPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-      <Card className="max-w-2xl w-full">
+      <Card className="max-w-md w-full">
         <CardHeader>
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-8 w-8 text-primary" />
             <div>
-              <CardTitle className="text-2xl">Configuration Administrateur</CardTitle>
+              <CardTitle className="text-2xl">Premier compte administrateur</CardTitle>
               <CardDescription>
-                Promouvoir votre compte en administrateur
+                Créer le compte super administrateur initial
               </CardDescription>
             </div>
           </div>
         </CardHeader>
 
         <CardContent className="space-y-6">
-          {success ? (
-            <Alert className="border-green-500 bg-green-50 dark:bg-green-950">
-              <CheckCircle2 className="h-4 w-4 text-green-600" />
-              <AlertDescription className="text-green-800 dark:text-green-200">
-                Vous êtes maintenant administrateur ! Redirection en cours...
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <>
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  Pour devenir administrateur, votre email doit être ajouté à la liste blanche.
-                </AlertDescription>
-              </Alert>
+          <Alert>
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>
+              Cette page n'est accessible que pour créer le premier compte. Une fois créé, vous devrez utiliser la page de connexion.
+            </AlertDescription>
+          </Alert>
 
-              <div className="space-y-4">
-                <div>
-                  <h3 className="font-semibold mb-2">Étape 1 : Configurer la variable d'environnement</h3>
-                  <div className="bg-muted p-4 rounded-lg space-y-2 text-sm">
-                    <p>1. Dans Replit, regardez dans le panneau de gauche</p>
-                    <p>2. Cherchez une icône qui ressemble à un cadenas ou une clé 🔒</p>
-                    <p>3. Ou cherchez "Secrets" dans les outils</p>
-                    <p>4. Ajoutez un nouveau secret :</p>
-                    <div className="ml-4 mt-2 p-3 bg-background rounded border">
-                      <p className="font-mono">
-                        <strong>Nom :</strong> ADMIN_EMAILS
-                      </p>
-                      <p className="font-mono">
-                        <strong>Valeur :</strong> votre-email@exemple.com
-                      </p>
-                    </div>
-                    <p className="mt-2 text-muted-foreground">
-                      💡 Si vous ne trouvez pas "Secrets", vous pouvez aussi définir cette variable directement dans un fichier .env
-                    </p>
-                  </div>
-                </div>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit((data) => setupMutation.mutate(data))} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="organisationNom"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Nom de l'organisation</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        placeholder="Nom de votre entreprise"
+                        data-testid="input-organisation-name"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-                <div>
-                  <h3 className="font-semibold mb-2">Étape 2 : Se promouvoir administrateur</h3>
-                  <p className="text-sm text-muted-foreground mb-3">
-                    Une fois la variable configurée, cliquez sur le bouton ci-dessous :
-                  </p>
-                  <Button
-                    onClick={() => bootstrapMutation.mutate()}
-                    disabled={bootstrapMutation.isPending}
-                    size="lg"
-                    className="w-full"
-                    data-testid="button-bootstrap-admin"
-                  >
-                    {bootstrapMutation.isPending ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                        Promotion en cours...
-                      </>
-                    ) : (
-                      <>
-                        <ShieldCheck className="mr-2 h-5 w-5" />
-                        Devenir administrateur
-                      </>
-                    )}
-                  </Button>
-                </div>
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="email"
+                        placeholder="votre-email@exemple.com"
+                        data-testid="input-email"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-                <Alert variant="default" className="bg-blue-50 dark:bg-blue-950 border-blue-200">
-                  <AlertDescription className="text-sm">
-                    <strong>Alternative rapide :</strong> Vous pouvez aussi ouvrir la console du navigateur (F12) 
-                    et exécuter cette commande :
-                    <pre className="mt-2 p-2 bg-background rounded text-xs overflow-x-auto">
-{`fetch('/api/auth/bootstrap-admin', {
-  method: 'POST'
-}).then(r => r.json()).then(console.log)`}
-                    </pre>
-                  </AlertDescription>
-                </Alert>
-              </div>
-            </>
-          )}
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Mot de passe</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="password"
+                        placeholder="••••••••"
+                        data-testid="input-password"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="confirmPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Confirmer le mot de passe</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="password"
+                        placeholder="••••••••"
+                        data-testid="input-confirm-password"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={setupMutation.isPending}
+                data-testid="button-create-account"
+              >
+                {setupMutation.isPending ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                    Création en cours...
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="mr-2 h-5 w-5" />
+                    Créer le compte
+                  </>
+                )}
+              </Button>
+            </form>
+          </Form>
         </CardContent>
       </Card>
     </div>
