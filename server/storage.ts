@@ -52,7 +52,7 @@ export interface IStorage {
 
   // User operations
   getUser(id: string): Promise<User | undefined>;
-  getAllUsers(): Promise<User[]>;
+  getAllUsers(organisationId?: string): Promise<User[]>;
   getUsersByOrganisation(organisationId: string): Promise<User[]>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUserByInvitationToken(token: string): Promise<User | undefined>;
@@ -100,17 +100,17 @@ export interface IStorage {
   deleteAudit(id: string, organisationId?: string): Promise<void>;
 
   // PhotoAudit operations
-  getPhotosByAudit(auditId: string): Promise<PhotoAudit[]>;
+  getPhotosByAudit(auditId: string, organisationId?: string): Promise<PhotoAudit[]>;
   createPhoto(photo: InsertPhotoAudit): Promise<PhotoAudit>;
-  deletePhoto(id: string): Promise<void>;
+  deletePhoto(id: string, organisationId?: string): Promise<void>;
 
   // MouvementAuditeur operations
-  getMouvementsByAuditeur(auditeurId: string, startDate?: Date, endDate?: Date): Promise<MouvementAuditeur[]>;
+  getMouvementsByAuditeur(auditeurId: string, startDate?: Date, endDate?: Date, organisationId?: string): Promise<MouvementAuditeur[]>;
   createMouvement(mouvement: InsertMouvementAuditeur): Promise<MouvementAuditeur>;
-  getLatestPositions(): Promise<MouvementAuditeur[]>;
+  getLatestPositions(organisationId?: string): Promise<MouvementAuditeur[]>;
 
   // KilometrageAuditeur operations
-  getKilometrages(auditeurId?: string, period?: string): Promise<KilometrageAuditeur[]>;
+  getKilometrages(auditeurId?: string, period?: string, organisationId?: string): Promise<KilometrageAuditeur[]>;
   createOrUpdateKilometrage(kilometrage: InsertKilometrageAuditeur): Promise<KilometrageAuditeur>;
 }
 
@@ -152,7 +152,10 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getAllUsers(): Promise<User[]> {
+  async getAllUsers(organisationId?: string): Promise<User[]> {
+    if (organisationId) {
+      return await db.select().from(users).where(eq(users.idOrganisation, organisationId));
+    }
     return await db.select().from(users);
   }
 
@@ -549,7 +552,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // PhotoAudit operations
-  async getPhotosByAudit(auditId: string): Promise<PhotoAudit[]> {
+  async getPhotosByAudit(auditId: string, organisationId?: string): Promise<PhotoAudit[]> {
+    if (organisationId) {
+      const results = await db
+        .select({ photo: photosAudit })
+        .from(photosAudit)
+        .leftJoin(audits, eq(photosAudit.idAudit, audits.id))
+        .where(and(eq(photosAudit.idAudit, auditId), eq(audits.idOrganisation, organisationId)));
+      return results.map(r => r.photo);
+    }
     return await db.select().from(photosAudit).where(eq(photosAudit.idAudit, auditId));
   }
 
@@ -561,7 +572,16 @@ export class DatabaseStorage implements IStorage {
     return photo;
   }
 
-  async deletePhoto(id: string): Promise<void> {
+  async deletePhoto(id: string, organisationId?: string): Promise<void> {
+    if (organisationId) {
+      const [photo] = await db.select().from(photosAudit).where(eq(photosAudit.id, id));
+      if (!photo) return;
+      
+      const audit = await this.getAudit(photo.idAudit, organisationId);
+      if (!audit) {
+        throw new Error("Photo not found or access denied");
+      }
+    }
     await db.delete(photosAudit).where(eq(photosAudit.id, id));
   }
 
@@ -569,8 +589,14 @@ export class DatabaseStorage implements IStorage {
   async getMouvementsByAuditeur(
     auditeurId: string,
     startDate?: Date,
-    endDate?: Date
+    endDate?: Date,
+    organisationId?: string
   ): Promise<MouvementAuditeur[]> {
+    if (organisationId) {
+      const auditeur = await this.getAuditeur(auditeurId, organisationId);
+      if (!auditeur) return [];
+    }
+
     if (startDate && endDate) {
       return await db
         .select()
@@ -600,9 +626,22 @@ export class DatabaseStorage implements IStorage {
     return mouvement;
   }
 
-  async getLatestPositions(): Promise<MouvementAuditeur[]> {
-    // Get the latest position for each auditor from the last 30 minutes
+  async getLatestPositions(organisationId?: string): Promise<MouvementAuditeur[]> {
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
+    
+    if (organisationId) {
+      const results = await db
+        .select({ mouvement: mouvementsAuditeur })
+        .from(mouvementsAuditeur)
+        .leftJoin(auditeurs, eq(mouvementsAuditeur.idAuditeur, auditeurs.id))
+        .where(and(
+          gte(mouvementsAuditeur.dateHeure, thirtyMinutesAgo),
+          eq(auditeurs.idOrganisation, organisationId)
+        ))
+        .orderBy(desc(mouvementsAuditeur.dateHeure));
+      return results.map(r => r.mouvement);
+    }
+
     return await db
       .select()
       .from(mouvementsAuditeur)
@@ -611,7 +650,28 @@ export class DatabaseStorage implements IStorage {
   }
 
   // KilometrageAuditeur operations
-  async getKilometrages(auditeurId?: string, period?: string): Promise<KilometrageAuditeur[]> {
+  async getKilometrages(auditeurId?: string, period?: string, organisationId?: string): Promise<KilometrageAuditeur[]> {
+    if (organisationId) {
+      if (auditeurId && auditeurId !== "tous") {
+        const auditeur = await this.getAuditeur(auditeurId, organisationId);
+        if (!auditeur) return [];
+
+        return await db
+          .select()
+          .from(kilometrageAuditeur)
+          .where(eq(kilometrageAuditeur.idAuditeur, auditeurId))
+          .orderBy(desc(kilometrageAuditeur.annee), desc(kilometrageAuditeur.mois));
+      }
+
+      const results = await db
+        .select({ kilometrage: kilometrageAuditeur })
+        .from(kilometrageAuditeur)
+        .leftJoin(auditeurs, eq(kilometrageAuditeur.idAuditeur, auditeurs.id))
+        .where(eq(auditeurs.idOrganisation, organisationId))
+        .orderBy(desc(kilometrageAuditeur.annee), desc(kilometrageAuditeur.mois));
+      return results.map(r => r.kilometrage);
+    }
+
     if (auditeurId && auditeurId !== "tous") {
       return await db
         .select()

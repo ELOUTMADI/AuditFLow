@@ -852,10 +852,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // PHOTOS ROUTES
   // ============================================================
 
-  app.post("/api/audits/:id/photos", isAuthenticated, async (req, res) => {
+  app.post("/api/audits/:id/photos", isAuthenticated, async (req: any, res) => {
     try {
       const auditId = req.params.id;
       const { lienPhoto, description, latitude, longitude } = req.body;
+
+      const organisationId = getOrganisationId(req.currentUser);
+      const audit = await storage.getAudit(auditId, organisationId);
+      if (!audit) {
+        return res.status(404).json({ error: "Audit not found" });
+      }
 
       const objectStorageService = new ObjectStorageService();
       const normalizedPath = objectStorageService.normalizeObjectEntityPath(lienPhoto);
@@ -881,8 +887,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auditeur/position", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const auditeur = await storage.getAuditeurByUserId(userId);
+      const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
 
       if (!auditeur) {
         return res.status(404).json({ error: "Auditeur not found" });
@@ -895,7 +900,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         longitude,
       });
 
-      // Calculate kilometrage for this week/month
       await calculateKilometrage(auditeur.id);
 
       res.json(mouvement);
@@ -905,14 +909,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/auditeurs/positions", isAuthenticated, async (req, res) => {
+  app.get("/api/auditeurs/positions", isAuthenticated, async (req: any, res) => {
     try {
-      const mouvements = await storage.getLatestPositions();
+      const organisationId = getOrganisationId(req.currentUser);
+      const mouvements = await storage.getLatestPositions(organisationId);
       const auditeursMap = new Map();
 
       for (const mouvement of mouvements) {
         if (!auditeursMap.has(mouvement.idAuditeur)) {
-          const auditeur = await storage.getAuditeur(mouvement.idAuditeur);
+          const auditeur = await storage.getAuditeur(mouvement.idAuditeur, organisationId);
           if (auditeur) {
             auditeursMap.set(mouvement.idAuditeur, {
               auditeur,
@@ -933,11 +938,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // KILOMETRAGE ROUTES
   // ============================================================
 
-  app.get("/api/kilometrages", isAuthenticated, async (req, res) => {
+  app.get("/api/kilometrages", isAuthenticated, async (req: any, res) => {
     try {
       const auditeurId = req.query.auditeurId as string;
       const period = req.query.period as string;
-      const kilometrages = await storage.getKilometrages(auditeurId, period);
+      const organisationId = getOrganisationId(req.currentUser);
+      const kilometrages = await storage.getKilometrages(auditeurId, period, organisationId);
       res.json(kilometrages);
     } catch (error) {
       console.error("Error fetching kilometrages:", error);
@@ -949,11 +955,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ADMIN STATS ROUTES
   // ============================================================
 
-  app.get("/api/admin/stats", isAuthenticated, async (req, res) => {
+  app.get("/api/admin/stats", isAuthenticated, async (req: any, res) => {
     try {
-      const allAudits = await storage.getAudits();
-      const allAuditeurs = await storage.getAuditeurs();
-      const allSites = await storage.getSites();
+      const organisationId = getOrganisationId(req.currentUser);
+      const allAudits = await storage.getAudits(organisationId);
+      const allAuditeurs = await storage.getAuditeurs(organisationId);
+      const allSites = await storage.getSites(organisationId);
 
       const now = new Date();
       const stats = {
