@@ -65,7 +65,7 @@ Preferred communication style: Simple, everyday language.
   - POST `/api/auth/login` - Email/password authentication
   - POST `/api/auth/logout` - Session destruction (clears server session)
   - GET `/api/auth/user` - Current user information
-  - POST `/api/auth/setup-first-admin` - Bootstrap first super_admin account
+- `/api/organisations/*` - Organisation management (Super Admin only)
 - `/api/auditeurs/*` - Auditor CRUD operations and real-time positioning
 - `/api/operateurs/*` - Operator management
 - `/api/sites/*` - Audit site management
@@ -103,20 +103,82 @@ Preferred communication style: Simple, everyday language.
 ### Authentication & Authorization
 
 **Authentication System:**
-- Email/password authentication with bcrypt hashing
+- Email/password authentication with bcrypt hashing (12 rounds)
 - Session-based authentication using express-session
 - PostgreSQL-backed session store using connect-pg-simple
 - Secure cookie-based sessions with 7-day TTL
-- Bootstrap endpoint for creating first super_admin account
 
-**Authorization Model:**
-- Role-based access control (RBAC) with three roles: `super_admin`, `admin`, and `auditeur`
-- `super_admin`: Full access across all organizations
-- `admin`: Organization-scoped administrative access
-- `auditeur`: Field auditor with limited access to assigned audits
-- Frontend routing uses `useAuth` hook with check: `isAdmin = user?.role === "admin" || user?.role === "super_admin"`
-- Middleware guards (`isAuthenticated`, `isAdmin`) for route protection
-- Multi-tenant isolation enforced via `idOrganisation` filtering
+**Authorization Model - Role Hierarchy:**
+
+The system implements a strict three-tier role hierarchy with clear separation of responsibilities:
+
+**1. Développeur (Developer)**
+- **Access Level**: System-wide (all organizations)
+- **Responsibilities**:
+  - Create super_admin accounts for each enterprise via SQL script (`server/create-super-admin.sql`)
+  - Manage system-level configurations
+  - Intervene for troubleshooting and account resets
+  - Full database access for maintenance
+- **Security**: Super_admin creation is ONLY possible via direct SQL execution by developer
+- **Restriction**: No public API endpoint for creating super_admin accounts
+
+**2. Super Admin**
+- **Access Level**: Single organization only (strictly isolated)
+- **Responsibilities**:
+  - Create and manage auditeur accounts within their organization
+  - Manage operators, sites, and audit types for their organization
+  - View organization-wide statistics and reports
+  - Control access and permissions for auditeurs
+- **Key Restrictions**:
+  - Cannot access data from other organizations
+  - Cannot create other super_admin or admin accounts
+  - Can ONLY create accounts with role="auditeur"
+  - All operations filtered by `idOrganisation`
+- **Technical Implementation**:
+  - Middleware: `isAuthenticated`, `isSuperAdmin`
+  - Organisation management routes restricted to super_admin only
+  - Multi-tenant isolation via `getOrganisationId()` always returns user's org
+
+**3. Auditeur (Field Auditor)**
+- **Access Level**: Limited to assigned audits only
+- **Responsibilities**:
+  - Execute assigned field audits
+  - Capture geolocated photos
+  - Submit audit reports
+  - Track GPS movements during audits
+- **Key Restrictions**:
+  - Cannot create or manage other users
+  - Limited to viewing/editing their own assigned audits
+  - Mobile-first interface optimized for field work
+- **Technical Implementation**:
+  - Middleware: `isAuthenticated`
+  - All queries filtered by `idAuditeur` or assigned audit access
+
+**Multi-Tenant Isolation:**
+- **Strict Enforcement**: All users (including super_admin) are isolated to their organization
+- `getOrganisationId(user)` returns user's organization (no exceptions)
+- `validateOrganisationInBody()` prevents cross-organization data access
+- Database queries automatically filter by `idOrganisation`
+- Super_admin cannot view or modify data from other organizations
+
+**Middleware Guards:**
+- `isAuthenticated`: Verifies active session and account status
+- `isAdmin`: Allows both super_admin and admin roles (backward compatibility)
+- `isSuperAdmin`: Restricts to super_admin role only (for organization management)
+
+**Creating Auditeur Accounts:**
+- Super_admin uses admin interface to create auditeur with email + password
+- System automatically creates linked user account (role hardcoded to "auditeur")
+- Password hashed with bcrypt (12 rounds) before storage
+- Duplicate email validation prevents conflicts
+- User account linked to auditeur profile via `userId` foreign key
+
+**Security Principles:**
+- No public endpoint for creating privileged accounts
+- Password complexity requirements enforced
+- Role escalation impossible (auditeur cannot become super_admin)
+- Clear audit trail of all user actions
+- Session-based authentication with secure cookies
 
 **Logout Implementation:**
 - Backend: POST `/api/auth/logout` destroys session via `session.destroy()`

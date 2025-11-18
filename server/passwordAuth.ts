@@ -106,3 +106,10 @@ export const isAdmin: RequestHandler = (req: any, res, next) => {
   }
   next();
 };
+
+export const isSuperAdmin: RequestHandler = (req: any, res, next) => {
+  if (req.currentUser?.role !== "super_admin") {
+    return res.status(403).json({ message: "Forbidden: Super Admin access required" });
+  }
+  next();
+};

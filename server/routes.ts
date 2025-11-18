@@ -1,7 +1,7 @@
 import type { Express, RequestHandler } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupEmailPasswordAuth, isAuthenticated, isAdmin, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
+import { setupEmailPasswordAuth, isAuthenticated, isAdmin, isSuperAdmin, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import { ObjectStorageService } from "./objectStorage";
 import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema } from "@shared/schema";
 import distance from "@turf/distance";
@@ -13,12 +13,8 @@ import { eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 // Helper to get organisation ID for multi-tenant isolation
-// Returns undefined for super_admin (access to all organisations)
-// Returns the user's organisation ID for regular admin/auditeur
-function getOrganisationId(user: any): string | undefined {
-  if (user.role === "super_admin") {
-    return undefined;
-  }
+// All users (including super_admin) are limited to their own organisation
+function getOrganisationId(user: any): string {
   const orgId = user.idOrganisation;
   if (!orgId || typeof orgId !== 'string' || orgId.trim() === '') {
     throw new Error("User missing valid organisation ID");
@@ -27,10 +23,8 @@ function getOrganisationId(user: any): string | undefined {
 }
 
 // Helper to validate that request body doesn't try to set a different organisation
+// All users (including super_admin) can only work within their own organisation
 function validateOrganisationInBody(user: any, bodyOrganisationId?: string): boolean {
-  if (user.role === "super_admin") {
-    return true;
-  }
   if (bodyOrganisationId && bodyOrganisationId !== user.idOrganisation) {
     return false;
   }
@@ -109,106 +103,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  const setupFirstAdminSchema = z.object({
-    email: z.string().email(),
-    password: z.string().min(1),
-    organisationNom: z.string().min(1),
-  });
-
-  app.post("/api/auth/setup-first-admin", async (req, res) => {
-    try {
-      const existingUsers = await storage.getAllUsers();
-      const hasSuperAdmin = existingUsers.some(u => u.role === "super_admin");
-      if (hasSuperAdmin) {
-        return res.status(403).json({ message: "Un super administrateur existe déjà" });
-      }
-
-      const { email, password, organisationNom } = setupFirstAdminSchema.parse(req.body);
-
-      const validation = validatePassword(password);
-      if (!validation.valid) {
-        return res.status(400).json({ errors: validation.errors });
-      }
-
-      const organisation = await storage.createOrganisation({
-        nom: organisationNom,
-      });
-
-      const passwordHash = await hashPassword(password);
-      const user = await storage.upsertUser({
-        email,
-        passwordHash,
-        firstName: "Super",
-        lastName: "Admin",
-        role: "super_admin",
-        statut: "actif",
-        idOrganisation: organisation.id,
-      });
-
-      (req as any).session.userId = user.id;
-      (req as any).session.role = user.role;
-      (req as any).session.organisationId = user.idOrganisation;
-
-      res.json({
-        user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          role: user.role,
-          idOrganisation: user.idOrganisation,
-        },
-      });
-    } catch (error) {
-      console.error("Setup first admin error:", error);
-      res.status(500).json({ message: "Erreur lors de la création du compte" });
-    }
-  });
-
   // ============================================================
-  // ORGANISATION ROUTES (Super Admin only for now)
+  // NOTE: La création de comptes super_admin est réservée au développeur
+  // Les super_admin doivent être créés manuellement via SQL ou outils de développement
   // ============================================================
 
-  app.get("/api/organisations", isAuthenticated, isAdmin, async (req, res) => {
-    try {
-      const organisations = await storage.getOrganisations();
-      res.json(organisations);
-    } catch (error) {
-      console.error("Error fetching organisations:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
-  app.post("/api/organisations", isAuthenticated, isAdmin, async (req, res) => {
-    try {
-      const validated = insertOrganisationSchema.parse(req.body);
-      const organisation = await storage.createOrganisation(validated);
-      res.json(organisation);
-    } catch (error) {
-      console.error("Error creating organisation:", error);
-      res.status(400).json({ error: "Invalid data" });
-    }
-  });
-
-  app.patch("/api/organisations/:id", isAuthenticated, isAdmin, async (req, res) => {
-    try {
-      const organisation = await storage.updateOrganisation(req.params.id, req.body);
-      res.json(organisation);
-    } catch (error) {
-      console.error("Error updating organisation:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
-  app.delete("/api/organisations/:id", isAuthenticated, isAdmin, async (req, res) => {
-    try {
-      await storage.deleteOrganisation(req.params.id);
-      res.status(204).send();
-    } catch (error) {
-      console.error("Error deleting organisation:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
+  // ============================================================
+  // ORGANISATION MANAGEMENT
+  // ============================================================
+  // Les organisations sont créées uniquement par le développeur
+  // Les super_admin opèrent uniquement dans leur propre organisation
+  // Il n'y a pas de routes publiques pour gérer les organisations
+  // ============================================================
 
   // ============================================================
   // USER MANAGEMENT ROUTES (Admin only)
@@ -234,9 +140,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Vous ne pouvez pas créer des utilisateurs pour une autre organisation" });
       }
 
+      const organisationId = getOrganisationId(req.currentUser);
+
       const userDataWithOrg = {
         ...validated,
-        idOrganisation: req.currentUser.role === "super_admin" ? validated.idOrganisation : req.currentUser.idOrganisation,
+        idOrganisation: organisationId,
+        role: "auditeur" as const,
       };
 
       const existingUser = await storage.getUserByEmail(userDataWithOrg.email);
@@ -268,19 +177,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/users/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const { passwordHash, invitationToken, idOrganisation, ...updateData } = req.body;
+      const organisationId = getOrganisationId(req.currentUser);
       
       const existingUser = await storage.getUser(req.params.id);
       if (!existingUser) {
         return res.status(404).json({ error: "Utilisateur non trouvé" });
       }
 
-      if (req.currentUser.role !== "super_admin" && existingUser.idOrganisation !== req.currentUser.idOrganisation) {
+      if (existingUser.idOrganisation !== organisationId) {
         return res.status(403).json({ error: "Accès refusé" });
       }
 
-      const user = await storage.updateUser(req.params.id, updateData);
-      const { passwordHash: _, invitationToken: __, ...sanitized } = user;
+      const allowedFields = ['firstName', 'lastName', 'profileImageUrl', 'statut'];
+      const safeUpdateData = Object.keys(req.body)
+        .filter(key => allowedFields.includes(key))
+        .reduce((obj: any, key) => {
+          obj[key] = req.body[key];
+          return obj;
+        }, {});
+
+      const user = await storage.updateUser(req.params.id, safeUpdateData);
+      const { passwordHash, invitationToken, ...sanitized } = user;
       res.json(sanitized);
     } catch (error) {
       console.error("Error updating user:", error);
@@ -290,12 +207,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/users/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
+      const organisationId = getOrganisationId(req.currentUser);
+      
       const existingUser = await storage.getUser(req.params.id);
       if (!existingUser) {
         return res.status(404).json({ error: "Utilisateur non trouvé" });
       }
 
-      if (req.currentUser.role !== "super_admin" && existingUser.idOrganisation !== req.currentUser.idOrganisation) {
+      if (existingUser.idOrganisation !== organisationId) {
         return res.status(403).json({ error: "Accès refusé" });
       }
 
