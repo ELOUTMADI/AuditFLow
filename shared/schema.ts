@@ -189,13 +189,21 @@ export const operateurs = pgTable("operateurs", {
   idOrganisation: varchar("id_organisation")
     .notNull()
     .references(() => organisations.id, { onDelete: "cascade" }),
-  idTypeAudit: varchar("id_type_audit").references(() => typesAudit.id),
+  riskLevel: varchar("risk_level").notNull(),
+  code: varchar("code").notNull(),
   nomOperateur: varchar("nom_operateur").notNull(),
-  adresse: text("adresse"),
-  province: varchar("province"),
-  telephone: varchar("telephone"),
-  courriel: varchar("courriel"),
+  governorate: varchar("governorate"),
+  adresse: text("adresse").notNull(),
+  city: varchar("city").notNull(),
+  zipCode: varchar("zip_code"),
+  courriel: varchar("courriel").notNull(),
+  telephone: varchar("telephone").notNull(),
+  fax: varchar("fax"),
   dateSignatureContrat: timestamp("date_signature_contrat"),
+  idTypeAudit: varchar("id_type_audit").references(() => typesAudit.id),
+  certificateProgramme: varchar("certificate_programme").notNull(),
+  alreadyCertified: varchar("already_certified", { enum: ["yes", "no"] }).notNull(),
+  deliberationRequested: varchar("deliberation_requested", { enum: ["yes", "no"] }),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -218,7 +226,21 @@ export const insertOperateurSchema = createInsertSchema(operateurs)
   })
   .extend({
     idOrganisation: z.string().optional(),
+    riskLevel: z.string().min(1, "Risk Level is required"),
+    code: z.string().min(1, "Code is required"),
+    nomOperateur: z.string().min(1, "Name is required"),
+    governorate: z.string().optional().nullable(),
+    adresse: z.string().min(1, "Address is required"),
+    city: z.string().min(1, "City is required"),
+    zipCode: z.string().optional().nullable(),
+    courriel: z.string().email("Invalid email").min(1, "Email is required"),
+    telephone: z.string().min(1, "Phone number is required"),
+    fax: z.string().optional().nullable(),
     dateSignatureContrat: z.coerce.date().optional().nullable(),
+    idTypeAudit: z.string().optional().nullable(),
+    certificateProgramme: z.string().min(1, "Certificate Programme is required"),
+    alreadyCertified: z.enum(["yes", "no"], { required_error: "Already certified operator is required" }),
+    deliberationRequested: z.enum(["yes", "no"]).optional().nullable(),
   });
 export type InsertOperateur = z.infer<typeof insertOperateurSchema>;
 export type Operateur = typeof operateurs.$inferSelect;
