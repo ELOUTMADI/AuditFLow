@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Eye, Building2, MapPin, Mail, Phone, Calendar, FileCheck, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,7 @@ export default function OperateursPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingOperateur, setEditingOperateur] = useState<Operateur | null>(null);
+  const [viewingOperateur, setViewingOperateur] = useState<Operateur | null>(null);
   const { toast } = useToast();
 
   const { data: operateurs, isLoading } = useQuery<Operateur[]>({
@@ -127,7 +128,8 @@ export default function OperateursPage() {
     }
   };
 
-  const handleEdit = (operateur: Operateur) => {
+  const handleEdit = (operateur: Operateur, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setEditingOperateur(operateur);
     form.reset({
       riskLevel: operateur.riskLevel || "",
@@ -147,6 +149,10 @@ export default function OperateursPage() {
       deliberationRequested: (operateur.deliberationRequested as "yes" | "no" | null) || null,
     });
     setIsDialogOpen(true);
+  };
+
+  const handleView = (operateur: Operateur) => {
+    setViewingOperateur(operateur);
   };
 
   const filteredOperateurs = operateurs?.filter((o) =>
@@ -214,7 +220,19 @@ export default function OperateursPage() {
                 </TableHeader>
                 <TableBody>
                   {filteredOperateurs?.map((operateur) => (
-                    <TableRow key={operateur.id} data-testid={`row-operateur-${operateur.id}`}>
+                    <TableRow 
+                      key={operateur.id} 
+                      data-testid={`row-operateur-${operateur.id}`}
+                      className="cursor-pointer hover-elevate"
+                      onClick={() => handleView(operateur)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleView(operateur);
+                        }
+                      }}
+                      tabIndex={0}
+                    >
                       <TableCell className="font-medium font-mono">
                         <div>{operateur.code}</div>
                       </TableCell>
@@ -235,7 +253,7 @@ export default function OperateursPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleEdit(operateur)}
+                            onClick={(e) => handleEdit(operateur, e)}
                             data-testid={`button-edit-operateur-${operateur.id}`}
                           >
                             <Pencil className="w-4 h-4" />
@@ -243,7 +261,8 @@ export default function OperateursPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               if (confirm("Êtes-vous sûr de vouloir supprimer cet opérateur ?")) {
                                 deleteMutation.mutate(operateur.id);
                               }
@@ -595,6 +614,173 @@ export default function OperateursPage() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog de détails de l'opérateur */}
+      <Dialog open={!!viewingOperateur} onOpenChange={(open) => { if (!open) setViewingOperateur(null); }}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-operateur-details">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Building2 className="w-5 h-5" />
+              Détails de l'opérateur
+            </DialogTitle>
+            <DialogDescription>
+              Informations complètes de l'opérateur
+            </DialogDescription>
+          </DialogHeader>
+          
+          {viewingOperateur ? (
+            <div className="space-y-6" data-testid="content-operateur-details">
+              {/* Section 1: Informations principales */}
+              <div>
+                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                  <FileCheck className="w-4 h-4" />
+                  Informations principales
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Risk Level</h4>
+                    <div className="flex items-center gap-2">
+                      <div className={`px-2 py-1 rounded text-xs font-medium ${
+                        viewingOperateur.riskLevel === 'Critical' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
+                        viewingOperateur.riskLevel === 'High' ? 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200' :
+                        viewingOperateur.riskLevel === 'Medium' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' :
+                        'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                      }`}>
+                        {viewingOperateur.riskLevel}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Code</h4>
+                    <p className="font-mono" data-testid="text-code">{viewingOperateur.code}</p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Name</h4>
+                    <p className="font-medium" data-testid="text-name">{viewingOperateur.nomOperateur}</p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Governorate</h4>
+                    <p data-testid="text-governorate">{viewingOperateur.governorate || "-"}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Adresse & Localisation */}
+              <div>
+                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                  <MapPin className="w-4 h-4" />
+                  Adresse & Localisation
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2 md:col-span-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Address</h4>
+                    <p className="whitespace-pre-wrap" data-testid="text-address">{viewingOperateur.adresse}</p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">City</h4>
+                    <p data-testid="text-city">{viewingOperateur.city}</p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Zip Code</h4>
+                    <p data-testid="text-zip">{viewingOperateur.zipCode || "-"}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 3: Contact */}
+              <div>
+                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                  <Mail className="w-4 h-4" />
+                  Contact
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Email</h4>
+                    <p className="font-mono text-sm" data-testid="text-email">{viewingOperateur.courriel}</p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Phone number</h4>
+                    <p className="font-mono text-sm" data-testid="text-phone">{viewingOperateur.telephone}</p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Fax</h4>
+                    <p className="font-mono text-sm" data-testid="text-fax">{viewingOperateur.fax || "-"}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 4: Certification & Audit */}
+              <div>
+                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                  <Award className="w-4 h-4" />
+                  Certification & Audit
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Certificate Programme</h4>
+                    <div className="flex items-center gap-2">
+                      <div className="px-2 py-1 rounded bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 text-sm font-medium">
+                        {viewingOperateur.certificateProgramme}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Already certified operator</h4>
+                    <div className="flex items-center gap-2">
+                      <div className={`px-2 py-1 rounded text-sm font-medium ${
+                        viewingOperateur.alreadyCertified === 'yes' 
+                          ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
+                          : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
+                      }`}>
+                        {viewingOperateur.alreadyCertified === 'yes' ? 'YES' : 'NO'}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Deliberation requested</h4>
+                    <p data-testid="text-deliberation">
+                      {viewingOperateur.deliberationRequested === 'yes' ? 'YES' : 
+                       viewingOperateur.deliberationRequested === 'no' ? 'NO' : '-'}
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                      <Calendar className="w-3 h-3" />
+                      Contract Start up date
+                    </h4>
+                    <p data-testid="text-contract-date">
+                      {viewingOperateur.dateSignatureContrat 
+                        ? format(new Date(viewingOperateur.dateSignatureContrat), "dd/MM/yyyy", { locale: fr })
+                        : "-"}
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">Activity</h4>
+                    <p data-testid="text-activity">
+                      {typesAudit?.find(t => t.id === viewingOperateur.idTypeAudit)?.typeAudit || "-"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center py-8">
+              <p className="text-muted-foreground">Aucune donnée disponible</p>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
