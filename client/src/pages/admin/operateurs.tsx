@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, Search, Eye, Building2, MapPin, Mail, Phone, Calendar, FileCheck, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ export default function OperateursPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingOperateur, setEditingOperateur] = useState<Operateur | null>(null);
-  const [viewingOperateur, setViewingOperateur] = useState<Operateur | null>(null);
+  const [viewingOperateurId, setViewingOperateurId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: operateurs, isLoading } = useQuery<Operateur[]>({
@@ -152,12 +152,24 @@ export default function OperateursPage() {
   };
 
   const handleView = (operateur: Operateur) => {
-    setViewingOperateur(operateur);
+    setViewingOperateurId(operateur.id);
   };
 
   const filteredOperateurs = operateurs?.filter((o) =>
     `${o.nomOperateur} ${o.governorate || ""} ${o.code || ""}`.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Derive the viewing operator from the current data to ensure we always have fresh data
+  const viewingOperateur = viewingOperateurId 
+    ? operateurs?.find(o => o.id === viewingOperateurId) || null
+    : null;
+
+  // Auto-close detail dialog if the operator was deleted or no longer exists
+  useEffect(() => {
+    if (viewingOperateurId && !viewingOperateur && operateurs) {
+      setViewingOperateurId(null);
+    }
+  }, [viewingOperateurId, viewingOperateur, operateurs]);
 
   return (
     <div className="space-y-6">
@@ -223,7 +235,7 @@ export default function OperateursPage() {
                     <TableRow 
                       key={operateur.id} 
                       data-testid={`row-operateur-${operateur.id}`}
-                      className="cursor-pointer hover-elevate"
+                      className="cursor-pointer hover-elevate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       onClick={() => handleView(operateur)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
@@ -232,6 +244,8 @@ export default function OperateursPage() {
                         }
                       }}
                       tabIndex={0}
+                      role="button"
+                      aria-label={`View details for ${operateur.nomOperateur}`}
                     >
                       <TableCell className="font-medium font-mono">
                         <div>{operateur.code}</div>
@@ -618,7 +632,7 @@ export default function OperateursPage() {
       </Dialog>
 
       {/* Dialog de détails de l'opérateur */}
-      <Dialog open={!!viewingOperateur} onOpenChange={(open) => { if (!open) setViewingOperateur(null); }}>
+      <Dialog open={!!viewingOperateurId && !!viewingOperateur} onOpenChange={(open) => { if (!open) setViewingOperateurId(null); }}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-operateur-details">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -630,7 +644,14 @@ export default function OperateursPage() {
             </DialogDescription>
           </DialogHeader>
           
-          {viewingOperateur ? (
+          {isLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : viewingOperateur ? (
             <div className="space-y-6" data-testid="content-operateur-details">
               {/* Section 1: Informations principales */}
               <div>
