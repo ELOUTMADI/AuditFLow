@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Operateur, InsertOperateur, TypeAudit } from "@shared/schema";
@@ -56,13 +57,21 @@ export default function OperateursPage() {
   const form = useForm<InsertOperateur>({
     resolver: zodResolver(insertOperateurSchema),
     defaultValues: {
+      riskLevel: "",
+      code: "",
       nomOperateur: "",
+      governorate: null,
       adresse: "",
-      province: "",
-      telephone: "",
+      city: "",
+      zipCode: null,
       courriel: "",
-      idTypeAudit: null,
+      telephone: "",
+      fax: null,
       dateSignatureContrat: null,
+      idTypeAudit: null,
+      certificateProgramme: "",
+      alreadyCertified: "no",
+      deliberationRequested: null,
     },
   });
 
@@ -121,19 +130,27 @@ export default function OperateursPage() {
   const handleEdit = (operateur: Operateur) => {
     setEditingOperateur(operateur);
     form.reset({
+      riskLevel: operateur.riskLevel || "",
+      code: operateur.code || "",
       nomOperateur: operateur.nomOperateur,
+      governorate: operateur.governorate || null,
       adresse: operateur.adresse || "",
-      province: operateur.province || "",
-      telephone: operateur.telephone || "",
+      city: operateur.city || "",
+      zipCode: operateur.zipCode || null,
       courriel: operateur.courriel || "",
-      idTypeAudit: operateur.idTypeAudit || null,
+      telephone: operateur.telephone || "",
+      fax: operateur.fax || null,
       dateSignatureContrat: operateur.dateSignatureContrat || null,
+      idTypeAudit: operateur.idTypeAudit || null,
+      certificateProgramme: operateur.certificateProgramme || "",
+      alreadyCertified: (operateur.alreadyCertified as "yes" | "no") || "no",
+      deliberationRequested: (operateur.deliberationRequested as "yes" | "no" | null) || null,
     });
     setIsDialogOpen(true);
   };
 
   const filteredOperateurs = operateurs?.filter((o) =>
-    `${o.nomOperateur} ${o.province}`.toLowerCase().includes(searchTerm.toLowerCase())
+    `${o.nomOperateur} ${o.governorate || ""} ${o.code || ""}`.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -186,33 +203,33 @@ export default function OperateursPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Nom</TableHead>
-                    <TableHead className="max-md:hidden">Province</TableHead>
-                    <TableHead className="max-lg:hidden">Courriel</TableHead>
-                    <TableHead className="max-lg:hidden">Téléphone</TableHead>
-                    <TableHead className="max-lg:hidden">Date Contrat</TableHead>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead className="max-md:hidden">Governorate</TableHead>
+                    <TableHead className="max-lg:hidden">City</TableHead>
+                    <TableHead className="max-lg:hidden">Email</TableHead>
+                    <TableHead className="max-lg:hidden">Phone</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredOperateurs?.map((operateur) => (
                     <TableRow key={operateur.id} data-testid={`row-operateur-${operateur.id}`}>
+                      <TableCell className="font-medium font-mono">
+                        <div>{operateur.code}</div>
+                      </TableCell>
                       <TableCell className="font-medium">
                         <div className="min-w-[120px]">
                           <div>{operateur.nomOperateur}</div>
                           <div className="text-xs text-muted-foreground md:hidden mt-1">
-                            {operateur.province || "-"}
+                            {operateur.governorate || "-"}
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="max-md:hidden">{operateur.province || "-"}</TableCell>
+                      <TableCell className="max-md:hidden">{operateur.governorate || "-"}</TableCell>
+                      <TableCell className="max-lg:hidden">{operateur.city || "-"}</TableCell>
                       <TableCell className="max-lg:hidden font-mono text-sm">{operateur.courriel || "-"}</TableCell>
                       <TableCell className="max-lg:hidden font-mono text-sm">{operateur.telephone || "-"}</TableCell>
-                      <TableCell className="max-lg:hidden font-mono text-sm">
-                        {operateur.dateSignatureContrat
-                          ? format(new Date(operateur.dateSignatureContrat), "dd/MM/yyyy", { locale: fr })
-                          : "-"}
-                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button
@@ -257,26 +274,84 @@ export default function OperateursPage() {
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+              {/* 1. Risk Level (Required) */}
               <FormField
                 control={form.control}
-                name="nomOperateur"
+                name="riskLevel"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Nom de l'opérateur</FormLabel>
+                    <FormLabel>Risk Level *</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || undefined}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-risk-level">
+                          <SelectValue placeholder="Select risk level..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Low">Low</SelectItem>
+                        <SelectItem value="Medium">Medium</SelectItem>
+                        <SelectItem value="High">High</SelectItem>
+                        <SelectItem value="Critical">Critical</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 2. Code (Required) */}
+              <FormField
+                control={form.control}
+                name="code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Code *</FormLabel>
                     <FormControl>
-                      <Input {...field} data-testid="input-nom-operateur" />
+                      <Input {...field} data-testid="input-code" placeholder="OP-001" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+
+              {/* 3. Name (Required) */}
+              <FormField
+                control={form.control}
+                name="nomOperateur"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name *</FormLabel>
+                    <FormControl>
+                      <Input {...field} data-testid="input-nom-operateur" placeholder="Company Name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 4. Governorate */}
+              <FormField
+                control={form.control}
+                name="governorate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Governorate</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={field.value || ""} data-testid="input-governorate" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 5. Address (Required) */}
               <FormField
                 control={form.control}
                 name="adresse"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Adresse</FormLabel>
+                    <FormLabel>Address *</FormLabel>
                     <FormControl>
                       <Textarea {...field} value={field.value || ""} rows={2} data-testid="input-adresse" />
                     </FormControl>
@@ -284,82 +359,93 @@ export default function OperateursPage() {
                   </FormItem>
                 )}
               />
+
               <div className="grid grid-cols-2 gap-4">
+                {/* 6. City (Required) */}
                 <FormField
                   control={form.control}
-                  name="province"
+                  name="city"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Province</FormLabel>
+                      <FormLabel>City *</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value || ""} data-testid="input-province" />
+                        <Input {...field} value={field.value || ""} data-testid="input-city" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
+                {/* 7. Zip Code */}
                 <FormField
                   control={form.control}
-                  name="idTypeAudit"
+                  name="zipCode"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Type d'audit</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        value={field.value || undefined}
-                      >
-                        <FormControl>
-                          <SelectTrigger data-testid="select-type-audit">
-                            <SelectValue placeholder="Sélectionner..." />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {typesAudit?.map((type) => (
-                            <SelectItem key={type.id} value={type.id}>
-                              {type.typeAudit}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormLabel>Zip Code</FormLabel>
+                      <FormControl>
+                        <Input {...field} value={field.value || ""} data-testid="input-zip-code" />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
+
+              {/* 8. Email (Required) */}
+              <FormField
+                control={form.control}
+                name="courriel"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email *</FormLabel>
+                    <FormControl>
+                      <Input type="email" {...field} value={field.value || ""} data-testid="input-courriel-op" placeholder="XXXXXX@gmail.com" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="courriel"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Courriel</FormLabel>
-                      <FormControl>
-                        <Input type="email" {...field} value={field.value || ""} data-testid="input-courriel-op" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {/* 9. Phone number (Required) */}
                 <FormField
                   control={form.control}
                   name="telephone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Téléphone</FormLabel>
+                      <FormLabel>Phone number *</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value || ""} data-testid="input-telephone-op" />
+                        <Input {...field} value={field.value || ""} data-testid="input-telephone-op" placeholder="0XXXXXXXXX" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* 10. Fax */}
+                <FormField
+                  control={form.control}
+                  name="fax"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Fax</FormLabel>
+                      <FormControl>
+                        <Input {...field} value={field.value || ""} data-testid="input-fax" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
+
+              {/* 11. Contract Start up date */}
               <FormField
                 control={form.control}
                 name="dateSignatureContrat"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Date de signature du contrat</FormLabel>
+                    <FormLabel>Contract Start up date</FormLabel>
                     <FormControl>
                       <Input
                         type="date"
@@ -368,6 +454,119 @@ export default function OperateursPage() {
                         onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : null)}
                         data-testid="input-date-contrat"
                       />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 12. Activity */}
+              <FormField
+                control={form.control}
+                name="idTypeAudit"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Activity</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value || undefined}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-type-audit">
+                          <SelectValue placeholder="Select activity..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {typesAudit?.map((type) => (
+                          <SelectItem key={type.id} value={type.id}>
+                            {type.typeAudit}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 13. Certificate Programme (Required) */}
+              <FormField
+                control={form.control}
+                name="certificateProgramme"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Certificate Programme *</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || undefined}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-certificate-programme">
+                          <SelectValue placeholder="Select certificate..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="ISO 9001">ISO 9001</SelectItem>
+                        <SelectItem value="ISO 14001">ISO 14001</SelectItem>
+                        <SelectItem value="ISO 45001">ISO 45001</SelectItem>
+                        <SelectItem value="ISO 27001">ISO 27001</SelectItem>
+                        <SelectItem value="HACCP">HACCP</SelectItem>
+                        <SelectItem value="BRC">BRC</SelectItem>
+                        <SelectItem value="IFS">IFS</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 14. Already certified operator (Required) */}
+              <FormField
+                control={form.control}
+                name="alreadyCertified"
+                render={({ field }) => (
+                  <FormItem className="space-y-3">
+                    <FormLabel>Already certified operator *</FormLabel>
+                    <FormControl>
+                      <RadioGroup
+                        onValueChange={field.onChange}
+                        value={field.value}
+                        className="flex gap-4"
+                      >
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="yes" id="certified-yes" data-testid="radio-certified-yes" />
+                          <label htmlFor="certified-yes" className="cursor-pointer">YES</label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="no" id="certified-no" data-testid="radio-certified-no" />
+                          <label htmlFor="certified-no" className="cursor-pointer">No</label>
+                        </div>
+                      </RadioGroup>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 15. Deliberation requested */}
+              <FormField
+                control={form.control}
+                name="deliberationRequested"
+                render={({ field }) => (
+                  <FormItem className="space-y-3">
+                    <FormLabel>Deliberation requested</FormLabel>
+                    <FormControl>
+                      <RadioGroup
+                        onValueChange={field.onChange}
+                        value={field.value || undefined}
+                        className="flex gap-4"
+                      >
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="yes" id="delib-yes" data-testid="radio-delib-yes" />
+                          <label htmlFor="delib-yes" className="cursor-pointer">YES</label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="no" id="delib-no" data-testid="radio-delib-no" />
+                          <label htmlFor="delib-no" className="cursor-pointer">No</label>
+                        </div>
+                      </RadioGroup>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
