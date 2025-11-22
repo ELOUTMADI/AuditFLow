@@ -142,6 +142,12 @@ export default function AuditeursPage() {
         statut: data.statut,
         imageUrl: data.imageUrl,
       };
+      
+      // Only include password if it's provided (not empty)
+      if (data.password && data.password.trim() !== "") {
+        updateData.password = data.password;
+      }
+      
       updateMutation.mutate({ id: editingAuditeur.id, data: updateData });
     } else {
       createMutation.mutate(data);
