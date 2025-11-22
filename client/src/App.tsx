@@ -15,7 +15,6 @@ import AdminDashboard from "@/pages/admin/dashboard";
 import AuditeursPage from "@/pages/admin/auditeurs";
 import TypesAuditPage from "@/pages/admin/types-audit";
 import OperateursPage from "@/pages/admin/operateurs";
-import SitesPage from "@/pages/admin/sites";
 import AuditsPage from "@/pages/admin/audits";
 import CartePage from "@/pages/admin/carte";
 import KilometragesPage from "@/pages/admin/kilometrages";
@@ -52,7 +51,6 @@ function AdminRoutes() {
           <Route path="/admin/auditeurs" component={() => <AdminLayout><AuditeursPage /></AdminLayout>} />
           <Route path="/admin/types-audit" component={() => <AdminLayout><TypesAuditPage /></AdminLayout>} />
           <Route path="/admin/operateurs" component={() => <AdminLayout><OperateursPage /></AdminLayout>} />
-          <Route path="/admin/sites" component={() => <AdminLayout><SitesPage /></AdminLayout>} />
           <Route path="/admin/audits" component={() => <AdminLayout><AuditsPage /></AdminLayout>} />
           <Route path="/admin/carte" component={() => <AdminLayout><CartePage /></AdminLayout>} />
           <Route path="/admin/kilometrages" component={() => <AdminLayout><KilometragesPage /></AdminLayout>} />
