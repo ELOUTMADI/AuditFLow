@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,9 @@ import { z } from "zod";
 export default function AuditeursPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const [editingAuditeur, setEditingAuditeur] = useState<Auditeur | null>(null);
+  const [viewingAuditeur, setViewingAuditeur] = useState<Auditeur | null>(null);
   const { toast } = useToast();
 
   const { data: auditeurs, isLoading } = useQuery<Auditeur[]>({
@@ -151,6 +153,11 @@ export default function AuditeursPage() {
     setIsDialogOpen(true);
   };
 
+  const handleView = (auditeur: Auditeur) => {
+    setViewingAuditeur(auditeur);
+    setIsDetailsDialogOpen(true);
+  };
+
   const filteredAuditeurs = auditeurs?.filter((a) =>
     `${a.prenom} ${a.nom} ${a.courriel}`.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -245,6 +252,14 @@ export default function AuditeursPage() {
                     <TableCell>{getStatusBadge(auditeur.statut)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleView(auditeur)}
+                          data-testid={`button-view-auditeur-${auditeur.id}`}
+                        >
+                          <Eye className="w-4 h-4" />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
