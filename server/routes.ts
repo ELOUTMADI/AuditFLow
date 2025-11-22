@@ -960,7 +960,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const organisationId = getOrganisationId(req.currentUser);
       const allAudits = await storage.getAudits(organisationId);
       const allAuditeurs = await storage.getAuditeurs(organisationId);
-      const allSites = await storage.getSites(organisationId);
+      const allOperateurs = await storage.getOperateurs(organisationId);
 
       const now = new Date();
       const stats = {
@@ -971,7 +971,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           a.statutAudit === "planifie" && new Date(a.dateAudit) < now
         ).length,
         auditeursActifs: allAuditeurs.filter(a => a.statut === "actif").length,
-        sitesTotal: allSites.length,
+        operateursTotal: allOperateurs.length,
       };
 
       res.json(stats);

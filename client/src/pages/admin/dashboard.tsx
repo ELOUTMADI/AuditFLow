@@ -45,8 +45,8 @@ export default function AdminDashboard() {
       bg: "bg-purple-50 dark:bg-purple-950",
     },
     {
-      title: "Sites Total",
-      value: stats?.sitesTotal || 0,
+      title: "Opérateurs Total",
+      value: stats?.operateursTotal || 0,
       icon: Building2,
       color: "text-indigo-600",
       bg: "bg-indigo-50 dark:bg-indigo-950",
