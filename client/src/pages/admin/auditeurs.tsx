@@ -37,6 +37,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertAuditeurSchema, createAuditeurWithAccountSchema } from "@shared/schema";
 import { Skeleton } from "@/components/ui/skeleton";
+import { z } from "zod";
 
 export default function AuditeursPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -49,16 +50,19 @@ export default function AuditeursPage() {
   });
 
   const form = useForm<CreateAuditeurWithAccount>({
-    resolver: zodResolver(createAuditeurWithAccountSchema),
+    resolver: zodResolver(createAuditeurWithAccountSchema.extend({
+      password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères").optional(),
+    })),
     defaultValues: {
-      nom: "",
-      prenom: "",
+      code: "",
+      nomComplet: "",
+      adresse: "",
       telephone: "",
       courriel: "",
-      specialite: "",
-      statut: "actif",
-      email: "",
+      nomUtilisateur: "",
       password: "",
+      statut: "actif",
+      imageUrl: "",
     },
   });
 
@@ -116,12 +120,14 @@ export default function AuditeursPage() {
   const handleSubmit = (data: CreateAuditeurWithAccount) => {
     if (editingAuditeur) {
       const updateData: any = {
-        nom: data.nom,
-        prenom: data.prenom,
+        code: data.code,
+        nomComplet: data.nomComplet,
+        adresse: data.adresse,
         telephone: data.telephone,
         courriel: data.courriel,
-        specialite: data.specialite,
+        nomUtilisateur: data.nomUtilisateur,
         statut: data.statut,
+        imageUrl: data.imageUrl,
       };
       updateMutation.mutate({ id: editingAuditeur.id, data: updateData });
     } else {
@@ -132,13 +138,14 @@ export default function AuditeursPage() {
   const handleEdit = (auditeur: Auditeur) => {
     setEditingAuditeur(auditeur);
     form.reset({
-      nom: auditeur.nom,
-      prenom: auditeur.prenom,
-      telephone: auditeur.telephone || "",
-      courriel: auditeur.courriel || "",
-      specialite: auditeur.specialite || "",
+      code: auditeur.code,
+      nomComplet: `${auditeur.prenom} ${auditeur.nom}`,
+      adresse: auditeur.adresse,
+      telephone: auditeur.telephone,
+      courriel: auditeur.courriel,
+      nomUtilisateur: auditeur.nomUtilisateur,
       statut: auditeur.statut,
-      email: "",
+      imageUrl: auditeur.imageUrl || "",
       password: "",
     });
     setIsDialogOpen(true);
@@ -151,8 +158,7 @@ export default function AuditeursPage() {
   const getStatusBadge = (statut: string) => {
     const variants: Record<string, { label: string; className: string }> = {
       actif: { label: "Actif", className: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" },
-      inactif: { label: "Inactif", className: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200" },
-      en_conge: { label: "En congé", className: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200" },
+      inactif: { label: "Non Actif", className: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200" },
     };
     const variant = variants[statut] || variants.actif;
     return <Badge className={variant.className}>{variant.label}</Badge>;
@@ -208,10 +214,11 @@ export default function AuditeursPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead>Code</TableHead>
                     <TableHead>Nom</TableHead>
                     <TableHead className="max-md:hidden">Courriel</TableHead>
                     <TableHead className="max-lg:hidden">Téléphone</TableHead>
-                    <TableHead className="max-lg:hidden">Spécialité</TableHead>
+                    <TableHead className="max-xl:hidden">Adresse</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -219,21 +226,22 @@ export default function AuditeursPage() {
                 <TableBody>
                 {filteredAuditeurs?.map((auditeur) => (
                   <TableRow key={auditeur.id} data-testid={`row-auditeur-${auditeur.id}`}>
+                    <TableCell className="font-medium">{auditeur.code}</TableCell>
                     <TableCell className="font-medium">
                       <div className="min-w-[120px]">
                         <div>{auditeur.prenom} {auditeur.nom}</div>
                         <div className="text-xs text-muted-foreground md:hidden mt-1">
-                          {auditeur.courriel || "-"}
+                          {auditeur.courriel}
                         </div>
                       </div>
                     </TableCell>
                     <TableCell className="max-md:hidden font-mono text-sm">
-                      {auditeur.courriel || "-"}
+                      {auditeur.courriel}
                     </TableCell>
                     <TableCell className="max-lg:hidden font-mono text-sm">
-                      {auditeur.telephone || "-"}
+                      {auditeur.telephone}
                     </TableCell>
-                    <TableCell className="max-lg:hidden">{auditeur.specialite || "-"}</TableCell>
+                    <TableCell className="max-xl:hidden text-sm">{auditeur.adresse}</TableCell>
                     <TableCell>{getStatusBadge(auditeur.statut)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -283,12 +291,12 @@ export default function AuditeursPage() {
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="prenom"
+                  name="code"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Prénom</FormLabel>
+                      <FormLabel>Code*</FormLabel>
                       <FormControl>
-                        <Input {...field} data-testid="input-prenom" />
+                        <Input {...field} placeholder="Entrez un code valide" data-testid="input-code" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -296,27 +304,40 @@ export default function AuditeursPage() {
                 />
                 <FormField
                   control={form.control}
-                  name="nom"
+                  name="nomComplet"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nom</FormLabel>
+                      <FormLabel>Nom complet*</FormLabel>
                       <FormControl>
-                        <Input {...field} data-testid="input-nom" />
+                        <Input {...field} placeholder="Entrez le nom complet" data-testid="input-nom-complet" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
+              <FormField
+                control={form.control}
+                name="adresse"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Adresse*</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Entrez une adresse valide" data-testid="input-adresse" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="courriel"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Courriel</FormLabel>
+                      <FormLabel>E-mail*</FormLabel>
                       <FormControl>
-                        <Input type="email" {...field} value={field.value || ""} data-testid="input-courriel" />
+                        <Input type="email" {...field} placeholder="Exemple : nom@domaine.com" data-testid="input-courriel" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -327,9 +348,9 @@ export default function AuditeursPage() {
                   name="telephone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Téléphone</FormLabel>
+                      <FormLabel>Numéro de téléphone*</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value || ""} data-testid="input-telephone" />
+                        <Input {...field} placeholder="Exemple : 0XXXXXXXXX" data-testid="input-telephone" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -339,12 +360,12 @@ export default function AuditeursPage() {
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="specialite"
+                  name="nomUtilisateur"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Spécialité</FormLabel>
+                      <FormLabel>Nom d'utilisateur*</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value || ""} data-testid="input-specialite" />
+                        <Input {...field} placeholder="Entrez un nom d'utilisateur" data-testid="input-nom-utilisateur" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -364,8 +385,7 @@ export default function AuditeursPage() {
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="actif">Actif</SelectItem>
-                          <SelectItem value="inactif">Inactif</SelectItem>
-                          <SelectItem value="en_conge">En congé</SelectItem>
+                          <SelectItem value="inactif">Non Actif</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -374,42 +394,33 @@ export default function AuditeursPage() {
                 />
               </div>
               {!editingAuditeur && (
-                <>
-                  <div className="border-t pt-4 mt-4">
-                    <p className="text-sm font-medium mb-4 text-muted-foreground">
-                      Informations de connexion
-                    </p>
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Email (connexion) *</FormLabel>
-                            <FormControl>
-                              <Input type="email" {...field} data-testid="input-email" placeholder="auditeur@example.com" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="password"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Mot de passe *</FormLabel>
-                            <FormControl>
-                              <Input type="password" {...field} data-testid="input-password" placeholder="Minimum 6 caractères" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-                </>
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Mot de passe*</FormLabel>
+                      <FormControl>
+                        <Input type="password" {...field} placeholder="Entrez le mot de passe" data-testid="input-password" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               )}
+              <FormField
+                control={form.control}
+                name="imageUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>URL de l'image de profil</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={field.value || ""} placeholder="https://exemple.com/image.jpg (optionnel)" data-testid="input-image-url" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <DialogFooter>
                 <Button
                   type="button"

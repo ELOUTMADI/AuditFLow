@@ -327,22 +327,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const existingUser = await db
         .select()
         .from(users)
-        .where(eq(users.email, validated.email))
+        .where(eq(users.email, validated.courriel))
         .limit(1);
 
       if (existingUser.length > 0) {
         return res.status(400).json({ error: "Un compte avec cet email existe déjà" });
       }
 
+      const parts = validated.nomComplet.trim().split(/\s+/);
+      const prenom = parts[0] || "";
+      const nom = parts.slice(1).join(" ") || parts[0];
+
       const passwordHash = await bcrypt.hash(validated.password, 10);
 
       const [newUser] = await db
         .insert(users)
         .values({
-          email: validated.email,
+          email: validated.courriel,
           passwordHash,
-          firstName: validated.prenom,
-          lastName: validated.nom,
+          firstName: prenom,
+          lastName: nom,
+          profileImageUrl: validated.imageUrl || null,
           role: "auditeur",
           statut: "actif",
           idOrganisation: organisationId,
@@ -350,11 +355,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .returning();
 
       const auditeurDataWithOrg: InsertAuditeur = {
-        nom: validated.nom,
-        prenom: validated.prenom,
-        telephone: validated.telephone || null,
-        courriel: validated.courriel || null,
-        specialite: validated.specialite || null,
+        code: validated.code,
+        nom: nom,
+        prenom: prenom,
+        adresse: validated.adresse,
+        telephone: validated.telephone,
+        courriel: validated.courriel,
+        nomUtilisateur: validated.nomUtilisateur,
+        imageUrl: validated.imageUrl || null,
         statut: validated.statut,
         idOrganisation: organisationId,
         userId: newUser.id,
@@ -373,8 +381,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/auditeurs/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const { idOrganisation, ...updateData } = req.body;
+      const { idOrganisation, nomComplet, ...rest } = req.body;
       const organisationId = getOrganisationId(req.currentUser);
+      
+      let updateData: any = { ...rest };
+      
+      if (nomComplet) {
+        const parts = nomComplet.trim().split(/\s+/);
+        updateData.prenom = parts[0] || "";
+        updateData.nom = parts.slice(1).join(" ") || parts[0];
+      }
+      
       const auditeur = await storage.updateAuditeur(req.params.id, updateData, organisationId);
       res.json(auditeur);
     } catch (error) {

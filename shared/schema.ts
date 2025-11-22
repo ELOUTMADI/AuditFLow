@@ -115,7 +115,6 @@ export const auditeurs = pgTable("auditeurs", {
   courriel: varchar("courriel").notNull(),
   nomUtilisateur: varchar("nom_utilisateur").notNull(),
   imageUrl: varchar("image_url"),
-  specialite: varchar("specialite"),
   statut: varchar("statut", { enum: ["actif", "inactif"] })
     .notNull()
     .default("actif"),
@@ -152,7 +151,7 @@ export const createAuditeurWithAccountSchema = z.object({
   courriel: z.string().email("Email invalide"),
   telephone: z.string().min(1, "Le numéro de téléphone est requis"),
   nomUtilisateur: z.string().min(1, "Le nom d'utilisateur est requis"),
-  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères").optional(),
+  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères"),
   statut: z.enum(["actif", "inactif"]).default("actif"),
   imageUrl: z.string().optional(),
   idOrganisation: z.string().optional(),
