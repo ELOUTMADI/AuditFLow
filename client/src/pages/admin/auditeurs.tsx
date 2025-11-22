@@ -75,6 +75,7 @@ export default function AuditeursPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auditeurs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
       toast({
         title: "Auditeur créé",
         description: "L'auditeur et son compte ont été créés avec succès",
@@ -97,6 +98,7 @@ export default function AuditeursPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auditeurs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
       toast({
         title: "Auditeur modifié",
         description: "L'auditeur a été modifié avec succès",
@@ -113,6 +115,7 @@ export default function AuditeursPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auditeurs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
       toast({
         title: "Auditeur supprimé",
         description: "L'auditeur a été supprimé avec succès",
