@@ -3,7 +3,6 @@ import {
   LayoutDashboard,
   Users,
   Building2,
-  MapPin,
   ClipboardList,
   Map,
   TrendingUp,
@@ -47,11 +46,6 @@ const adminMenuItems = [
     title: "Opérateurs",
     url: "/admin/operateurs",
     icon: Building2,
-  },
-  {
-    title: "Sites",
-    url: "/admin/sites",
-    icon: MapPin,
   },
   {
     title: "Audits",
