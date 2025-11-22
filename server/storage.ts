@@ -324,6 +324,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteAuditeur(id: string, organisationId?: string): Promise<void> {
+    // Récupérer l'auditeur pour obtenir le userId
+    const [auditeur] = organisationId 
+      ? await db.select().from(auditeurs).where(and(eq(auditeurs.id, id), eq(auditeurs.idOrganisation, organisationId)))
+      : await db.select().from(auditeurs).where(eq(auditeurs.id, id));
+
+    // Si l'auditeur a un compte utilisateur associé, le désactiver
+    if (auditeur?.userId) {
+      await db.update(users)
+        .set({ statut: "inactif" })
+        .where(eq(users.id, auditeur.userId));
+    }
+
+    // Supprimer l'auditeur
     if (organisationId) {
       await db.delete(auditeurs).where(and(eq(auditeurs.id, id), eq(auditeurs.idOrganisation, organisationId)));
     } else {
