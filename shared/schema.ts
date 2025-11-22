@@ -107,12 +107,16 @@ export const auditeurs = pgTable("auditeurs", {
     .notNull()
     .references(() => organisations.id, { onDelete: "cascade" }),
   userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  code: varchar("code").notNull(),
   nom: varchar("nom").notNull(),
   prenom: varchar("prenom").notNull(),
-  telephone: varchar("telephone"),
-  courriel: varchar("courriel"),
+  adresse: text("adresse").notNull(),
+  telephone: varchar("telephone").notNull(),
+  courriel: varchar("courriel").notNull(),
+  nomUtilisateur: varchar("nom_utilisateur").notNull(),
+  imageUrl: varchar("image_url"),
   specialite: varchar("specialite"),
-  statut: varchar("statut", { enum: ["actif", "inactif", "en_conge"] })
+  statut: varchar("statut", { enum: ["actif", "inactif"] })
     .notNull()
     .default("actif"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -142,14 +146,15 @@ export type InsertAuditeur = z.infer<typeof insertAuditeurSchema>;
 export type Auditeur = typeof auditeurs.$inferSelect;
 
 export const createAuditeurWithAccountSchema = z.object({
-  nom: z.string().min(1, "Le nom est requis"),
-  prenom: z.string().min(1, "Le prénom est requis"),
-  telephone: z.string().optional(),
-  courriel: z.string().email("Email invalide").optional(),
-  specialite: z.string().optional(),
-  statut: z.enum(["actif", "inactif", "en_conge"]).default("actif"),
-  email: z.string().email("Email invalide pour le compte"),
-  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères"),
+  code: z.string().min(1, "Le code est requis"),
+  nomComplet: z.string().min(1, "Le nom complet est requis"),
+  adresse: z.string().min(1, "L'adresse est requise"),
+  courriel: z.string().email("Email invalide"),
+  telephone: z.string().min(1, "Le numéro de téléphone est requis"),
+  nomUtilisateur: z.string().min(1, "Le nom d'utilisateur est requis"),
+  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères").optional(),
+  statut: z.enum(["actif", "inactif"]).default("actif"),
+  imageUrl: z.string().optional(),
   idOrganisation: z.string().optional(),
 });
 export type CreateAuditeurWithAccount = z.infer<typeof createAuditeurWithAccountSchema>;
