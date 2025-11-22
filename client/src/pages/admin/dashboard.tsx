@@ -3,8 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClipboardList, CheckCircle2, Clock, AlertCircle, Users, Building2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
+type DashboardStats = {
+  planifies: number;
+  enCours: number;
+  realises: number;
+  enRetard: number;
+  auditeursActifs: number;
+  operateursTotal: number;
+};
+
 export default function AdminDashboard() {
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/admin/stats"],
   });
 
