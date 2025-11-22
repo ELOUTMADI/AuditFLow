@@ -115,6 +115,7 @@ export default function AuditsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/audits"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
       toast({
         title: "Audit créé",
         description: "L'audit a été créé et assigné avec succès",
