@@ -38,6 +38,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertAuditeurSchema, createAuditeurWithAccountSchema } from "@shared/schema";
 import { Skeleton } from "@/components/ui/skeleton";
 import { z } from "zod";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export default function AuditeursPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -459,6 +460,102 @@ export default function AuditeursPage() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Détails de l'auditeur</DialogTitle>
+            <DialogDescription>
+              Informations complètes de l'auditeur
+            </DialogDescription>
+          </DialogHeader>
+          {viewingAuditeur && (
+            <div className="space-y-6">
+              <div className="flex items-center gap-4">
+                <Avatar className="w-20 h-20">
+                  <AvatarImage src={viewingAuditeur.imageUrl || undefined} alt={`${viewingAuditeur.prenom} ${viewingAuditeur.nom}`} />
+                  <AvatarFallback className="text-lg">
+                    {viewingAuditeur.prenom[0]}{viewingAuditeur.nom[0]}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <h3 className="text-lg font-semibold">{viewingAuditeur.prenom} {viewingAuditeur.nom}</h3>
+                  <p className="text-sm text-muted-foreground">{viewingAuditeur.code}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Code</Label>
+                  <p className="font-medium" data-testid="detail-code">{viewingAuditeur.code}</p>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Nom complet</Label>
+                  <p className="font-medium" data-testid="detail-nom">{viewingAuditeur.prenom} {viewingAuditeur.nom}</p>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">E-mail</Label>
+                  <p className="font-medium font-mono text-sm" data-testid="detail-courriel">{viewingAuditeur.courriel}</p>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Téléphone</Label>
+                  <p className="font-medium font-mono text-sm" data-testid="detail-telephone">{viewingAuditeur.telephone}</p>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Nom d'utilisateur</Label>
+                  <p className="font-medium" data-testid="detail-nom-utilisateur">{viewingAuditeur.nomUtilisateur}</p>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Statut</Label>
+                  <div data-testid="detail-statut">{getStatusBadge(viewingAuditeur.statut)}</div>
+                </div>
+
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-muted-foreground">Adresse</Label>
+                  <p className="font-medium" data-testid="detail-adresse">{viewingAuditeur.adresse}</p>
+                </div>
+
+                {viewingAuditeur.imageUrl && (
+                  <div className="space-y-1 col-span-2">
+                    <Label className="text-muted-foreground">URL de l'image de profil</Label>
+                    <p className="font-medium text-sm break-all text-muted-foreground" data-testid="detail-image-url">{viewingAuditeur.imageUrl}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setIsDetailsDialogOpen(false);
+                setViewingAuditeur(null);
+              }}
+              data-testid="button-close-details"
+            >
+              Fermer
+            </Button>
+            <Button
+              onClick={() => {
+                setIsDetailsDialogOpen(false);
+                setViewingAuditeur(null);
+                if (viewingAuditeur) {
+                  handleEdit(viewingAuditeur);
+                }
+              }}
+              data-testid="button-edit-from-details"
+            >
+              <Pencil className="w-4 h-4 mr-2" />
+              Modifier
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
