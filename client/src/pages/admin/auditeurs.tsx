@@ -54,7 +54,7 @@ export default function AuditeursPage() {
 
   const form = useForm<CreateAuditeurWithAccount>({
     resolver: zodResolver(createAuditeurWithAccountSchema.extend({
-      password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères").optional(),
+      password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères").or(z.literal("")).optional(),
     })),
     defaultValues: {
       code: "",
@@ -106,6 +106,13 @@ export default function AuditeursPage() {
       setIsDialogOpen(false);
       setEditingAuditeur(null);
       form.reset();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible de modifier l'auditeur",
+        variant: "destructive",
+      });
     },
   });
 
