@@ -30,11 +30,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Audit, InsertAudit, Auditeur, SiteAudit, TypeAudit, PhotoAudit } from "@shared/schema";
+import type { Audit, InsertAudit, CreateAuditWithAuditeurs, Auditeur, SiteAudit, TypeAudit, PhotoAudit, Operateur } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertAuditSchema } from "@shared/schema";
+import { createAuditWithAuditeursSchema } from "@shared/schema";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -75,6 +77,10 @@ export default function AuditsPage() {
     queryKey: ["/api/types-audit"],
   });
 
+  const { data: operateurs } = useQuery<Operateur[]>({
+    queryKey: ["/api/operateurs"],
+  });
+
   const { data: auditDetails, isLoading: isLoadingDetails, isError: isErrorDetails } = useQuery<AuditDetails>({
     queryKey: ["/api/audits", selectedAuditId, "details"],
     queryFn: async ({ queryKey }) => {
@@ -95,12 +101,18 @@ export default function AuditsPage() {
     };
   }, [selectedAuditId]);
 
-  const form = useForm<InsertAudit>({
-    resolver: zodResolver(insertAuditSchema),
+  const form = useForm<CreateAuditWithAuditeurs>({
+    resolver: zodResolver(createAuditWithAuditeursSchema),
     defaultValues: {
-      idAuditeur: "",
-      idSiteAudit: "",
-      idTypeAudit: "",
+      idOperateur: "",
+      idSiteAudit: null,
+      idTypeAudit: null,
+      echantillonnage: "",
+      laboratoire: "",
+      dateInspection: new Date(),
+      typeInspection: "",
+      statut: "",
+      idAuditeurs: [],
       dateAudit: new Date(),
       statutAudit: "planifie",
       latitude: null,
@@ -110,7 +122,7 @@ export default function AuditsPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: InsertAudit) => {
+    mutationFn: async (data: CreateAuditWithAuditeurs) => {
       await apiRequest("POST", "/api/audits", data);
     },
     onSuccess: () => {
@@ -125,7 +137,7 @@ export default function AuditsPage() {
     },
   });
 
-  const handleSubmit = (data: InsertAudit) => {
+  const handleSubmit = (data: CreateAuditWithAuditeurs) => {
     createMutation.mutate(data);
   };
 
@@ -250,23 +262,23 @@ export default function AuditsPage() {
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto px-1">
               <FormField
                 control={form.control}
-                name="idAuditeur"
+                name="idOperateur"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Auditeur</FormLabel>
+                    <FormLabel>Opérateur *</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger data-testid="select-auditeur">
-                          <SelectValue placeholder="Sélectionner un auditeur..." />
+                        <SelectTrigger data-testid="select-operateur">
+                          <SelectValue placeholder="Sélectionner un opérateur..." />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {auditeurs?.filter(a => a.statut === "actif").map((auditeur) => (
-                          <SelectItem key={auditeur.id} value={auditeur.id}>
-                            {auditeur.prenom} {auditeur.nom}
+                        {operateurs?.map((op) => (
+                          <SelectItem key={op.id} value={op.id}>
+                            {op.nomOperateur}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -275,6 +287,163 @@ export default function AuditsPage() {
                   </FormItem>
                 )}
               />
+              
+              <FormField
+                control={form.control}
+                name="echantillonnage"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Échantillonnage</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Détails de l'échantillonnage..."
+                        {...field}
+                        data-testid="input-echantillonnage"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="laboratoire"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Laboratoire</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-laboratoire">
+                          <SelectValue placeholder="Sélectionner un laboratoire..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="AGQ Maroc">AGQ Maroc</SelectItem>
+                        <SelectItem value="LC2A">LC2A</SelectItem>
+                        <SelectItem value="CLIC LAB">CLIC LAB</SelectItem>
+                        <SelectItem value="AGQ Maroc - LC2A - CLIC LAB">AGQ Maroc - LC2A - CLIC LAB</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="dateInspection"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date d'inspection *</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="date"
+                          {...field}
+                          value={field.value instanceof Date ? field.value.toISOString().slice(0, 10) : ""}
+                          onChange={(e) => field.onChange(new Date(e.target.value))}
+                          data-testid="input-date-inspection"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="typeInspection"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Type d'inspection</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-type-inspection">
+                            <SelectValue placeholder="Sélectionner..." />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="A">A</SelectItem>
+                          <SelectItem value="NA">NA</SelectItem>
+                          <SelectItem value="AD">AD</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="statut"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Statut</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-statut">
+                          <SelectValue placeholder="Sélectionner un statut..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="new operator">New operator</SelectItem>
+                        <SelectItem value="variation">Variation</SelectItem>
+                        <SelectItem value="phase de surveillance">Phase de surveillance</SelectItem>
+                        <SelectItem value="investigation">Investigation</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="idAuditeurs"
+                render={() => (
+                  <FormItem>
+                    <FormLabel>Auditeurs *</FormLabel>
+                    <div className="border rounded-md p-3 space-y-2 max-h-40 overflow-y-auto">
+                      {auditeurs?.filter(a => a.statut === "actif").map((auditeur) => (
+                        <FormField
+                          key={auditeur.id}
+                          control={form.control}
+                          name="idAuditeurs"
+                          render={({ field }) => {
+                            return (
+                              <FormItem
+                                key={auditeur.id}
+                                className="flex flex-row items-center space-x-3 space-y-0"
+                              >
+                                <FormControl>
+                                  <Checkbox
+                                    data-testid={`checkbox-auditeur-${auditeur.id}`}
+                                    checked={field.value?.includes(auditeur.id)}
+                                    onCheckedChange={(checked) => {
+                                      return checked
+                                        ? field.onChange([...(field.value || []), auditeur.id])
+                                        : field.onChange(
+                                            field.value?.filter((value) => value !== auditeur.id)
+                                          );
+                                    }}
+                                  />
+                                </FormControl>
+                                <FormLabel className="font-normal">
+                                  {auditeur.prenom} {auditeur.nom}
+                                </FormLabel>
+                              </FormItem>
+                            );
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -282,7 +451,10 @@ export default function AuditsPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Site d'audit</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select 
+                        onValueChange={field.onChange} 
+                        value={field.value || undefined}
+                      >
                         <FormControl>
                           <SelectTrigger data-testid="select-site">
                             <SelectValue placeholder="Sélectionner un site..." />
@@ -306,7 +478,10 @@ export default function AuditsPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Type d'audit</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select 
+                        onValueChange={field.onChange} 
+                        value={field.value || undefined}
+                      >
                         <FormControl>
                           <SelectTrigger data-testid="select-type">
                             <SelectValue placeholder="Sélectionner un type..." />
@@ -325,6 +500,7 @@ export default function AuditsPage() {
                   )}
                 />
               </div>
+              
               <FormField
                 control={form.control}
                 name="dateAudit"
@@ -344,6 +520,7 @@ export default function AuditsPage() {
                   </FormItem>
                 )}
               />
+
               <DialogFooter>
                 <Button
                   type="button"
