@@ -620,46 +620,112 @@ export default function AuditsPage() {
             </div>
           ) : auditDetails ? (
             <div className="space-y-6" data-testid="content-audit-details">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Code de l'audit */}
+                {auditDetails.code && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Code Audit</h3>
+                    <p className="text-sm font-mono font-semibold text-primary" data-testid="text-audit-code">
+                      {auditDetails.code}
+                    </p>
+                  </div>
+                )}
+
+                {/* Date */}
                 <div className="space-y-2">
                   <h3 className="font-semibold flex items-center gap-2">
                     <Calendar className="w-4 h-4" />
-                    Date
+                    Date d'inspection
                   </h3>
                   <p className="text-sm text-muted-foreground" data-testid="text-audit-date">
                     {format(new Date(auditDetails.dateAudit), "dd/MM/yyyy à HH:mm", { locale: fr })}
                   </p>
                 </div>
                 
+                {/* Statut */}
                 <div className="space-y-2">
                   <h3 className="font-semibold">Statut</h3>
                   <div data-testid="badge-audit-status">{getStatusBadge(auditDetails.statutAudit)}</div>
                 </div>
 
-                <div className="space-y-2">
-                  <h3 className="font-semibold">Auditeur{auditDetails.auditeurs?.length > 1 ? 's' : ''}</h3>
-                  <div className="text-sm text-muted-foreground" data-testid="text-audit-auditeurs">
-                    {auditDetails.auditeurs && auditDetails.auditeurs.length > 0 ? (
-                      auditDetails.auditeurs.map((aud: any, idx: number) => (
-                        <div key={aud.id}>
-                          {aud.prenom} {aud.nom}
-                        </div>
-                      ))
-                    ) : (
-                      <span className="text-muted-foreground/50">Aucun auditeur assigné</span>
-                    )}
-                  </div>
-                </div>
-
-                {auditDetails.operateur && (
+                {/* Type d'inspection */}
+                {auditDetails.typeInspection && (
                   <div className="space-y-2">
-                    <h3 className="font-semibold">Opérateur</h3>
-                    <p className="text-sm text-muted-foreground" data-testid="text-audit-operateur">
-                      {auditDetails.operateur.nomOperateur}
+                    <h3 className="font-semibold">Type d'inspection</h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-type-inspection">
+                      {auditDetails.typeInspection}
                     </p>
                   </div>
                 )}
 
+                {/* Échantillonnage */}
+                {auditDetails.echantillonnage && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Échantillonnage</h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-echantillonnage">
+                      {auditDetails.echantillonnage}
+                    </p>
+                  </div>
+                )}
+
+                {/* Laboratoire */}
+                {auditDetails.laboratoire && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Laboratoire</h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-laboratoire">
+                      {auditDetails.laboratoire}
+                    </p>
+                  </div>
+                )}
+
+                {/* Auditeurs */}
+                <div className="space-y-2 md:col-span-2">
+                  <h3 className="font-semibold">Auditeur{auditDetails.auditeurs?.length > 1 ? 's' : ''}</h3>
+                  <div className="flex flex-wrap gap-2" data-testid="text-audit-auditeurs">
+                    {auditDetails.auditeurs && auditDetails.auditeurs.length > 0 ? (
+                      auditDetails.auditeurs.map((aud: any) => (
+                        <Badge key={aud.id} variant="secondary" className="text-sm">
+                          {aud.code} - {aud.prenom} {aud.nom}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-sm text-muted-foreground/50">Aucun auditeur assigné</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Opérateur - Détails complets */}
+                {auditDetails.operateur && (
+                  <div className="space-y-3 md:col-span-2">
+                    <h3 className="font-semibold text-base">Opérateur</h3>
+                    <div className="grid gap-4 md:grid-cols-3 p-4 rounded-lg bg-muted/50">
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Nom</p>
+                        <p className="text-sm font-medium" data-testid="text-audit-operateur">
+                          {auditDetails.operateur.nomOperateur}
+                        </p>
+                      </div>
+                      {auditDetails.operateur.riskLevel && (
+                        <div>
+                          <p className="text-xs text-muted-foreground mb-1">Niveau de risque</p>
+                          <Badge variant="outline" data-testid="badge-audit-risk">
+                            {auditDetails.operateur.riskLevel}
+                          </Badge>
+                        </div>
+                      )}
+                      {auditDetails.operateur.certificateProgramme && (
+                        <div>
+                          <p className="text-xs text-muted-foreground mb-1">Programme de certification</p>
+                          <p className="text-sm" data-testid="text-audit-certificate">
+                            {auditDetails.operateur.certificateProgramme}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Type d'audit */}
                 {auditDetails.typeAudit && (
                   <div className="space-y-2">
                     <h3 className="font-semibold">Type d'audit</h3>
@@ -669,6 +735,7 @@ export default function AuditsPage() {
                   </div>
                 )}
 
+                {/* Site */}
                 {auditDetails.site && (
                   <div className="space-y-2">
                     <h3 className="font-semibold flex items-center gap-2">
@@ -684,6 +751,7 @@ export default function AuditsPage() {
                   </div>
                 )}
 
+                {/* Position de démarrage */}
                 {auditDetails.latitude && auditDetails.longitude && (
                   <div className="space-y-2">
                     <h3 className="font-semibold flex items-center gap-2">
