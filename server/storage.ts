@@ -42,8 +42,8 @@ import { randomBytes } from "crypto";
 export type AuditWithDetails = Audit & {
   nomSite?: string;
   nomTypeAudit?: string;
-  nomAuditeur?: string;
-  prenomAuditeur?: string;
+  operateur?: Operateur;
+  auditeurs?: Auditeur[];
 };
 
 export interface IStorage {
@@ -494,25 +494,47 @@ export class DatabaseStorage implements IStorage {
 
   // Audit operations
   async getAudits(organisationId?: string): Promise<AuditWithDetails[]> {
+    // Build base query with all joins
     const query = db
       .select({
         audit: audits,
         nomSite: sitesAudit.nomSite,
         nomTypeAudit: typesAudit.typeAudit,
+        operateur: operateurs,
+        auditeur: auditeurs,
       })
       .from(audits)
       .leftJoin(sitesAudit, eq(audits.idSiteAudit, sitesAudit.id))
-      .leftJoin(typesAudit, eq(audits.idTypeAudit, typesAudit.id));
+      .leftJoin(typesAudit, eq(audits.idTypeAudit, typesAudit.id))
+      .leftJoin(operateurs, eq(audits.idOperateur, operateurs.id))
+      .leftJoin(auditsAuditeurs, eq(audits.id, auditsAuditeurs.idAudit))
+      .leftJoin(auditeurs, eq(auditsAuditeurs.idAuditeur, auditeurs.id));
 
     const results = organisationId
       ? await query.where(eq(audits.idOrganisation, organisationId)).orderBy(desc(audits.dateAudit))
       : await query.orderBy(desc(audits.dateAudit));
 
-    return results.map((row) => ({
-      ...row.audit,
-      nomSite: row.nomSite ?? undefined,
-      nomTypeAudit: row.nomTypeAudit ?? undefined,
-    }));
+    // Group results by audit ID and aggregate auditeurs
+    const auditMap = new Map<string, AuditWithDetails>();
+    
+    for (const row of results) {
+      if (!auditMap.has(row.audit.id)) {
+        auditMap.set(row.audit.id, {
+          ...row.audit,
+          nomSite: row.nomSite ?? undefined,
+          nomTypeAudit: row.nomTypeAudit ?? undefined,
+          operateur: row.operateur ?? undefined,
+          auditeurs: [],
+        });
+      }
+      
+      const audit = auditMap.get(row.audit.id)!;
+      if (row.auditeur && !audit.auditeurs?.some(a => a.id === row.auditeur!.id)) {
+        audit.auditeurs?.push(row.auditeur);
+      }
+    }
+
+    return Array.from(auditMap.values());
   }
 
   async getAudit(id: string, organisationId?: string): Promise<Audit | undefined> {

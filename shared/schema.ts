@@ -298,6 +298,7 @@ export const audits = pgTable("audits", {
   idOrganisation: varchar("id_organisation")
     .notNull()
     .references(() => organisations.id, { onDelete: "cascade" }),
+  code: varchar("code").notNull(),
   idOperateur: varchar("id_operateur")
     .notNull()
     .references(() => operateurs.id, { onDelete: "cascade" }),
@@ -387,6 +388,7 @@ export const insertAuditSchema = createInsertSchema(audits)
   })
   .extend({
     idOrganisation: z.string().optional(),
+    code: z.string().min(1, "Le code de l'audit est requis"),
     idOperateur: z.string().min(1, "L'opérateur est requis"),
     idSiteAudit: z.string().optional().nullable(),
     idTypeAudit: z.string().optional().nullable(),

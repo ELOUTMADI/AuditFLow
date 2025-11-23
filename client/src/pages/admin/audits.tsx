@@ -45,8 +45,8 @@ import { fr } from "date-fns/locale";
 type AuditWithDetails = Audit & {
   nomSite?: string;
   nomTypeAudit?: string;
-  nomAuditeur?: string;
-  prenomAuditeur?: string;
+  operateur?: Operateur;
+  auditeurs?: Auditeur[];
 };
 
 type AuditDetails = Audit & {
@@ -61,6 +61,10 @@ export default function AuditsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
+  const [filterOperateur, setFilterOperateur] = useState<string>("");
+  const [filterRisk, setFilterRisk] = useState<string>("");
+  const [filterTypeInspection, setFilterTypeInspection] = useState<string>("");
+  const [filterCertificate, setFilterCertificate] = useState<string>("");
   const { toast } = useToast();
 
   const { data: audits, isLoading } = useQuery<AuditWithDetails[]>({
@@ -106,6 +110,7 @@ export default function AuditsPage() {
   const form = useForm<CreateAuditWithAuditeurs>({
     resolver: zodResolver(createAuditWithAuditeursSchema),
     defaultValues: {
+      code: "",
       idOperateur: "",
       echantillonnage: null,
       laboratoire: null,
@@ -137,10 +142,21 @@ export default function AuditsPage() {
     createMutation.mutate(data);
   };
 
-  const filteredAudits = audits?.filter((a) =>
-    searchTerm === "" || 
-    JSON.stringify(a).toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredAudits = audits?.filter((a) => {
+    const matchesSearch = searchTerm === "" || 
+      a.code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      a.operateur?.nomOperateur?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      a.auditeurs?.some(aud => 
+        `${aud.prenom} ${aud.nom}`.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    
+    const matchesOperateur = !filterOperateur || a.operateur?.nomOperateur === filterOperateur;
+    const matchesRisk = !filterRisk || a.operateur?.riskLevel === filterRisk;
+    const matchesTypeInspection = !filterTypeInspection || a.typeInspection === filterTypeInspection;
+    const matchesCertificate = !filterCertificate || a.operateur?.certificateProgramme === filterCertificate;
+    
+    return matchesSearch && matchesOperateur && matchesRisk && matchesTypeInspection && matchesCertificate;
+  });
 
   const getStatusBadge = (statut: string) => {
     const variants: Record<string, { label: string; className: string }> = {
@@ -180,16 +196,65 @@ export default function AuditsPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-4">
+          <div className="space-y-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
-                placeholder="Rechercher un audit..."
+                placeholder="Rechercher par code, opérateur ou auditeur..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
                 data-testid="input-search-audit"
               />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <Select value={filterOperateur} onValueChange={setFilterOperateur}>
+                <SelectTrigger data-testid="filter-operateur">
+                  <SelectValue placeholder="Tous les opérateurs" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Tous les opérateurs</SelectItem>
+                  {Array.from(new Set(audits?.map(a => a.operateur?.nomOperateur).filter(Boolean))).map((op) => (
+                    <SelectItem key={op} value={op!}>{op}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterRisk} onValueChange={setFilterRisk}>
+                <SelectTrigger data-testid="filter-risk">
+                  <SelectValue placeholder="Tous les niveaux de risque" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Tous les niveaux</SelectItem>
+                  {Array.from(new Set(audits?.map(a => a.operateur?.riskLevel).filter(Boolean))).map((risk) => (
+                    <SelectItem key={risk} value={risk!}>{risk}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterTypeInspection} onValueChange={setFilterTypeInspection}>
+                <SelectTrigger data-testid="filter-type-inspection">
+                  <SelectValue placeholder="Tous les types d'inspection" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Tous les types</SelectItem>
+                  <SelectItem value="A">A</SelectItem>
+                  <SelectItem value="NA">NA</SelectItem>
+                  <SelectItem value="AD">AD</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={filterCertificate} onValueChange={setFilterCertificate}>
+                <SelectTrigger data-testid="filter-certificate">
+                  <SelectValue placeholder="Tous les certificats" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Tous les certificats</SelectItem>
+                  {Array.from(new Set(audits?.map(a => a.operateur?.certificateProgramme).filter(Boolean))).map((cert) => (
+                    <SelectItem key={cert} value={cert!}>{cert}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </CardHeader>
@@ -205,11 +270,13 @@ export default function AuditsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="max-md:hidden">Site</TableHead>
-                    <TableHead className="max-lg:hidden">Type</TableHead>
-                    <TableHead className="max-lg:hidden">Auditeur</TableHead>
-                    <TableHead>Statut</TableHead>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Opérateur</TableHead>
+                    <TableHead>Auditeurs</TableHead>
+                    <TableHead>Risk</TableHead>
+                    <TableHead>Type Inspection</TableHead>
+                    <TableHead>Date Inspection</TableHead>
+                    <TableHead>Certificate Programme</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -220,26 +287,39 @@ export default function AuditsPage() {
                       className="cursor-pointer hover-elevate"
                       onClick={() => setSelectedAuditId(audit.id)}
                     >
-                      <TableCell className="font-mono text-sm">
-                        <div className="min-w-[130px]">
-                          <div>{format(new Date(audit.dateAudit), "dd/MM/yyyy HH:mm", { locale: fr })}</div>
-                          <div className="text-xs text-muted-foreground md:hidden mt-1">
-                            {audit.nomSite || "-"}
-                          </div>
+                      <TableCell className="font-mono font-semibold">
+                        {audit.code || "-"}
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        {audit.operateur?.nomOperateur || "-"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {audit.auditeurs && audit.auditeurs.length > 0 ? (
+                            audit.auditeurs.map((aud) => (
+                              <Badge key={aud.id} variant="secondary" className="text-xs">
+                                {aud.code}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-muted-foreground text-sm">-</span>
+                          )}
                         </div>
                       </TableCell>
-                      <TableCell className="max-md:hidden font-medium">
-                        {audit.nomSite || "-"}
+                      <TableCell>
+                        {audit.operateur?.riskLevel ? (
+                          <Badge variant="outline">{audit.operateur.riskLevel}</Badge>
+                        ) : "-"}
                       </TableCell>
-                      <TableCell className="max-lg:hidden">
-                        {audit.nomTypeAudit || "-"}
+                      <TableCell>
+                        {audit.typeInspection || "-"}
                       </TableCell>
-                      <TableCell className="max-lg:hidden">
-                        {audit.prenomAuditeur && audit.nomAuditeur 
-                          ? `${audit.prenomAuditeur} ${audit.nomAuditeur}`
-                          : "-"}
+                      <TableCell className="font-mono text-sm">
+                        {format(new Date(audit.dateAudit), "dd/MM/yyyy", { locale: fr })}
                       </TableCell>
-                      <TableCell>{getStatusBadge(audit.statutAudit)}</TableCell>
+                      <TableCell className="text-sm">
+                        {audit.operateur?.certificateProgramme || "-"}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -259,6 +339,24 @@ export default function AuditsPage() {
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto px-1">
+              <FormField
+                control={form.control}
+                name="code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Code d'audit *</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Ex: AUD-2025-001"
+                        {...field}
+                        data-testid="input-code-audit"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <FormField
                 control={form.control}
                 name="idOperateur"
