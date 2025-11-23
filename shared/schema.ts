@@ -130,7 +130,7 @@ export const auditeursRelations = relations(auditeurs, ({ one, many }) => ({
     fields: [auditeurs.userId],
     references: [users.id],
   }),
-  audits: many(audits),
+  auditAuditeurs: many(auditsAuditeurs),
   mouvements: many(mouvementsAuditeur),
   kilometrages: many(kilometrageAuditeur),
 }));
@@ -221,6 +221,7 @@ export const operateursRelations = relations(operateurs, ({ one, many }) => ({
     references: [typesAudit.id],
   }),
   sites: many(sitesAudit),
+  audits: many(audits),
 }));
 
 export const insertOperateurSchema = createInsertSchema(operateurs)
@@ -297,18 +298,25 @@ export const audits = pgTable("audits", {
   idOrganisation: varchar("id_organisation")
     .notNull()
     .references(() => organisations.id, { onDelete: "cascade" }),
-  idAuditeur: varchar("id_auditeur")
+  idOperateur: varchar("id_operateur")
     .notNull()
-    .references(() => auditeurs.id, { onDelete: "cascade" }),
-  idSiteAudit: varchar("id_site_audit")
-    .notNull()
-    .references(() => sitesAudit.id, { onDelete: "cascade" }),
-  idTypeAudit: varchar("id_type_audit")
-    .notNull()
-    .references(() => typesAudit.id),
+    .references(() => operateurs.id, { onDelete: "cascade" }),
+  idSiteAudit: varchar("id_site_audit").references(() => sitesAudit.id, { onDelete: "cascade" }),
+  idTypeAudit: varchar("id_type_audit").references(() => typesAudit.id),
+  echantillonnage: text("echantillonnage"),
+  laboratoire: varchar("laboratoire", {
+    enum: ["AGQ Maroc", "LC2A", "CLIC LAB", "AGQ Maroc - LC2A - CLIC LAB"],
+  }),
   dateAudit: timestamp("date_audit").notNull(),
+  typeInspection: varchar("type_inspection", {
+    enum: ["A", "NA", "AD"],
+  }),
   statutAudit: varchar("statut_audit", {
     enum: [
+      "new operator",
+      "variation",
+      "phase de surveillance",
+      "investigation",
       "planifie",
       "en_cours",
       "realise",
@@ -319,7 +327,7 @@ export const audits = pgTable("audits", {
     ],
   })
     .notNull()
-    .default("planifie"),
+    .default("new operator"),
   latitude: decimal("latitude", { precision: 10, scale: 7 }),
   longitude: decimal("longitude", { precision: 10, scale: 7 }),
   observations: text("observations"),
@@ -332,9 +340,9 @@ export const auditsRelations = relations(audits, ({ one, many }) => ({
     fields: [audits.idOrganisation],
     references: [organisations.id],
   }),
-  auditeur: one(auditeurs, {
-    fields: [audits.idAuditeur],
-    references: [auditeurs.id],
+  operateur: one(operateurs, {
+    fields: [audits.idOperateur],
+    references: [operateurs.id],
   }),
   siteAudit: one(sitesAudit, {
     fields: [audits.idSiteAudit],
@@ -345,6 +353,30 @@ export const auditsRelations = relations(audits, ({ one, many }) => ({
     references: [typesAudit.id],
   }),
   photos: many(photosAudit),
+  auditAuditeurs: many(auditsAuditeurs),
+}));
+
+// Junction Table: Audits-Auditeurs (Many-to-Many)
+export const auditsAuditeurs = pgTable("audits_auditeurs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idAudit: varchar("id_audit")
+    .notNull()
+    .references(() => audits.id, { onDelete: "cascade" }),
+  idAuditeur: varchar("id_auditeur")
+    .notNull()
+    .references(() => auditeurs.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const auditsAuditeursRelations = relations(auditsAuditeurs, ({ one }) => ({
+  audit: one(audits, {
+    fields: [auditsAuditeurs.idAudit],
+    references: [audits.id],
+  }),
+  auditeur: one(auditeurs, {
+    fields: [auditsAuditeurs.idAuditeur],
+    references: [auditeurs.id],
+  }),
 }));
 
 export const insertAuditSchema = createInsertSchema(audits)
@@ -355,13 +387,51 @@ export const insertAuditSchema = createInsertSchema(audits)
   })
   .extend({
     idOrganisation: z.string().optional(),
+    idOperateur: z.string().min(1, "L'opérateur est requis"),
+    idSiteAudit: z.string().optional().nullable(),
+    idTypeAudit: z.string().optional().nullable(),
+    echantillonnage: z.string().optional().nullable(),
+    laboratoire: z.enum(["AGQ Maroc", "LC2A", "CLIC LAB", "AGQ Maroc - LC2A - CLIC LAB"]).optional().nullable(),
     dateAudit: z.coerce.date(),
+    typeInspection: z.enum(["A", "NA", "AD"]).optional().nullable(),
+    statutAudit: z.enum([
+      "new operator",
+      "variation",
+      "phase de surveillance",
+      "investigation",
+      "planifie",
+      "en_cours",
+      "realise",
+      "valide",
+      "annule",
+      "replanifie",
+      "incomplet",
+    ]).default("new operator"),
+    latitude: z.coerce.string().optional().nullable(),
+    longitude: z.coerce.string().optional().nullable(),
+    observations: z.string().optional().nullable(),
   });
 export type InsertAudit = z.infer<typeof insertAuditSchema>;
 export type Audit = typeof audits.$inferSelect;
 
+export const createAuditWithAuditeursSchema = insertAuditSchema.extend({
+  idAuditeurs: z.array(z.string()).min(1, "Au moins un auditeur est requis"),
+});
+export type CreateAuditWithAuditeurs = z.infer<typeof createAuditWithAuditeursSchema>;
+
+export const insertAuditAuditeurSchema = createInsertSchema(auditsAuditeurs).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAuditAuditeur = z.infer<typeof insertAuditAuditeurSchema>;
+export type AuditAuditeur = typeof auditsAuditeurs.$inferSelect;
+
 export const updateAuditStatusSchema = z.object({
   statutAudit: z.enum([
+    "new operator",
+    "variation",
+    "phase de surveillance",
+    "investigation",
     "planifie",
     "en_cours",
     "realise",
