@@ -82,25 +82,22 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="p-6 space-y-4">
-        {isLoadingOrg ? (
-          <Skeleton className="h-6 w-3/4" />
-        ) : organisation ? (
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Organisation</p>
-            <h2 className="text-base font-semibold" data-testid="text-organisation-name">
-              {organisation.nom}
-            </h2>
-          </div>
-        ) : null}
-        
+      <SidebarHeader className="p-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-primary rounded-md flex items-center justify-center">
             <ClipboardList className="w-5 h-5 text-primary-foreground" />
           </div>
-          <div>
+          <div className="flex-1 min-w-0">
             <h2 className="text-lg font-semibold">Audit Manager</h2>
-            <p className="text-xs text-muted-foreground">Gestion d'audits</p>
+            {isLoadingOrg ? (
+              <Skeleton className="h-4 w-32 mt-0.5" />
+            ) : organisation ? (
+              <p className="text-xs text-muted-foreground truncate" data-testid="text-organisation-name">
+                {organisation.nom}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Gestion d'audits</p>
+            )}
           </div>
         </div>
       </SidebarHeader>
