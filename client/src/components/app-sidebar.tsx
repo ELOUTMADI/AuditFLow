@@ -25,6 +25,9 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { queryClient } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Organisation } from "@shared/schema";
 
 const adminMenuItems = [
   {
@@ -68,13 +71,29 @@ export function AppSidebar() {
   const [location] = useLocation();
   const { user } = useAuth();
 
+  const { data: organisation, isLoading: isLoadingOrg } = useQuery<Organisation>({
+    queryKey: ["/api/auth/organisation"],
+    enabled: !!user,
+  });
+
   const initials = user?.firstName && user?.lastName
     ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
     : user?.email?.[0]?.toUpperCase() || "U";
 
   return (
     <Sidebar>
-      <SidebarHeader className="p-6">
+      <SidebarHeader className="p-6 space-y-4">
+        {isLoadingOrg ? (
+          <Skeleton className="h-6 w-3/4" />
+        ) : organisation ? (
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground uppercase tracking-wide">Organisation</p>
+            <h2 className="text-base font-semibold" data-testid="text-organisation-name">
+              {organisation.nom}
+            </h2>
+          </div>
+        ) : null}
+        
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-primary rounded-md flex items-center justify-center">
             <ClipboardList className="w-5 h-5 text-primary-foreground" />

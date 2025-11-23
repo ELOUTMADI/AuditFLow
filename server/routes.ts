@@ -103,6 +103,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  app.get("/api/auth/organisation", isAuthenticated, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const organisation = await storage.getOrganisation(organisationId);
+      
+      if (!organisation) {
+        return res.status(404).json({ message: "Organisation non trouvée" });
+      }
+      
+      res.json(organisation);
+    } catch (error) {
+      console.error("Error fetching organisation:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération de l'organisation" });
+    }
+  });
+
   // ============================================================
   // NOTE: La création de comptes super_admin est réservée au développeur
   // Les super_admin doivent être créés manuellement via SQL ou outils de développement
