@@ -80,6 +80,9 @@ Preferred communication style: Simple, everyday language.
 - Photo geovalidation against site coordinates
 - Automatic mileage calculation from movement history
 - Real-time position tracking with 10-second refresh intervals
+- Auto-generated audit codes with zero-padded sequential numbering (AUD-0001, AUD-0002, etc.)
+- Efficient single-query data retrieval with LEFT JOINs to avoid N+1 query patterns
+- In-memory aggregation for many-to-many relationships (audits ↔ auditeurs)
 
 ### Data Storage
 
@@ -91,9 +94,10 @@ Preferred communication style: Simple, everyday language.
 **Key Tables:**
 - `users` - User authentication and role management
 - `auditeurs` - Auditor profiles linked to users
-- `operateurs` - Client operators
+- `operateurs` - Client operators with risk levels and certificate programmes
 - `sites_audit` - Physical locations with GPS coordinates
-- `audits` - Audit records with status tracking
+- `audits` - Audit records with auto-generated codes (AUD-####), status tracking, and inspection types
+- `audits_auditeurs` - Many-to-many relationship linking audits to multiple auditeurs
 - `types_audit` - Audit type definitions
 - `photos_audit` - Geolocated photo records with validation status
 - `mouvements_auditeur` - GPS tracking breadcrumbs
