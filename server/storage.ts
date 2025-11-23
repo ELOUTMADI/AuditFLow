@@ -305,7 +305,7 @@ export class DatabaseStorage implements IStorage {
   async createAuditeur(auditeurData: InsertAuditeur): Promise<Auditeur> {
     const [auditeur] = await db
       .insert(auditeurs)
-      .values(auditeurData)
+      .values([auditeurData])
       .returning();
     return auditeur;
   }
@@ -378,7 +378,7 @@ export class DatabaseStorage implements IStorage {
   async createTypeAudit(typeAuditData: InsertTypeAudit): Promise<TypeAudit> {
     const [type] = await db
       .insert(typesAudit)
-      .values(typeAuditData)
+      .values([typeAuditData])
       .returning();
     return type;
   }
@@ -406,7 +406,7 @@ export class DatabaseStorage implements IStorage {
   async createOperateur(operateurData: InsertOperateur): Promise<Operateur> {
     const [operateur] = await db
       .insert(operateurs)
-      .values(operateurData)
+      .values([operateurData])
       .returning();
     return operateur;
   }
@@ -460,7 +460,7 @@ export class DatabaseStorage implements IStorage {
   async createSite(siteData: InsertSiteAudit): Promise<SiteAudit> {
     const [site] = await db
       .insert(sitesAudit)
-      .values(siteData)
+      .values([siteData])
       .returning();
     return site;
   }
@@ -498,13 +498,10 @@ export class DatabaseStorage implements IStorage {
         audit: audits,
         nomSite: sitesAudit.nomSite,
         nomTypeAudit: typesAudit.typeAudit,
-        nomAuditeur: auditeurs.nom,
-        prenomAuditeur: auditeurs.prenom,
       })
       .from(audits)
       .leftJoin(sitesAudit, eq(audits.idSiteAudit, sitesAudit.id))
-      .leftJoin(typesAudit, eq(audits.idTypeAudit, typesAudit.id))
-      .leftJoin(auditeurs, eq(audits.idAuditeur, auditeurs.id));
+      .leftJoin(typesAudit, eq(audits.idTypeAudit, typesAudit.id));
 
     const results = organisationId
       ? await query.where(eq(audits.idOrganisation, organisationId)).orderBy(desc(audits.dateAudit))
@@ -514,8 +511,6 @@ export class DatabaseStorage implements IStorage {
       ...row.audit,
       nomSite: row.nomSite ?? undefined,
       nomTypeAudit: row.nomTypeAudit ?? undefined,
-      nomAuditeur: row.nomAuditeur ?? undefined,
-      prenomAuditeur: row.prenomAuditeur ?? undefined,
     }));
   }
 
@@ -532,34 +527,55 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAuditsByAuditeur(auditeurId: string, organisationId?: string): Promise<Audit[]> {
-    const query = db
+    const conditions = [eq(auditsAuditeurs.idAuditeur, auditeurId)];
+    
+    if (organisationId) {
+      conditions.push(eq(audits.idOrganisation, organisationId));
+    }
+
+    const results = await db
       .select({ audit: audits })
       .from(audits)
       .leftJoin(auditsAuditeurs, eq(audits.id, auditsAuditeurs.idAudit))
-      .where(eq(auditsAuditeurs.idAuditeur, auditeurId));
+      .where(and(...conditions));
 
-    const results = organisationId
-      ? await query.where(eq(audits.idOrganisation, organisationId))
-      : await query;
-
-    return results.map(r => r.audit);
+    return results.map((r: any) => r.audit);
   }
 
   async createAudit(auditData: InsertAudit): Promise<Audit> {
     const [audit] = await db
       .insert(audits)
-      .values(auditData)
+      .values([auditData])
       .returning();
     return audit;
   }
 
   async createAuditWithAuditeurs(auditData: CreateAuditWithAuditeurs): Promise<Audit> {
-    const { idAuditeurs, ...auditFields } = auditData;
+    const { idAuditeurs, idOrganisation, ...auditFields } = auditData;
+    
+    if (!idOrganisation) {
+      throw new Error("Organisation ID is required");
+    }
     
     return await db.transaction(async (tx) => {
+      // Validate that all selected auditors belong to the same organisation
+      if (idAuditeurs && idAuditeurs.length > 0) {
+        const selectedAuditeurs = await tx
+          .select()
+          .from(auditeurs)
+          .where(eq(auditeurs.idOrganisation, idOrganisation));
+        
+        const validAuditeurIds = new Set(selectedAuditeurs.map(a => a.id));
+        const invalidIds = idAuditeurs.filter(id => !validAuditeurIds.has(id));
+        
+        if (invalidIds.length > 0) {
+          throw new Error("One or more selected auditors do not belong to your organisation");
+        }
+      }
+      
       const [audit] = await tx
         .insert(audits)
-        .values(auditFields as InsertAudit)
+        .values([{ ...auditFields, idOrganisation } as InsertAudit])
         .returning();
 
       if (idAuditeurs && idAuditeurs.length > 0) {
