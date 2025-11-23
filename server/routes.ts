@@ -667,6 +667,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const fetchPromises: Promise<any>[] = [
         storage.getPhotosByAudit(req.params.id),
+        storage.getAuditeursByAudit(req.params.id),
       ];
 
       if (audit.idSiteAudit) {
@@ -681,13 +682,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         fetchPromises.push(Promise.resolve(null));
       }
 
-      const [photos, site, typeAudit] = await Promise.all(fetchPromises);
+      if (audit.idOperateur) {
+        fetchPromises.push(storage.getOperateur(audit.idOperateur, organisationId));
+      } else {
+        fetchPromises.push(Promise.resolve(null));
+      }
+
+      const [photos, auditeurs, site, typeAudit, operateur] = await Promise.all(fetchPromises);
 
       res.json({
         ...audit,
         photos,
+        auditeurs,
         site,
         typeAudit,
+        operateur,
       });
     } catch (error) {
       console.error("Error fetching audit details:", error);

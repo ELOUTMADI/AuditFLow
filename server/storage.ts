@@ -99,6 +99,7 @@ export interface IStorage {
   getAudits(organisationId?: string): Promise<AuditWithDetails[]>;
   getAudit(id: string, organisationId?: string): Promise<Audit | undefined>;
   getAuditsByAuditeur(auditeurId: string, organisationId?: string): Promise<Audit[]>;
+  getAuditeursByAudit(auditId: string): Promise<Auditeur[]>;
   createAudit(audit: InsertAudit): Promise<Audit>;
   createAuditWithAuditeurs(audit: CreateAuditWithAuditeurs): Promise<Audit>;
   updateAudit(id: string, audit: Partial<InsertAudit>, organisationId?: string): Promise<Audit>;
@@ -540,6 +541,16 @@ export class DatabaseStorage implements IStorage {
       .where(and(...conditions));
 
     return results.map((r: any) => r.audit);
+  }
+
+  async getAuditeursByAudit(auditId: string): Promise<Auditeur[]> {
+    const results = await db
+      .select({ auditeur: auditeurs })
+      .from(auditeurs)
+      .leftJoin(auditsAuditeurs, eq(auditeurs.id, auditsAuditeurs.idAuditeur))
+      .where(eq(auditsAuditeurs.idAudit, auditId));
+
+    return results.map((r: any) => r.auditeur);
   }
 
   async createAudit(auditData: InsertAudit): Promise<Audit> {

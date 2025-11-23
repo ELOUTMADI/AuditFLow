@@ -508,31 +508,52 @@ export default function AuditsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="font-semibold">Auditeur</h3>
-                  <p className="text-sm text-muted-foreground" data-testid="text-audit-auditeur">
-                    {auditDetails.auditeur.prenom} {auditDetails.auditeur.nom}
-                  </p>
+                  <h3 className="font-semibold">Auditeur{auditDetails.auditeurs?.length > 1 ? 's' : ''}</h3>
+                  <div className="text-sm text-muted-foreground" data-testid="text-audit-auditeurs">
+                    {auditDetails.auditeurs && auditDetails.auditeurs.length > 0 ? (
+                      auditDetails.auditeurs.map((aud: any, idx: number) => (
+                        <div key={aud.id}>
+                          {aud.prenom} {aud.nom}
+                        </div>
+                      ))
+                    ) : (
+                      <span className="text-muted-foreground/50">Aucun auditeur assigné</span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <h3 className="font-semibold">Type d'audit</h3>
-                  <p className="text-sm text-muted-foreground" data-testid="text-audit-type">
-                    {auditDetails.typeAudit.typeAudit}
-                  </p>
-                </div>
+                {auditDetails.operateur && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Opérateur</h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-operateur">
+                      {auditDetails.operateur.nomOperateur}
+                    </p>
+                  </div>
+                )}
 
-                <div className="space-y-2">
-                  <h3 className="font-semibold flex items-center gap-2">
-                    <MapPin className="w-4 h-4" />
-                    Site
-                  </h3>
-                  <p className="text-sm text-muted-foreground" data-testid="text-audit-site">
-                    {auditDetails.site.nomSite}
-                  </p>
-                  <p className="text-xs text-muted-foreground" data-testid="text-audit-site-coords">
-                    {auditDetails.site.latitude}, {auditDetails.site.longitude}
-                  </p>
-                </div>
+                {auditDetails.typeAudit && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Type d'audit</h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-type">
+                      {auditDetails.typeAudit.typeAudit}
+                    </p>
+                  </div>
+                )}
+
+                {auditDetails.site && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2">
+                      <MapPin className="w-4 h-4" />
+                      Site
+                    </h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-site">
+                      {auditDetails.site.nomSite}
+                    </p>
+                    <p className="text-xs text-muted-foreground" data-testid="text-audit-site-coords">
+                      {auditDetails.site.latitude}, {auditDetails.site.longitude}
+                    </p>
+                  </div>
+                )}
 
                 {auditDetails.latitude && auditDetails.longitude && (
                   <div className="space-y-2">
