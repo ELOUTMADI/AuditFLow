@@ -6,6 +6,7 @@ import {
   operateurs,
   sitesAudit,
   audits,
+  auditsAuditeurs,
   photosAudit,
   mouvementsAuditeur,
   kilometrageAuditeur,
@@ -24,6 +25,9 @@ import {
   type InsertSiteAudit,
   type Audit,
   type InsertAudit,
+  type CreateAuditWithAuditeurs,
+  type InsertAuditAuditeur,
+  type AuditAuditeur,
   type PhotoAudit,
   type InsertPhotoAudit,
   type MouvementAuditeur,
@@ -96,6 +100,7 @@ export interface IStorage {
   getAudit(id: string, organisationId?: string): Promise<Audit | undefined>;
   getAuditsByAuditeur(auditeurId: string, organisationId?: string): Promise<Audit[]>;
   createAudit(audit: InsertAudit): Promise<Audit>;
+  createAuditWithAuditeurs(audit: CreateAuditWithAuditeurs): Promise<Audit>;
   updateAudit(id: string, audit: Partial<InsertAudit>, organisationId?: string): Promise<Audit>;
   deleteAudit(id: string, organisationId?: string): Promise<void>;
 
@@ -527,13 +532,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAuditsByAuditeur(auditeurId: string, organisationId?: string): Promise<Audit[]> {
-    if (organisationId) {
-      return await db
-        .select()
-        .from(audits)
-        .where(and(eq(audits.idAuditeur, auditeurId), eq(audits.idOrganisation, organisationId)));
-    }
-    return await db.select().from(audits).where(eq(audits.idAuditeur, auditeurId));
+    const query = db
+      .select({ audit: audits })
+      .from(audits)
+      .leftJoin(auditsAuditeurs, eq(audits.id, auditsAuditeurs.idAudit))
+      .where(eq(auditsAuditeurs.idAuditeur, auditeurId));
+
+    const results = organisationId
+      ? await query.where(eq(audits.idOrganisation, organisationId))
+      : await query;
+
+    return results.map(r => r.audit);
   }
 
   async createAudit(auditData: InsertAudit): Promise<Audit> {
@@ -542,6 +551,28 @@ export class DatabaseStorage implements IStorage {
       .values(auditData)
       .returning();
     return audit;
+  }
+
+  async createAuditWithAuditeurs(auditData: CreateAuditWithAuditeurs): Promise<Audit> {
+    const { idAuditeurs, ...auditFields } = auditData;
+    
+    return await db.transaction(async (tx) => {
+      const [audit] = await tx
+        .insert(audits)
+        .values(auditFields as InsertAudit)
+        .returning();
+
+      if (idAuditeurs && idAuditeurs.length > 0) {
+        const auditAuditeurValues = idAuditeurs.map(idAuditeur => ({
+          idAudit: audit.id,
+          idAuditeur,
+        }));
+        
+        await tx.insert(auditsAuditeurs).values(auditAuditeurValues);
+      }
+
+      return audit;
+    });
   }
 
   async updateAudit(id: string, auditData: Partial<InsertAudit>, organisationId?: string): Promise<Audit> {
