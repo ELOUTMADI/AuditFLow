@@ -61,10 +61,10 @@ export default function AuditsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
-  const [filterOperateur, setFilterOperateur] = useState<string>("");
-  const [filterRisk, setFilterRisk] = useState<string>("");
-  const [filterTypeInspection, setFilterTypeInspection] = useState<string>("");
-  const [filterCertificate, setFilterCertificate] = useState<string>("");
+  const [filterOperateur, setFilterOperateur] = useState<string>("all");
+  const [filterRisk, setFilterRisk] = useState<string>("all");
+  const [filterTypeInspection, setFilterTypeInspection] = useState<string>("all");
+  const [filterCertificate, setFilterCertificate] = useState<string>("all");
   const { toast } = useToast();
 
   const { data: audits, isLoading } = useQuery<AuditWithDetails[]>({
@@ -150,10 +150,10 @@ export default function AuditsPage() {
         `${aud.prenom} ${aud.nom}`.toLowerCase().includes(searchTerm.toLowerCase())
       );
     
-    const matchesOperateur = !filterOperateur || a.operateur?.nomOperateur === filterOperateur;
-    const matchesRisk = !filterRisk || a.operateur?.riskLevel === filterRisk;
-    const matchesTypeInspection = !filterTypeInspection || a.typeInspection === filterTypeInspection;
-    const matchesCertificate = !filterCertificate || a.operateur?.certificateProgramme === filterCertificate;
+    const matchesOperateur = filterOperateur === "all" || !filterOperateur || a.operateur?.nomOperateur === filterOperateur;
+    const matchesRisk = filterRisk === "all" || !filterRisk || a.operateur?.riskLevel === filterRisk;
+    const matchesTypeInspection = filterTypeInspection === "all" || !filterTypeInspection || a.typeInspection === filterTypeInspection;
+    const matchesCertificate = filterCertificate === "all" || !filterCertificate || a.operateur?.certificateProgramme === filterCertificate;
     
     return matchesSearch && matchesOperateur && matchesRisk && matchesTypeInspection && matchesCertificate;
   });
@@ -213,7 +213,7 @@ export default function AuditsPage() {
                   <SelectValue placeholder="Tous les opérateurs" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Tous les opérateurs</SelectItem>
+                  <SelectItem value="all">Tous les opérateurs</SelectItem>
                   {Array.from(new Set(audits?.map(a => a.operateur?.nomOperateur).filter(Boolean))).map((op) => (
                     <SelectItem key={op} value={op!}>{op}</SelectItem>
                   ))}
@@ -225,7 +225,7 @@ export default function AuditsPage() {
                   <SelectValue placeholder="Tous les niveaux de risque" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Tous les niveaux</SelectItem>
+                  <SelectItem value="all">Tous les niveaux</SelectItem>
                   {Array.from(new Set(audits?.map(a => a.operateur?.riskLevel).filter(Boolean))).map((risk) => (
                     <SelectItem key={risk} value={risk!}>{risk}</SelectItem>
                   ))}
@@ -237,7 +237,7 @@ export default function AuditsPage() {
                   <SelectValue placeholder="Tous les types d'inspection" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Tous les types</SelectItem>
+                  <SelectItem value="all">Tous les types</SelectItem>
                   <SelectItem value="A">A</SelectItem>
                   <SelectItem value="NA">NA</SelectItem>
                   <SelectItem value="AD">AD</SelectItem>
@@ -249,7 +249,7 @@ export default function AuditsPage() {
                   <SelectValue placeholder="Tous les certificats" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Tous les certificats</SelectItem>
+                  <SelectItem value="all">Tous les certificats</SelectItem>
                   {Array.from(new Set(audits?.map(a => a.operateur?.certificateProgramme).filter(Boolean))).map((cert) => (
                     <SelectItem key={cert} value={cert!}>{cert}</SelectItem>
                   ))}
