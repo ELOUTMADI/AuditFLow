@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Search, Calendar, MapPin, FileText, Image as ImageIcon } from "lucide-react";
+import { Plus, Search, Calendar, MapPin, FileText, Image as ImageIcon, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Audit, InsertAudit, CreateAuditWithAuditeurs, Auditeur, SiteAudit, TypeAudit, PhotoAudit, Operateur } from "@shared/schema";
@@ -50,9 +51,10 @@ type AuditWithDetails = Audit & {
 
 type AuditDetails = Audit & {
   photos: PhotoAudit[];
-  site: SiteAudit;
-  typeAudit: TypeAudit;
-  auditeur: Auditeur;
+  site?: SiteAudit | null;
+  typeAudit?: TypeAudit | null;
+  auditeurs?: Auditeur[];
+  operateur?: Operateur | null;
 };
 
 export default function AuditsPage() {
@@ -403,43 +405,72 @@ export default function AuditsPage() {
               <FormField
                 control={form.control}
                 name="idAuditeurs"
-                render={() => (
+                render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Auditeurs *</FormLabel>
-                    <div className="border rounded-md p-3 space-y-2 max-h-40 overflow-y-auto">
-                      {auditeurs?.filter(a => a.statut === "actif").map((auditeur) => (
-                        <FormField
-                          key={auditeur.id}
-                          control={form.control}
-                          name="idAuditeurs"
-                          render={({ field }) => {
-                            return (
-                              <FormItem
-                                key={auditeur.id}
-                                className="flex flex-row items-center space-x-3 space-y-0"
-                              >
-                                <FormControl>
-                                  <Checkbox
-                                    data-testid={`checkbox-auditeur-${auditeur.id}`}
-                                    checked={field.value?.includes(auditeur.id)}
-                                    onCheckedChange={(checked) => {
-                                      return checked
-                                        ? field.onChange([...(field.value || []), auditeur.id])
-                                        : field.onChange(
-                                            field.value?.filter((value) => value !== auditeur.id)
-                                          );
-                                    }}
-                                  />
-                                </FormControl>
-                                <FormLabel className="font-normal">
+                    <FormLabel>Auditeurs * (Sélection Multiple)</FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            className="w-full justify-between font-normal"
+                            data-testid="button-select-auditeurs"
+                          >
+                            {field.value && field.value.length > 0 ? (
+                              <div className="flex gap-1 flex-wrap">
+                                {field.value.map((id) => {
+                                  const auditeur = auditeurs?.find((a) => a.id === id);
+                                  return auditeur ? (
+                                    <Badge key={id} variant="secondary" className="text-xs">
+                                      {auditeur.code}
+                                    </Badge>
+                                  ) : null;
+                                })}
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">Sélectionner les auditeurs...</span>
+                            )}
+                            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-full p-0" align="start">
+                        <div className="max-h-64 overflow-y-auto p-1">
+                          {auditeurs?.filter(a => a.statut === "actif").map((auditeur) => (
+                            <div
+                              key={auditeur.id}
+                              className="flex items-center space-x-2 rounded-sm px-2 py-1.5 hover-elevate cursor-pointer"
+                              onClick={() => {
+                                const currentValue = field.value || [];
+                                const newValue = currentValue.includes(auditeur.id)
+                                  ? currentValue.filter((id) => id !== auditeur.id)
+                                  : [...currentValue, auditeur.id];
+                                field.onChange(newValue);
+                              }}
+                              data-testid={`option-auditeur-${auditeur.id}`}
+                            >
+                              <Checkbox
+                                checked={field.value?.includes(auditeur.id)}
+                                onCheckedChange={(checked) => {
+                                  const currentValue = field.value || [];
+                                  const newValue = checked
+                                    ? [...currentValue, auditeur.id]
+                                    : currentValue.filter((id) => id !== auditeur.id);
+                                  field.onChange(newValue);
+                                }}
+                              />
+                              <div className="flex-1 flex items-center justify-between">
+                                <span className="font-mono font-semibold">{auditeur.code}</span>
+                                <span className="text-sm text-muted-foreground ml-2">
                                   {auditeur.prenom} {auditeur.nom}
-                                </FormLabel>
-                              </FormItem>
-                            );
-                          }}
-                        />
-                      ))}
-                    </div>
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                     <FormMessage />
                   </FormItem>
                 )}
