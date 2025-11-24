@@ -9,6 +9,7 @@ import {
   integer,
   index,
   jsonb,
+  unique,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -209,7 +210,9 @@ export const operateurs = pgTable("operateurs", {
   alreadyCertified: varchar("already_certified", { enum: ["yes", "no"] }).notNull(),
   deliberationRequested: varchar("deliberation_requested", { enum: ["yes", "no"] }),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  uniqueCodeNom: unique().on(table.code, table.nomOperateur),
+}));
 
 export const operateursRelations = relations(operateurs, ({ one, many }) => ({
   organisation: one(organisations, {
