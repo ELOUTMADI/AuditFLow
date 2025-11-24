@@ -191,7 +191,7 @@ export default function AuditsPage() {
       // Required fields
       code: data.code,
       idOperateur: data.idOperateur,
-      dateAudit: data.dateAudit,
+      dateAudit: new Date(data.dateAudit), // Convert ISO string to Date object
       statutAudit: data.statutAudit,
       // Optional fields - convert undefined to null
       idSiteAudit: data.idSiteAudit ?? null,
@@ -599,7 +599,7 @@ export default function AuditsPage() {
                   name="statutAudit"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Statut</FormLabel>
+                      <FormLabel>Statut *</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger data-testid="select-statut">
@@ -607,10 +607,10 @@ export default function AuditsPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="new operator">New operator</SelectItem>
-                          <SelectItem value="variation">Variation</SelectItem>
-                          <SelectItem value="phase de surveillance">Phase de surveillance</SelectItem>
-                          <SelectItem value="investigation">Investigation</SelectItem>
+                          <SelectItem value="Planifié">Planifié</SelectItem>
+                          <SelectItem value="En cours">En cours</SelectItem>
+                          <SelectItem value="Réalisé">Réalisé</SelectItem>
+                          <SelectItem value="Validé">Validé</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -867,17 +867,10 @@ export default function AuditsPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="new operator">New operator</SelectItem>
-                            <SelectItem value="variation">Variation</SelectItem>
-                            <SelectItem value="phase de surveillance">Phase de surveillance</SelectItem>
-                            <SelectItem value="investigation">Investigation</SelectItem>
-                            <SelectItem value="planifie">Planifié</SelectItem>
-                            <SelectItem value="en_cours">En cours</SelectItem>
-                            <SelectItem value="realise">Réalisé</SelectItem>
-                            <SelectItem value="valide">Validé</SelectItem>
-                            <SelectItem value="annule">Annulé</SelectItem>
-                            <SelectItem value="replanifie">Replanifié</SelectItem>
-                            <SelectItem value="incomplet">Incomplet</SelectItem>
+                            <SelectItem value="Planifié">Planifié</SelectItem>
+                            <SelectItem value="En cours">En cours</SelectItem>
+                            <SelectItem value="Réalisé">Réalisé</SelectItem>
+                            <SelectItem value="Validé">Validé</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
