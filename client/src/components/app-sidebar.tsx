@@ -7,7 +7,6 @@ import {
   Map,
   TrendingUp,
   LogOut,
-  FolderKanban,
 } from "lucide-react";
 import {
   Sidebar,
@@ -39,11 +38,6 @@ const adminMenuItems = [
     title: "Auditeurs",
     url: "/admin/auditeurs",
     icon: Users,
-  },
-  {
-    title: "Types d'audit",
-    url: "/admin/types-audit",
-    icon: FolderKanban,
   },
   {
     title: "Opérateurs",
