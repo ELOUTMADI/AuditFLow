@@ -556,8 +556,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const operateur = await storage.createOperateur(operateurDataWithOrg);
       res.json(operateur);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating operateur:", error);
+      
+      if (error.code === '23505' && error.constraint === 'operateurs_code_nom_operateur_unique') {
+        return res.status(409).json({ 
+          error: "Un opérateur avec ce code et ce nom existe déjà. Veuillez utiliser une combinaison unique." 
+        });
+      }
+      
       res.status(400).json({ error: "Invalid data" });
     }
   });
@@ -568,8 +575,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const organisationId = getOrganisationId(req.currentUser);
       const operateur = await storage.updateOperateur(req.params.id, updateData, organisationId);
       res.json(operateur);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error updating operateur:", error);
+      
+      if (error.code === '23505' && error.constraint === 'operateurs_code_nom_operateur_unique') {
+        return res.status(409).json({ 
+          error: "Un opérateur avec ce code et ce nom existe déjà. Veuillez utiliser une combinaison unique." 
+        });
+      }
+      
       res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
     }
   });
