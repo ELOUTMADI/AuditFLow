@@ -187,12 +187,12 @@ export default function AuditsPage() {
   const handleEditSubmit = (data: UpdateAuditWithAuditeurs) => {
     // Build payload explicitly, converting undefined to null for optional fields
     // This ensures cleared fields are transmitted as null (not omitted)
-    // Note: dateAudit is already a Date object (Zod coercion), no need to convert
     const payload: any = {
       // Required fields
       code: data.code,
       idOperateur: data.idOperateur,
-      dateAudit: data.dateAudit, // Already a Date object from Zod coercion
+      // Ensure dateAudit is a Date object (may be string from API or Date from Zod)
+      dateAudit: data.dateAudit instanceof Date ? data.dateAudit : new Date(data.dateAudit),
       statutAudit: data.statutAudit,
       // Optional fields - convert undefined to null
       idSiteAudit: data.idSiteAudit ?? null,
