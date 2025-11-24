@@ -128,6 +128,7 @@ export default function AuditExecutionPage() {
     mutationFn: async () => {
       await updateStatusMutation.mutateAsync({
         statutAudit: "realise",
+        dateExecution: new Date(),
       });
     },
     onSuccess: () => {
