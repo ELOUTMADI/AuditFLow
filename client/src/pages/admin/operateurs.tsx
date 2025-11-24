@@ -89,6 +89,14 @@ export default function OperateursPage() {
       setIsDialogOpen(false);
       form.reset();
     },
+    onError: (error: any) => {
+      const errorMessage = error?.response?.data?.error || "Une erreur s'est produite lors de la création de l'opérateur";
+      toast({
+        title: "Erreur",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
   });
 
   const updateMutation = useMutation({
@@ -104,6 +112,14 @@ export default function OperateursPage() {
       setIsDialogOpen(false);
       setEditingOperateur(null);
       form.reset();
+    },
+    onError: (error: any) => {
+      const errorMessage = error?.response?.data?.error || "Une erreur s'est produite lors de la modification de l'opérateur";
+      toast({
+        title: "Erreur",
+        description: errorMessage,
+        variant: "destructive",
+      });
     },
   });
 
