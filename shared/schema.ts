@@ -310,7 +310,7 @@ export const audits = pgTable("audits", {
   }),
   dateAudit: timestamp("date_audit").notNull(),
   typeInspection: varchar("type_inspection", {
-    enum: ["A", "NA", "AD"],
+    enum: ["Phase initiale", "Surveillance Récurrent", "Investigation Spécial", "Additionnel"],
   }),
   statutAudit: varchar("statut_audit", {
     enum: [

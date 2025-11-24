@@ -465,9 +465,10 @@ export default function AuditsPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="A">A</SelectItem>
-                          <SelectItem value="NA">NA</SelectItem>
-                          <SelectItem value="AD">AD</SelectItem>
+                          <SelectItem value="Phase initiale">Phase initiale (Initial)</SelectItem>
+                          <SelectItem value="Surveillance Récurrent">Surveillance Récurrent</SelectItem>
+                          <SelectItem value="Investigation Spécial">Investigation Spécial</SelectItem>
+                          <SelectItem value="Additionnel">Additionnel</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
