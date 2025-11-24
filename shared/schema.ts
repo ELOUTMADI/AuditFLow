@@ -335,6 +335,7 @@ export const audits = pgTable("audits", {
   latitude: decimal("latitude", { precision: 10, scale: 7 }),
   longitude: decimal("longitude", { precision: 10, scale: 7 }),
   observations: text("observations"),
+  dateExecution: timestamp("date_execution"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
