@@ -428,6 +428,29 @@ export const createAuditWithAuditeursSchema = insertAuditSchema.extend({
 });
 export type CreateAuditWithAuditeurs = z.infer<typeof createAuditWithAuditeursSchema>;
 
+// Schema for updating audits - allows partial updates and nullable optional fields
+export const updateAuditWithAuditeursSchema = insertAuditSchema.partial().extend({
+  idAuditeurs: z.array(z.string()).optional(),
+  // Override required fields to still be required for updates
+  code: z.string().min(1),
+  idOperateur: z.string(),
+  dateAudit: z.coerce.date(),
+  statutAudit: z.enum([
+    "new operator",
+    "variation",
+    "phase de surveillance",
+    "investigation",
+    "planifie",
+    "en_cours",
+    "realise",
+    "valide",
+    "annule",
+    "replanifie",
+    "incomplet",
+  ]),
+});
+export type UpdateAuditWithAuditeurs = z.infer<typeof updateAuditWithAuditeursSchema>;
+
 export const insertAuditAuditeurSchema = createInsertSchema(auditsAuditeurs).omit({
   id: true,
   createdAt: true,

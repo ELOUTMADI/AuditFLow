@@ -31,11 +31,11 @@ import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Audit, InsertAudit, CreateAuditWithAuditeurs, Auditeur, SiteAudit, TypeAudit, PhotoAudit, Operateur } from "@shared/schema";
+import type { Audit, InsertAudit, CreateAuditWithAuditeurs, UpdateAuditWithAuditeurs, Auditeur, SiteAudit, TypeAudit, PhotoAudit, Operateur } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createAuditWithAuditeursSchema } from "@shared/schema";
+import { createAuditWithAuditeursSchema, updateAuditWithAuditeursSchema } from "@shared/schema";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -124,8 +124,8 @@ export default function AuditsPage() {
     },
   });
 
-  const editForm = useForm<CreateAuditWithAuditeurs>({
-    resolver: zodResolver(createAuditWithAuditeursSchema),
+  const editForm = useForm<UpdateAuditWithAuditeurs>({
+    resolver: zodResolver(updateAuditWithAuditeursSchema),
     defaultValues: {
       code: "",
       idOperateur: "",
@@ -157,7 +157,7 @@ export default function AuditsPage() {
   });
 
   const updateAuditMutation = useMutation({
-    mutationFn: async (data: CreateAuditWithAuditeurs) => {
+    mutationFn: async (data: UpdateAuditWithAuditeurs) => {
       if (!selectedAuditId) throw new Error("No audit selected");
       await apiRequest("PATCH", `/api/audits/${selectedAuditId}`, data);
     },
@@ -184,8 +184,28 @@ export default function AuditsPage() {
     createMutation.mutate(data);
   };
 
-  const handleEditSubmit = (data: CreateAuditWithAuditeurs) => {
-    updateAuditMutation.mutate(data);
+  const handleEditSubmit = (data: UpdateAuditWithAuditeurs) => {
+    // Build payload explicitly, converting undefined to null for optional fields
+    // This ensures cleared fields are transmitted as null (not omitted)
+    const payload: any = {
+      // Required fields
+      code: data.code,
+      idOperateur: data.idOperateur,
+      dateAudit: data.dateAudit,
+      statutAudit: data.statutAudit,
+      // Optional fields - convert undefined to null
+      idSiteAudit: data.idSiteAudit ?? null,
+      idTypeAudit: data.idTypeAudit ?? null,
+      echantillonnage: data.echantillonnage ?? null,
+      laboratoire: data.laboratoire ?? null,
+      typeInspection: data.typeInspection ?? null,
+      typeVisite: data.typeVisite ?? null,
+      observations: data.observations ?? null,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
+      idAuditeurs: data.idAuditeurs,
+    };
+    updateAuditMutation.mutate(payload);
   };
 
   const handleEditAudit = () => {
@@ -193,16 +213,16 @@ export default function AuditsPage() {
     editForm.reset({
       code: auditDetails.code,
       idOperateur: auditDetails.idOperateur,
-      idSiteAudit: auditDetails.idSiteAudit || null,
-      idTypeAudit: auditDetails.idTypeAudit || null,
-      echantillonnage: auditDetails.echantillonnage || null,
-      laboratoire: auditDetails.laboratoire || null,
-      typeInspection: auditDetails.typeInspection || null,
-      typeVisite: auditDetails.typeVisite || null,
+      idSiteAudit: auditDetails.idSiteAudit || undefined,
+      idTypeAudit: auditDetails.idTypeAudit || undefined,
+      echantillonnage: auditDetails.echantillonnage || undefined,
+      laboratoire: auditDetails.laboratoire || undefined,
+      typeInspection: auditDetails.typeInspection || undefined,
+      typeVisite: auditDetails.typeVisite || undefined,
       statutAudit: auditDetails.statutAudit,
       idAuditeurs: auditDetails.auditeurs?.map(a => a.id) || [],
-      dateAudit: new Date(auditDetails.dateAudit),
-      observations: auditDetails.observations || null,
+      dateAudit: auditDetails.dateAudit,
+      observations: auditDetails.observations || undefined,
     });
     setIsEditingAudit(true);
   };
@@ -699,12 +719,15 @@ export default function AuditsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!selectedAuditId} onOpenChange={() => setSelectedAuditId(null)}>
+      <Dialog open={!!selectedAuditId} onOpenChange={() => {
+        setSelectedAuditId(null);
+        setIsEditingAudit(false);
+      }}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-audit-details">
           <DialogHeader>
-            <DialogTitle>Détails de l'audit</DialogTitle>
+            <DialogTitle>{isEditingAudit ? "Modifier l'audit" : "Détails de l'audit"}</DialogTitle>
             <DialogDescription>
-              Informations complètes, photos et observations
+              {isEditingAudit ? "Modifiez les informations de l'audit" : "Informations complètes, photos et observations"}
             </DialogDescription>
           </DialogHeader>
           
@@ -717,8 +740,292 @@ export default function AuditsPage() {
             <div className="text-center py-8 text-destructive" data-testid="error-audit-details">
               <p>Erreur lors du chargement des détails de l'audit</p>
             </div>
+          ) : auditDetails && isEditingAudit ? (
+            <Form {...editForm}>
+              <form onSubmit={editForm.handleSubmit(handleEditSubmit)} className="space-y-4 max-h-[65vh] overflow-y-auto px-1" data-testid="form-edit-audit">
+                {/* Le formulaire d'édition - identique au formulaire de création */}
+                <FormField
+                  control={editForm.control}
+                  name="code"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Code d'audit *</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Ex: AUD-2025-001"
+                          {...field}
+                          data-testid="input-edit-code-audit"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={editForm.control}
+                  name="idOperateur"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Opérateur *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-edit-operateur">
+                            <SelectValue placeholder="Sélectionner un opérateur" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {operateurs?.map((op) => (
+                            <SelectItem key={op.id} value={op.id}>
+                              {op.nomOperateur}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={editForm.control}
+                  name="dateAudit"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date d'inspection *</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="datetime-local"
+                          {...field}
+                          value={field.value ? format(new Date(field.value), "yyyy-MM-dd'T'HH:mm") : ""}
+                          onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value).toISOString() : "")}
+                          data-testid="input-edit-date-audit"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-3 gap-4">
+                  <FormField
+                    control={editForm.control}
+                    name="typeInspection"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Type d'inspection</FormLabel>
+                        <Select onValueChange={(value) => field.onChange(value || null)} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-type-inspection">
+                              <SelectValue placeholder="Sélectionner" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Phase initiale">Phase initiale</SelectItem>
+                            <SelectItem value="Surveillance">Surveillance</SelectItem>
+                            <SelectItem value="Investigation">Investigation</SelectItem>
+                            <SelectItem value="Additionnel">Additionnel</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={editForm.control}
+                    name="typeVisite"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Type de visite</FormLabel>
+                        <Select onValueChange={(value) => field.onChange(value || null)} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-type-visite">
+                              <SelectValue placeholder="Sélectionner" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="A">A</SelectItem>
+                            <SelectItem value="NA">NA</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={editForm.control}
+                    name="statutAudit"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Statut *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-statut">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="new operator">New operator</SelectItem>
+                            <SelectItem value="variation">Variation</SelectItem>
+                            <SelectItem value="phase de surveillance">Phase de surveillance</SelectItem>
+                            <SelectItem value="investigation">Investigation</SelectItem>
+                            <SelectItem value="planifie">Planifié</SelectItem>
+                            <SelectItem value="en_cours">En cours</SelectItem>
+                            <SelectItem value="realise">Réalisé</SelectItem>
+                            <SelectItem value="valide">Validé</SelectItem>
+                            <SelectItem value="annule">Annulé</SelectItem>
+                            <SelectItem value="replanifie">Replanifié</SelectItem>
+                            <SelectItem value="incomplet">Incomplet</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={editForm.control}
+                  name="echantillonnage"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Échantillonnage</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="Description de l'échantillonnage"
+                          {...field}
+                          value={field.value || ""}
+                          data-testid="textarea-edit-echantillonnage"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={editForm.control}
+                  name="laboratoire"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Laboratoire</FormLabel>
+                      <Select onValueChange={(value) => field.onChange(value || null)} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-edit-laboratoire">
+                            <SelectValue placeholder="Sélectionner un laboratoire" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="AGQ Maroc">AGQ Maroc</SelectItem>
+                          <SelectItem value="LC2A">LC2A</SelectItem>
+                          <SelectItem value="CLIC LAB">CLIC LAB</SelectItem>
+                          <SelectItem value="AGQ Maroc - LC2A - CLIC LAB">AGQ Maroc - LC2A - CLIC LAB</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={editForm.control}
+                  name="idAuditeurs"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Auditeurs *</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant="outline"
+                              role="combobox"
+                              className="w-full justify-between font-normal"
+                              data-testid="button-edit-select-auditeurs"
+                            >
+                              {field.value && field.value.length > 0 ? (
+                                <div className="flex gap-1 flex-wrap">
+                                  {field.value.map((id) => {
+                                    const auditeur = auditeurs?.find((a) => a.id === id);
+                                    return auditeur ? (
+                                      <Badge key={id} variant="secondary" className="text-xs">
+                                        {auditeur.code}
+                                      </Badge>
+                                    ) : null;
+                                  })}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">Sélectionner les auditeurs...</span>
+                              )}
+                              <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-full p-0" align="start">
+                          <div className="max-h-64 overflow-y-auto p-1">
+                            {auditeurs?.filter(a => a.statut === "actif").map((auditeur) => (
+                              <div
+                                key={auditeur.id}
+                                className="flex items-center space-x-2 rounded-sm px-2 py-1.5 hover-elevate cursor-pointer"
+                                onClick={() => {
+                                  const currentValue = field.value || [];
+                                  const newValue = currentValue.includes(auditeur.id)
+                                    ? currentValue.filter((id) => id !== auditeur.id)
+                                    : [...currentValue, auditeur.id];
+                                  field.onChange(newValue);
+                                }}
+                              >
+                                <Checkbox
+                                  checked={field.value?.includes(auditeur.id)}
+                                  onCheckedChange={(checked) => {
+                                    const currentValue = field.value || [];
+                                    const newValue = checked
+                                      ? [...currentValue, auditeur.id]
+                                      : currentValue.filter((id) => id !== auditeur.id);
+                                    field.onChange(newValue);
+                                  }}
+                                />
+                                <div className="flex-1 flex items-center justify-between">
+                                  <span className="font-mono font-semibold">{auditeur.code}</span>
+                                  <span className="text-sm text-muted-foreground ml-2">
+                                    {auditeur.prenom} {auditeur.nom}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setIsEditingAudit(false);
+                      editForm.reset();
+                    }}
+                    data-testid="button-cancel-edit-audit"
+                  >
+                    Annuler
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={updateAuditMutation.isPending}
+                    data-testid="button-submit-edit-audit"
+                  >
+                    Enregistrer
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
           ) : auditDetails ? (
-            <div className="space-y-6" data-testid="content-audit-details">
+            <div className="space-y-6" data-testid="content-audit-details-wrapper">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Code de l'audit */}
                 {auditDetails.code && (
@@ -941,6 +1248,22 @@ export default function AuditsPage() {
                   <p>Aucune photo pour cet audit</p>
                 </div>
               )}
+
+              <DialogFooter className="mt-6">
+                <Button
+                  onClick={() => setSelectedAuditId(null)}
+                  variant="ghost"
+                  data-testid="button-close-audit-details"
+                >
+                  Fermer
+                </Button>
+                <Button
+                  onClick={handleEditAudit}
+                  data-testid="button-edit-audit"
+                >
+                  Modifier
+                </Button>
+              </DialogFooter>
             </div>
           ) : null}
         </DialogContent>

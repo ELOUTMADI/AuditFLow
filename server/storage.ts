@@ -103,6 +103,7 @@ export interface IStorage {
   createAudit(audit: InsertAudit): Promise<Audit>;
   createAuditWithAuditeurs(audit: CreateAuditWithAuditeurs): Promise<Audit>;
   updateAudit(id: string, audit: Partial<InsertAudit>, organisationId?: string): Promise<Audit>;
+  updateAuditWithAuditeurs(id: string, data: Partial<InsertAudit> & { idAuditeurs?: string[] }, idOrganisation?: string): Promise<Audit>;
   deleteAudit(id: string, organisationId?: string): Promise<void>;
 
   // PhotoAudit operations
@@ -640,6 +641,70 @@ export class DatabaseStorage implements IStorage {
       .where(eq(audits.id, id))
       .returning();
     return audit;
+  }
+
+  async updateAuditWithAuditeurs(
+    id: string,
+    data: Partial<InsertAudit> & { idAuditeurs?: string[] },
+    idOrganisation?: string
+  ): Promise<Audit> {
+    return await db.transaction(async (tx) => {
+      const { idAuditeurs, ...auditFields } = data;
+
+      // First verify audit exists and belongs to organisation
+      const whereCondition = idOrganisation
+        ? and(eq(audits.id, id), eq(audits.idOrganisation, idOrganisation))
+        : eq(audits.id, id);
+
+      const [existingAudit] = await tx.select().from(audits).where(whereCondition);
+      
+      if (!existingAudit) {
+        throw new Error("Audit not found or access denied");
+      }
+
+      // Update the audit
+      const [audit] = await tx
+        .update(audits)
+        .set({ ...auditFields, updatedAt: new Date() })
+        .where(whereCondition)
+        .returning();
+
+      // ONLY update auditeurs if explicitly provided in the request
+      if (idAuditeurs !== undefined) {
+        // Validate auditeurs belong to the organisation
+        if (idOrganisation && idAuditeurs.length > 0) {
+          const selectedAuditeurs = await tx
+            .select({ id: auditeurs.id })
+            .from(auditeurs)
+            .where(and(
+              inArray(auditeurs.id, idAuditeurs),
+              eq(auditeurs.idOrganisation, idOrganisation)
+            ));
+
+          const validAuditeurIds = new Set(selectedAuditeurs.map(a => a.id));
+          const invalidIds = idAuditeurs.filter(id => !validAuditeurIds.has(id));
+
+          if (invalidIds.length > 0) {
+            throw new Error("One or more selected auditors do not belong to your organisation");
+          }
+        }
+
+        // Delete existing associations
+        await tx.delete(auditsAuditeurs).where(eq(auditsAuditeurs.idAudit, id));
+
+        // Create new associations
+        if (idAuditeurs.length > 0) {
+          const auditAuditeurValues = idAuditeurs.map(idAuditeur => ({
+            idAudit: id,
+            idAuditeur,
+          }));
+
+          await tx.insert(auditsAuditeurs).values(auditAuditeurValues);
+        }
+      }
+
+      return audit;
+    });
   }
 
   async deleteAudit(id: string, organisationId?: string): Promise<void> {

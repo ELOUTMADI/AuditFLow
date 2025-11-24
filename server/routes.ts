@@ -755,15 +755,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/audits/:id", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/audits/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const { idOrganisation, ...updateData } = req.body;
+      const { idOrganisation, idAuditeurs, ...updateData } = req.body;
       const organisationId = getOrganisationId(req.currentUser);
-      const audit = await storage.updateAudit(req.params.id, updateData, organisationId);
-      res.json(audit);
+      
+      // If idAuditeurs is provided, use updateAuditWithAuditeurs
+      if (idAuditeurs !== undefined) {
+        const audit = await storage.updateAuditWithAuditeurs(
+          req.params.id,
+          { ...updateData, idAuditeurs },
+          organisationId
+        );
+        res.json(audit);
+      } else {
+        const audit = await storage.updateAudit(req.params.id, updateData, organisationId);
+        res.json(audit);
+      }
     } catch (error) {
       console.error("Error updating audit:", error);
-      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
+      const message = error instanceof Error ? error.message : "Internal server error";
+      
+      // Return appropriate status codes for known errors
+      if (message.includes("not found") || message.includes("access denied")) {
+        res.status(404).json({ error: "Audit not found or access denied" });
+      } else if (message.includes("do not belong to your organisation")) {
+        res.status(403).json({ error: message });
+      } else {
+        res.status(500).json({ error: message });
+      }
     }
   });
 
