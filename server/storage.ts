@@ -36,7 +36,7 @@ import {
   type InsertKilometrageAuditeur,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte, desc } from "drizzle-orm";
+import { eq, and, gte, lte, desc, inArray } from "drizzle-orm";
 import { randomBytes } from "crypto";
 
 export type AuditWithDetails = Audit & {
