@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Search, Calendar, MapPin, FileText, Image as ImageIcon, ChevronDown } from "lucide-react";
+import { Plus, Search, Calendar as CalendarIcon, MapPin, FileText, Image as ImageIcon, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import {
   Table,
   TableBody,
@@ -711,7 +712,7 @@ export default function AuditsPage() {
                   disabled={createMutation.isPending}
                   data-testid="button-submit-audit"
                 >
-                  <Calendar className="w-4 h-4 mr-2" />
+                  <CalendarIcon className="w-4 h-4 mr-2" />
                   Créer l'audit
                 </Button>
               </DialogFooter>
@@ -794,15 +795,52 @@ export default function AuditsPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Date d'inspection *</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="datetime-local"
-                          {...field}
-                          value={field.value ? format(new Date(field.value), "yyyy-MM-dd'T'HH:mm") : ""}
-                          onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value).toISOString() : "")}
-                          data-testid="input-edit-date-audit"
-                        />
-                      </FormControl>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant="outline"
+                              className="w-full justify-start text-left font-normal"
+                              data-testid="button-edit-date-audit"
+                            >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {field.value ? format(new Date(field.value), "dd/MM/yyyy, HH:mm", { locale: fr }) : "Sélectionner une date"}
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <CalendarComponent
+                            mode="single"
+                            selected={field.value ? new Date(field.value) : undefined}
+                            onSelect={(date) => {
+                              if (date) {
+                                // Keep existing time or set to current time if new date
+                                const currentDate = field.value ? new Date(field.value) : new Date();
+                                date.setHours(currentDate.getHours(), currentDate.getMinutes());
+                                field.onChange(date.toISOString());
+                              }
+                            }}
+                            initialFocus
+                          />
+                          <div className="p-3 border-t">
+                            <div className="flex gap-2">
+                              <Input
+                                type="time"
+                                value={field.value ? format(new Date(field.value), "HH:mm") : ""}
+                                onChange={(e) => {
+                                  if (e.target.value && field.value) {
+                                    const [hours, minutes] = e.target.value.split(':');
+                                    const newDate = new Date(field.value);
+                                    newDate.setHours(parseInt(hours), parseInt(minutes));
+                                    field.onChange(newDate.toISOString());
+                                  }
+                                }}
+                                className="flex-1"
+                              />
+                            </div>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -1034,7 +1072,7 @@ export default function AuditsPage() {
                 {/* Date */}
                 <div className="space-y-2">
                   <h3 className="font-semibold flex items-center gap-2">
-                    <Calendar className="w-4 h-4" />
+                    <CalendarIcon className="w-4 h-4" />
                     Date d'inspection
                   </h3>
                   <p className="text-sm text-muted-foreground" data-testid="text-audit-date">
@@ -1046,7 +1084,7 @@ export default function AuditsPage() {
                 {auditDetails.dateExecution && (
                   <div className="space-y-2">
                     <h3 className="font-semibold flex items-center gap-2">
-                      <Calendar className="w-4 h-4" />
+                      <CalendarIcon className="w-4 h-4" />
                       Date d'exécution
                     </h3>
                     <p className="text-sm text-muted-foreground" data-testid="text-audit-date-execution">
