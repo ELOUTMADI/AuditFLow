@@ -312,6 +312,9 @@ export const audits = pgTable("audits", {
   typeInspection: varchar("type_inspection", {
     enum: ["Phase initiale", "Surveillance", "Investigation", "Additionnel"],
   }),
+  typeVisite: varchar("type_visite", {
+    enum: ["A", "NA"],
+  }),
   statutAudit: varchar("statut_audit", {
     enum: [
       "new operator",

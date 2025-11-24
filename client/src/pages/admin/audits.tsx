@@ -115,6 +115,7 @@ export default function AuditsPage() {
       echantillonnage: null,
       laboratoire: null,
       typeInspection: null,
+      typeVisite: null,
       statutAudit: "new operator",
       idAuditeurs: [],
       dateAudit: new Date(),
@@ -448,7 +449,7 @@ export default function AuditsPage() {
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 <FormField
                   control={form.control}
                   name="typeInspection"
@@ -469,6 +470,31 @@ export default function AuditsPage() {
                           <SelectItem value="Surveillance">Surveillance</SelectItem>
                           <SelectItem value="Investigation">Investigation</SelectItem>
                           <SelectItem value="Additionnel">Additionnel</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="typeVisite"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Type de visite</FormLabel>
+                      <Select 
+                        onValueChange={field.onChange} 
+                        value={field.value || undefined}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-type-visite">
+                            <SelectValue placeholder="Sélectionner..." />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="A">A</SelectItem>
+                          <SelectItem value="NA">NA</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -655,6 +681,16 @@ export default function AuditsPage() {
                     <h3 className="font-semibold">Type d'inspection</h3>
                     <p className="text-sm text-muted-foreground" data-testid="text-audit-type-inspection">
                       {auditDetails.typeInspection}
+                    </p>
+                  </div>
+                )}
+
+                {/* Type de visite */}
+                {auditDetails.typeVisite && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Type de visite</h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-type-visite">
+                      {auditDetails.typeVisite}
                     </p>
                   </div>
                 )}
