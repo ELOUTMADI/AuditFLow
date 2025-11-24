@@ -823,7 +823,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const auditId = req.params.id;
       
       const validated = updateAuditStatusSchema.parse(req.body);
-      const { statutAudit, latitude, longitude, observations } = validated;
+      const { statutAudit, latitude, longitude, observations, dateExecution } = validated;
 
       const user = req.currentUser;
       const auditeur = await storage.getAuditeurByUserId(user.id);
@@ -869,6 +869,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (observations !== undefined) {
         updateData.observations = observations;
+      }
+      
+      if (dateExecution !== undefined) {
+        updateData.dateExecution = dateExecution;
       }
 
       const updatedAudit = await storage.updateAudit(auditId, updateData, organisationId);
