@@ -277,6 +277,7 @@ export default function AuditsPage() {
                     <TableHead>Risk</TableHead>
                     <TableHead>Type Inspection</TableHead>
                     <TableHead>Date Inspection</TableHead>
+                    <TableHead>Date d'exécution</TableHead>
                     <TableHead>Certificate Programme</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -317,6 +318,13 @@ export default function AuditsPage() {
                       </TableCell>
                       <TableCell className="font-mono text-sm">
                         {format(new Date(audit.dateAudit), "dd/MM/yyyy", { locale: fr })}
+                      </TableCell>
+                      <TableCell className="font-mono text-sm">
+                        {audit.dateExecution ? (
+                          format(new Date(audit.dateExecution), "dd/MM/yyyy 'à' HH:mm", { locale: fr })
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
                       </TableCell>
                       <TableCell className="text-sm">
                         {audit.operateur?.certificateProgramme || "-"}
