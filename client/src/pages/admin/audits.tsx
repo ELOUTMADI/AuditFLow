@@ -117,7 +117,7 @@ export default function AuditsPage() {
       laboratoire: null,
       typeInspection: null,
       typeVisite: null,
-      statutAudit: "new operator",
+      statutAudit: "Planifié",
       idAuditeurs: [],
       dateAudit: new Date(),
       observations: null,
@@ -133,7 +133,7 @@ export default function AuditsPage() {
       laboratoire: null,
       typeInspection: null,
       typeVisite: null,
-      statutAudit: "new operator",
+      statutAudit: "Planifié",
       idAuditeurs: [],
       dateAudit: new Date(),
       observations: null,
@@ -187,11 +187,12 @@ export default function AuditsPage() {
   const handleEditSubmit = (data: UpdateAuditWithAuditeurs) => {
     // Build payload explicitly, converting undefined to null for optional fields
     // This ensures cleared fields are transmitted as null (not omitted)
+    // Note: dateAudit is already a Date object (Zod coercion), no need to convert
     const payload: any = {
       // Required fields
       code: data.code,
       idOperateur: data.idOperateur,
-      dateAudit: new Date(data.dateAudit), // Convert ISO string to Date object
+      dateAudit: data.dateAudit, // Already a Date object from Zod coercion
       statutAudit: data.statutAudit,
       // Optional fields - convert undefined to null
       idSiteAudit: data.idSiteAudit ?? null,
