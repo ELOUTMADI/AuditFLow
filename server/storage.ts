@@ -662,10 +662,18 @@ export class DatabaseStorage implements IStorage {
         throw new Error("Audit not found or access denied");
       }
 
+      // Convert dateAudit to Date object if it exists and is a string
+      const preparedFields = { ...auditFields };
+      if (preparedFields.dateAudit) {
+        preparedFields.dateAudit = preparedFields.dateAudit instanceof Date 
+          ? preparedFields.dateAudit 
+          : new Date(preparedFields.dateAudit);
+      }
+
       // Update the audit
       const [audit] = await tx
         .update(audits)
-        .set({ ...auditFields, updatedAt: new Date() })
+        .set({ ...preparedFields, updatedAt: new Date() })
         .where(whereCondition)
         .returning();
 
