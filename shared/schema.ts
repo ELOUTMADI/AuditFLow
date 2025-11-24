@@ -399,7 +399,7 @@ export const insertAuditSchema = createInsertSchema(audits)
     echantillonnage: z.string().optional().nullable(),
     laboratoire: z.enum(["AGQ Maroc", "LC2A", "CLIC LAB", "AGQ Maroc - LC2A - CLIC LAB"]).optional().nullable(),
     dateAudit: z.coerce.date(),
-    typeInspection: z.enum(["A", "NA", "AD"]).optional().nullable(),
+    typeInspection: z.enum(["Phase initiale", "Surveillance", "Investigation", "Additionnel"]).optional().nullable(),
     statutAudit: z.enum([
       "new operator",
       "variation",
