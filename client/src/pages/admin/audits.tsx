@@ -668,6 +668,19 @@ export default function AuditsPage() {
                     {format(new Date(auditDetails.dateAudit), "dd/MM/yyyy à HH:mm", { locale: fr })}
                   </p>
                 </div>
+
+                {/* Date d'exécution */}
+                {auditDetails.dateExecution && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2">
+                      <Calendar className="w-4 h-4" />
+                      Date d'exécution
+                    </h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-date-execution">
+                      {format(new Date(auditDetails.dateExecution), "dd/MM/yyyy à HH:mm", { locale: fr })}
+                    </p>
+                  </div>
+                )}
                 
                 {/* Statut */}
                 <div className="space-y-2">

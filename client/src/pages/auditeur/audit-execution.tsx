@@ -46,17 +46,19 @@ export default function AuditExecutionPage() {
   }, [gpsError, toast]);
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ statutAudit, latitude, longitude, observations: obs }: {
+    mutationFn: async ({ statutAudit, latitude, longitude, observations: obs, dateExecution }: {
       statutAudit: string;
       latitude?: number;
       longitude?: number;
       observations?: string;
+      dateExecution?: Date;
     }) => {
       await apiRequest("PATCH", `/api/audits/${auditId}/status`, {
         statutAudit,
         latitude,
         longitude,
         observations: obs,
+        dateExecution,
       });
     },
     onSuccess: () => {
