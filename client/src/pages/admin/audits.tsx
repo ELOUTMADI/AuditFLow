@@ -61,6 +61,7 @@ export default function AuditsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
+  const [isEditingAudit, setIsEditingAudit] = useState(false);
   const [filterOperateur, setFilterOperateur] = useState<string>("all");
   const [filterRisk, setFilterRisk] = useState<string>("all");
   const [filterTypeInspection, setFilterTypeInspection] = useState<string>("all");
@@ -123,6 +124,22 @@ export default function AuditsPage() {
     },
   });
 
+  const editForm = useForm<CreateAuditWithAuditeurs>({
+    resolver: zodResolver(createAuditWithAuditeursSchema),
+    defaultValues: {
+      code: "",
+      idOperateur: "",
+      echantillonnage: null,
+      laboratoire: null,
+      typeInspection: null,
+      typeVisite: null,
+      statutAudit: "new operator",
+      idAuditeurs: [],
+      dateAudit: new Date(),
+      observations: null,
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: async (data: CreateAuditWithAuditeurs) => {
       await apiRequest("POST", "/api/audits", data);
@@ -139,8 +156,55 @@ export default function AuditsPage() {
     },
   });
 
+  const updateAuditMutation = useMutation({
+    mutationFn: async (data: CreateAuditWithAuditeurs) => {
+      if (!selectedAuditId) throw new Error("No audit selected");
+      await apiRequest("PATCH", `/api/audits/${selectedAuditId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/audits"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/audits", selectedAuditId, "details"] });
+      toast({
+        title: "Audit modifié",
+        description: "L'audit a été modifié avec succès",
+      });
+      setIsEditingAudit(false);
+    },
+    onError: (error: any) => {
+      const errorMessage = error?.response?.data?.error || "Une erreur s'est produite lors de la modification de l'audit";
+      toast({
+        title: "Erreur",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (data: CreateAuditWithAuditeurs) => {
     createMutation.mutate(data);
+  };
+
+  const handleEditSubmit = (data: CreateAuditWithAuditeurs) => {
+    updateAuditMutation.mutate(data);
+  };
+
+  const handleEditAudit = () => {
+    if (!auditDetails) return;
+    editForm.reset({
+      code: auditDetails.code,
+      idOperateur: auditDetails.idOperateur,
+      idSiteAudit: auditDetails.idSiteAudit || null,
+      idTypeAudit: auditDetails.idTypeAudit || null,
+      echantillonnage: auditDetails.echantillonnage || null,
+      laboratoire: auditDetails.laboratoire || null,
+      typeInspection: auditDetails.typeInspection || null,
+      typeVisite: auditDetails.typeVisite || null,
+      statutAudit: auditDetails.statutAudit,
+      idAuditeurs: auditDetails.auditeurs?.map(a => a.id) || [],
+      dateAudit: new Date(auditDetails.dateAudit),
+      observations: auditDetails.observations || null,
+    });
+    setIsEditingAudit(true);
   };
 
   const filteredAudits = audits?.filter((a) => {
