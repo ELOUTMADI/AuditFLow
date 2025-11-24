@@ -453,6 +453,7 @@ export const updateAuditStatusSchema = z.object({
     message: "Longitude must be a valid number"
   }).transform((val) => val.toString()).optional(),
   observations: z.string().max(5000).optional(),
+  dateExecution: z.coerce.date().optional(),
 });
 export type UpdateAuditStatus = z.infer<typeof updateAuditStatusSchema>;
 
