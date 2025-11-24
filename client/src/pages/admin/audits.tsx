@@ -465,9 +465,9 @@ export default function AuditsPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="Phase initiale">Phase initiale (Initial)</SelectItem>
-                          <SelectItem value="Surveillance Récurrent">Surveillance Récurrent</SelectItem>
-                          <SelectItem value="Investigation Spécial">Investigation Spécial</SelectItem>
+                          <SelectItem value="Phase initiale">Phase initiale</SelectItem>
+                          <SelectItem value="Surveillance">Surveillance</SelectItem>
+                          <SelectItem value="Investigation">Investigation</SelectItem>
                           <SelectItem value="Additionnel">Additionnel</SelectItem>
                         </SelectContent>
                       </Select>
@@ -681,7 +681,7 @@ export default function AuditsPage() {
 
                 {/* Auditeurs */}
                 <div className="space-y-2 md:col-span-2">
-                  <h3 className="font-semibold">Auditeur{auditDetails.auditeurs?.length > 1 ? 's' : ''}</h3>
+                  <h3 className="font-semibold">Auditeur{(auditDetails.auditeurs?.length ?? 0) > 1 ? 's' : ''}</h3>
                   <div className="flex flex-wrap gap-2" data-testid="text-audit-auditeurs">
                     {auditDetails.auditeurs && auditDetails.auditeurs.length > 0 ? (
                       auditDetails.auditeurs.map((aud: any) => (
