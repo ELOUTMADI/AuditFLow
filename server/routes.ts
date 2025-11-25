@@ -572,6 +572,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/operateurs/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const { idOrganisation, ...updateData } = req.body;
+      
+      // Convert date string to Date object if present
+      if (updateData.dateSignatureContrat) {
+        updateData.dateSignatureContrat = new Date(updateData.dateSignatureContrat);
+      }
+      
       const organisationId = getOrganisationId(req.currentUser);
       const operateur = await storage.updateOperateur(req.params.id, updateData, organisationId);
       res.json(operateur);
@@ -787,34 +793,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/audits/:id/start", isAuthenticated, async (req: any, res) => {
-    try {
-      const { latitude, longitude } = req.body;
-      const organisationId = getOrganisationId(req.currentUser);
-      const audit = await storage.updateAudit(req.params.id, {
-        statutAudit: "en_cours",
-        latitude,
-        longitude,
-      }, organisationId);
-      res.json(audit);
-    } catch (error) {
-      console.error("Error starting audit:", error);
-      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
-    }
-  });
-
-  app.patch("/api/audits/:id/complete", isAuthenticated, async (req: any, res) => {
-    try {
-      const organisationId = getOrganisationId(req.currentUser);
-      const audit = await storage.updateAudit(req.params.id, {
-        statutAudit: "realise",
-      }, organisationId);
-      res.json(audit);
-    } catch (error) {
-      console.error("Error completing audit:", error);
-      res.status(500).json({ error: error instanceof Error ? error.message : "Internal server error" });
-    }
-  });
+  // Note: Legacy routes removed - audit status is now managed through main PATCH route
+  // Previous status values (planifie/en_cours/realise/valide) replaced with inspection types:
+  // "new operator", "variation", "phase de surveillance", "investigation"
 
   // ============================================================
   // AUDITEUR-SPECIFIC ROUTES
@@ -1036,12 +1017,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const now = new Date();
       const stats = {
-        planifies: allAudits.filter(a => a.statutAudit === "planifie").length,
-        enCours: allAudits.filter(a => a.statutAudit === "en_cours").length,
-        realises: allAudits.filter(a => a.statutAudit === "realise").length,
-        enRetard: allAudits.filter(a => 
-          a.statutAudit === "planifie" && new Date(a.dateAudit) < now
-        ).length,
+        // Audit counts by inspection type
+        newOperator: allAudits.filter(a => a.statutAudit === "new operator").length,
+        variation: allAudits.filter(a => a.statutAudit === "variation").length,
+        phaseDeSurveillance: allAudits.filter(a => a.statutAudit === "phase de surveillance").length,
+        investigation: allAudits.filter(a => a.statutAudit === "investigation").length,
+        // Audits scheduled in the past (potentially late)
+        enRetard: allAudits.filter(a => new Date(a.dateAudit) < now).length,
         auditeursActifs: allAuditeurs.filter(a => a.statut === "actif").length,
         operateursTotal: allOperateurs.length,
       };

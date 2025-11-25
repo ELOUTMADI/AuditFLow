@@ -26,19 +26,20 @@ export default function AuditeurHomePage() {
   });
 
   const stats = {
-    planifies: audits?.filter(a => a.statutAudit === "planifie").length || 0,
-    enCours: audits?.filter(a => a.statutAudit === "en_cours").length || 0,
-    realises: audits?.filter(a => a.statutAudit === "realise").length || 0,
+    newOperator: audits?.filter(a => a.statutAudit === "new operator").length || 0,
+    variation: audits?.filter(a => a.statutAudit === "variation").length || 0,
+    phaseDeSurveillance: audits?.filter(a => a.statutAudit === "phase de surveillance").length || 0,
+    investigation: audits?.filter(a => a.statutAudit === "investigation").length || 0,
   };
 
   const getStatusBadge = (statut: string) => {
     const variants: Record<string, { label: string; className: string }> = {
-      planifie: { label: "Planifié", className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200" },
-      en_cours: { label: "En cours", className: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200" },
-      realise: { label: "Réalisé", className: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" },
-      valide: { label: "Validé", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" },
+      "new operator": { label: "New Operator", className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200" },
+      "variation": { label: "Variation", className: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200" },
+      "phase de surveillance": { label: "Phase de Surveillance", className: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" },
+      "investigation": { label: "Investigation", className: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200" },
     };
-    const variant = variants[statut] || variants.planifie;
+    const variant = variants[statut] || variants["new operator"];
     return <Badge className={variant.className}>{variant.label}</Badge>;
   };
 
@@ -64,18 +65,18 @@ export default function AuditeurHomePage() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-3 gap-2 md:gap-4 mb-4 md:mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-6">
           <Card 
             className="hover-elevate active-elevate-2 cursor-pointer transition-all" 
-            onClick={() => setFilter("planifie")}
-            data-testid="card-stat-planifies"
+            onClick={() => setFilter("new operator")}
+            data-testid="card-stat-new-operator"
           >
             <CardContent className="p-3 md:p-6">
               <div className="flex flex-col gap-1 md:gap-2">
-                <Calendar className="w-4 h-4 md:w-5 md:h-5 text-primary mb-1" />
-                <div className="text-xl md:text-3xl font-bold">{stats.planifies}</div>
+                <Calendar className="w-4 h-4 md:w-5 md:h-5 text-blue-600 mb-1" />
+                <div className="text-xl md:text-3xl font-bold">{stats.newOperator}</div>
                 <div className="text-[10px] md:text-sm text-muted-foreground font-medium">
-                  À réaliser
+                  New Operator
                 </div>
               </div>
             </CardContent>
@@ -83,15 +84,15 @@ export default function AuditeurHomePage() {
 
           <Card 
             className="hover-elevate active-elevate-2 cursor-pointer transition-all" 
-            onClick={() => setFilter("en_cours")}
-            data-testid="card-stat-en-cours"
+            onClick={() => setFilter("variation")}
+            data-testid="card-stat-variation"
           >
             <CardContent className="p-3 md:p-6">
               <div className="flex flex-col gap-1 md:gap-2">
                 <Clock className="w-4 h-4 md:w-5 md:h-5 text-amber-600 mb-1" />
-                <div className="text-xl md:text-3xl font-bold">{stats.enCours}</div>
+                <div className="text-xl md:text-3xl font-bold">{stats.variation}</div>
                 <div className="text-[10px] md:text-sm text-muted-foreground font-medium">
-                  En cours
+                  Variation
                 </div>
               </div>
             </CardContent>
@@ -99,15 +100,31 @@ export default function AuditeurHomePage() {
 
           <Card 
             className="hover-elevate active-elevate-2 cursor-pointer transition-all" 
-            onClick={() => setFilter("realise")}
-            data-testid="card-stat-realises"
+            onClick={() => setFilter("phase de surveillance")}
+            data-testid="card-stat-surveillance"
           >
             <CardContent className="p-3 md:p-6">
               <div className="flex flex-col gap-1 md:gap-2">
                 <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5 text-green-600 mb-1" />
-                <div className="text-xl md:text-3xl font-bold">{stats.realises}</div>
+                <div className="text-xl md:text-3xl font-bold">{stats.phaseDeSurveillance}</div>
                 <div className="text-[10px] md:text-sm text-muted-foreground font-medium">
-                  Réalisés
+                  Surveillance
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card 
+            className="hover-elevate active-elevate-2 cursor-pointer transition-all" 
+            onClick={() => setFilter("investigation")}
+            data-testid="card-stat-investigation"
+          >
+            <CardContent className="p-3 md:p-6">
+              <div className="flex flex-col gap-1 md:gap-2">
+                <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-purple-600 mb-1" />
+                <div className="text-xl md:text-3xl font-bold">{stats.investigation}</div>
+                <div className="text-[10px] md:text-sm text-muted-foreground font-medium">
+                  Investigation
                 </div>
               </div>
             </CardContent>
@@ -118,9 +135,10 @@ export default function AuditeurHomePage() {
         <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
           {[
             { value: "tous", label: "Tous" },
-            { value: "planifie", label: "Planifiés" },
-            { value: "en_cours", label: "En cours" },
-            { value: "realise", label: "Réalisés" },
+            { value: "new operator", label: "New Operator" },
+            { value: "variation", label: "Variation" },
+            { value: "phase de surveillance", label: "Surveillance" },
+            { value: "investigation", label: "Investigation" },
           ].map((tab) => (
             <Button
               key={tab.value}
@@ -150,7 +168,7 @@ export default function AuditeurHomePage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-2 flex-wrap">
                           {getStatusBadge(audit.statutAudit)}
-                          {isPast(audit.dateAudit) && audit.statutAudit === "planifie" && (
+                          {isPast(audit.dateAudit) && (
                             <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
                               <AlertCircle className="w-3 h-3 mr-1" />
                               En retard
@@ -158,35 +176,20 @@ export default function AuditeurHomePage() {
                           )}
                         </div>
                         <h3 className="font-semibold text-base md:text-lg truncate">
-                          Site: {audit.idSiteAudit.substring(0, 20)}...
+                          Site: {audit.idSiteAudit ? audit.idSiteAudit.substring(0, 20) + '...' : 'Non défini'}
                         </h3>
                       </div>
                       
-                      {audit.statutAudit === "planifie" && (
-                        <Link href={`/auditeur/audit/${audit.id}`}>
-                          <Button 
-                            size="sm" 
-                            className="shrink-0"
-                            data-testid={`button-start-audit-${audit.id}`}
-                          >
-                            <PlayCircle className="w-4 h-4 mr-1" />
-                            Démarrer
-                          </Button>
-                        </Link>
-                      )}
-                      {audit.statutAudit === "en_cours" && (
-                        <Link href={`/auditeur/audit/${audit.id}`}>
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="shrink-0"
-                            data-testid={`button-continue-audit-${audit.id}`}
-                          >
-                            Continuer
-                            <ArrowRight className="w-4 h-4 ml-1" />
-                          </Button>
-                        </Link>
-                      )}
+                      <Link href={`/auditeur/audit/${audit.id}`}>
+                        <Button 
+                          size="sm" 
+                          className="shrink-0"
+                          data-testid={`button-view-audit-${audit.id}`}
+                        >
+                          Voir
+                          <ArrowRight className="w-4 h-4 ml-1" />
+                        </Button>
+                      </Link>
                     </div>
 
                     <div className="flex flex-col gap-2 text-sm">

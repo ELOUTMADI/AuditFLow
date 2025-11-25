@@ -325,10 +325,10 @@ export const audits = pgTable("audits", {
     enum: ["A", "NA"],
   }),
   statutAudit: varchar("statut_audit", {
-    enum: ["Planifié", "En cours", "Réalisé", "Validé"],
+    enum: ["new operator", "variation", "phase de surveillance", "investigation"],
   })
     .notNull()
-    .default("Planifié"),
+    .default("new operator"),
   latitude: decimal("latitude", { precision: 10, scale: 7 }),
   longitude: decimal("longitude", { precision: 10, scale: 7 }),
   observations: text("observations"),

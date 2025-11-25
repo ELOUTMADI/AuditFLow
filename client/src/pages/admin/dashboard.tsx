@@ -4,9 +4,10 @@ import { ClipboardList, CheckCircle2, Clock, AlertCircle, Users, Building2 } fro
 import { Skeleton } from "@/components/ui/skeleton";
 
 type DashboardStats = {
-  planifies: number;
-  enCours: number;
-  realises: number;
+  newOperator: number;
+  variation: number;
+  phaseDeSurveillance: number;
+  investigation: number;
   enRetard: number;
   auditeursActifs: number;
   operateursTotal: number;
@@ -19,25 +20,32 @@ export default function AdminDashboard() {
 
   const statCards = [
     {
-      title: "Audits Planifiés",
-      value: stats?.planifies || 0,
+      title: "New Operator",
+      value: stats?.newOperator || 0,
       icon: ClipboardList,
       color: "text-blue-600",
       bg: "bg-blue-50 dark:bg-blue-950",
     },
     {
-      title: "En Cours",
-      value: stats?.enCours || 0,
+      title: "Variation",
+      value: stats?.variation || 0,
       icon: Clock,
       color: "text-amber-600",
       bg: "bg-amber-50 dark:bg-amber-950",
     },
     {
-      title: "Réalisés",
-      value: stats?.realises || 0,
+      title: "Phase de Surveillance",
+      value: stats?.phaseDeSurveillance || 0,
       icon: CheckCircle2,
       color: "text-green-600",
       bg: "bg-green-50 dark:bg-green-950",
+    },
+    {
+      title: "Investigation",
+      value: stats?.investigation || 0,
+      icon: AlertCircle,
+      color: "text-purple-600",
+      bg: "bg-purple-50 dark:bg-purple-950",
     },
     {
       title: "En Retard",
@@ -50,8 +58,8 @@ export default function AdminDashboard() {
       title: "Auditeurs Actifs",
       value: stats?.auditeursActifs || 0,
       icon: Users,
-      color: "text-purple-600",
-      bg: "bg-purple-50 dark:bg-purple-950",
+      color: "text-cyan-600",
+      bg: "bg-cyan-50 dark:bg-cyan-950",
     },
     {
       title: "Opérateurs Total",
