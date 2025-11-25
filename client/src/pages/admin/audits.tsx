@@ -117,7 +117,7 @@ export default function AuditsPage() {
       laboratoire: null,
       typeInspection: null,
       typeVisite: null,
-      statutAudit: "Planifié",
+      statutAudit: "new operator",
       idAuditeurs: [],
       dateAudit: new Date(),
       observations: null,
@@ -133,7 +133,7 @@ export default function AuditsPage() {
       laboratoire: null,
       typeInspection: null,
       typeVisite: null,
-      statutAudit: "Planifié",
+      statutAudit: "new operator",
       idAuditeurs: [],
       dateAudit: new Date(),
       observations: null,
@@ -211,6 +211,14 @@ export default function AuditsPage() {
 
   const handleEditAudit = () => {
     if (!auditDetails) return;
+    
+    // Convertir les anciens statuts vers les nouveaux si nécessaire
+    type ValidStatut = "new operator" | "variation" | "phase de surveillance" | "investigation";
+    const validStatuts: ValidStatut[] = ["new operator", "variation", "phase de surveillance", "investigation"];
+    const statutToUse: ValidStatut = validStatuts.includes(auditDetails.statutAudit as ValidStatut) 
+      ? (auditDetails.statutAudit as ValidStatut)
+      : "new operator";
+    
     editForm.reset({
       code: auditDetails.code,
       idOperateur: auditDetails.idOperateur,
@@ -220,7 +228,7 @@ export default function AuditsPage() {
       laboratoire: auditDetails.laboratoire || undefined,
       typeInspection: auditDetails.typeInspection || undefined,
       typeVisite: auditDetails.typeVisite || undefined,
-      statutAudit: auditDetails.statutAudit,
+      statutAudit: statutToUse,
       idAuditeurs: auditDetails.auditeurs?.map(a => a.id) || [],
       dateAudit: auditDetails.dateAudit,
       observations: auditDetails.observations || undefined,
@@ -246,15 +254,12 @@ export default function AuditsPage() {
 
   const getStatusBadge = (statut: string) => {
     const variants: Record<string, { label: string; className: string }> = {
-      planifie: { label: "Planifié", className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200" },
-      en_cours: { label: "En cours", className: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200" },
-      realise: { label: "Réalisé", className: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" },
-      valide: { label: "Validé", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" },
-      annule: { label: "Annulé", className: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
-      replanifie: { label: "Replanifié", className: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200" },
-      incomplet: { label: "Incomplet", className: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200" },
+      "new operator": { label: "New Operator", className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200" },
+      "variation": { label: "Variation", className: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200" },
+      "phase de surveillance": { label: "Phase de surveillance", className: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200" },
+      "investigation": { label: "Investigation", className: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200" },
     };
-    const variant = variants[statut] || variants.planifie;
+    const variant = variants[statut] || variants["new operator"];
     return <Badge className={variant.className}>{variant.label}</Badge>;
   };
 
@@ -608,10 +613,10 @@ export default function AuditsPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="Planifié">Planifié</SelectItem>
-                          <SelectItem value="En cours">En cours</SelectItem>
-                          <SelectItem value="Réalisé">Réalisé</SelectItem>
-                          <SelectItem value="Validé">Validé</SelectItem>
+                          <SelectItem value="new operator">New Operator</SelectItem>
+                          <SelectItem value="variation">Variation</SelectItem>
+                          <SelectItem value="phase de surveillance">Phase de surveillance</SelectItem>
+                          <SelectItem value="investigation">Investigation</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -868,10 +873,10 @@ export default function AuditsPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="Planifié">Planifié</SelectItem>
-                            <SelectItem value="En cours">En cours</SelectItem>
-                            <SelectItem value="Réalisé">Réalisé</SelectItem>
-                            <SelectItem value="Validé">Validé</SelectItem>
+                            <SelectItem value="new operator">New Operator</SelectItem>
+                            <SelectItem value="variation">Variation</SelectItem>
+                            <SelectItem value="phase de surveillance">Phase de surveillance</SelectItem>
+                            <SelectItem value="investigation">Investigation</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />

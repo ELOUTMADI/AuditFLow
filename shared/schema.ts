@@ -391,7 +391,7 @@ export const insertAuditSchema = createInsertSchema(audits)
     laboratoire: z.enum(["AGQ Maroc", "LC2A", "CLIC LAB", "AGQ Maroc - LC2A - CLIC LAB"]).optional().nullable(),
     dateAudit: z.coerce.date(),
     typeInspection: z.enum(["Phase initiale", "Surveillance", "Investigation", "Additionnel"]).optional().nullable(),
-    statutAudit: z.enum(["Planifié", "En cours", "Réalisé", "Validé"]).default("Planifié"),
+    statutAudit: z.enum(["new operator", "variation", "phase de surveillance", "investigation"]).default("new operator"),
     latitude: z.coerce.string().optional().nullable(),
     longitude: z.coerce.string().optional().nullable(),
     observations: z.string().optional().nullable(),
@@ -411,7 +411,7 @@ export const updateAuditWithAuditeursSchema = insertAuditSchema.partial().extend
   code: z.string().min(1),
   idOperateur: z.string(),
   dateAudit: z.coerce.date(),
-  statutAudit: z.enum(["Planifié", "En cours", "Réalisé", "Validé"]),
+  statutAudit: z.enum(["new operator", "variation", "phase de surveillance", "investigation"]),
 });
 export type UpdateAuditWithAuditeurs = z.infer<typeof updateAuditWithAuditeursSchema>;
 
@@ -423,7 +423,7 @@ export type InsertAuditAuditeur = z.infer<typeof insertAuditAuditeurSchema>;
 export type AuditAuditeur = typeof auditsAuditeurs.$inferSelect;
 
 export const updateAuditStatusSchema = z.object({
-  statutAudit: z.enum(["Planifié", "En cours", "Réalisé", "Validé"]),
+  statutAudit: z.enum(["new operator", "variation", "phase de surveillance", "investigation"]),
   latitude: z.coerce.number().refine((val) => Number.isFinite(val), {
     message: "Latitude must be a valid number"
   }).transform((val) => val.toString()).optional(),
