@@ -73,6 +73,9 @@ export default function OperateursPage() {
       certificateProgramme: "",
       alreadyCertified: "no",
       deliberationRequested: null,
+      statutPaiement: null,
+      montantTotal: null,
+      montantPaye: null,
     },
   });
 
@@ -163,6 +166,9 @@ export default function OperateursPage() {
       certificateProgramme: operateur.certificateProgramme || "",
       alreadyCertified: (operateur.alreadyCertified as "yes" | "no") || "no",
       deliberationRequested: (operateur.deliberationRequested as "yes" | "no" | null) || null,
+      statutPaiement: (operateur.statutPaiement as "Payé" | "Partiel" | "En attente" | null) || null,
+      montantTotal: operateur.montantTotal ? parseFloat(operateur.montantTotal as string) : null,
+      montantPaye: operateur.montantPaye ? parseFloat(operateur.montantPaye as string) : null,
     });
     setIsDialogOpen(true);
   };
@@ -643,6 +649,98 @@ export default function OperateursPage() {
                   </FormItem>
                 )}
               />
+
+              {/* Section de paiement */}
+              <div className="space-y-4 pt-4 border-t">
+                <h3 className="text-lg font-semibold">Informations de paiement</h3>
+                
+                {/* 16. Statut de paiement */}
+                <FormField
+                  control={form.control}
+                  name="statutPaiement"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Statut de paiement</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || undefined}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-statut-paiement">
+                            <SelectValue placeholder="Sélectionner un statut..." />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="En attente">En attente</SelectItem>
+                          <SelectItem value="Partiel">Partiel</SelectItem>
+                          <SelectItem value="Payé">Payé</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-2 gap-4">
+                  {/* 17. Montant total */}
+                  <FormField
+                    control={form.control}
+                    name="montantTotal"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Montant total (MAD)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="0.00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                            data-testid="input-montant-total"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* 18. Montant payé */}
+                  <FormField
+                    control={form.control}
+                    name="montantPaye"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Montant payé (MAD)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="0.00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                            data-testid="input-montant-paye"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                {/* Affichage du reste à payer */}
+                {(form.watch("montantTotal") !== null && form.watch("montantPaye") !== null) && (
+                  <div className="p-3 bg-muted rounded-md">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-medium">Reste à payer:</span>
+                      <span className="text-lg font-bold text-primary">
+                        {((form.watch("montantTotal") || 0) - (form.watch("montantPaye") || 0)).toFixed(2)} MAD
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <DialogFooter>
                 <Button
                   type="button"
@@ -831,6 +929,53 @@ export default function OperateursPage() {
                     <p data-testid="text-activity">
                       {typesAudit?.find(t => t.id === viewingOperateur.idTypeAudit)?.typeAudit || "-"}
                     </p>
+                  </div>
+                </div>
+
+                {/* Section de paiement */}
+                <div className="space-y-4 pt-4 border-t">
+                  <h3 className="text-lg font-semibold">Informations de paiement</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-muted-foreground">Statut de paiement</h4>
+                      <div className="inline-flex">
+                        <div className={`px-3 py-1 rounded-full text-sm font-medium ${
+                          viewingOperateur.statutPaiement === 'Payé' 
+                            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                            : viewingOperateur.statutPaiement === 'Partiel'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
+                            : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
+                        }`} data-testid="text-statut-paiement">
+                          {viewingOperateur.statutPaiement || 'En attente'}
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-muted-foreground">Montant total</h4>
+                      <p className="text-lg font-semibold" data-testid="text-montant-total">
+                        {viewingOperateur.montantTotal ? `${parseFloat(viewingOperateur.montantTotal as string).toFixed(2)} MAD` : '0.00 MAD'}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-muted-foreground">Montant payé</h4>
+                      <p className="text-lg font-semibold text-green-600 dark:text-green-400" data-testid="text-montant-paye">
+                        {viewingOperateur.montantPaye ? `${parseFloat(viewingOperateur.montantPaye as string).toFixed(2)} MAD` : '0.00 MAD'}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-muted-foreground">Reste à payer</h4>
+                      <p className="text-lg font-bold text-primary" data-testid="text-reste-payer">
+                        {(() => {
+                          const total = viewingOperateur.montantTotal ? parseFloat(viewingOperateur.montantTotal as string) : 0;
+                          const paye = viewingOperateur.montantPaye ? parseFloat(viewingOperateur.montantPaye as string) : 0;
+                          const reste = total - paye;
+                          return `${reste.toFixed(2)} MAD`;
+                        })()}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>

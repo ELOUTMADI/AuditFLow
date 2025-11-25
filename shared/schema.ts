@@ -209,6 +209,9 @@ export const operateurs = pgTable("operateurs", {
   certificateProgramme: varchar("certificate_programme").notNull(),
   alreadyCertified: varchar("already_certified", { enum: ["yes", "no"] }).notNull(),
   deliberationRequested: varchar("deliberation_requested", { enum: ["yes", "no"] }),
+  statutPaiement: varchar("statut_paiement", { enum: ["Payé", "Partiel", "En attente"] }).default("En attente"),
+  montantTotal: decimal("montant_total", { precision: 10, scale: 2 }).default("0"),
+  montantPaye: decimal("montant_paye", { precision: 10, scale: 2 }).default("0"),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
   uniqueCodeNom: unique().on(table.code, table.nomOperateur),
@@ -249,6 +252,9 @@ export const insertOperateurSchema = createInsertSchema(operateurs)
     certificateProgramme: z.string().min(1, "Certificate Programme is required"),
     alreadyCertified: z.enum(["yes", "no"], { required_error: "Already certified operator is required" }),
     deliberationRequested: z.enum(["yes", "no"]).optional().nullable(),
+    statutPaiement: z.enum(["Payé", "Partiel", "En attente"]).optional().nullable(),
+    montantTotal: z.coerce.number().min(0, "Le montant total doit être positif").optional().nullable(),
+    montantPaye: z.coerce.number().min(0, "Le montant payé doit être positif").optional().nullable(),
   });
 export type InsertOperateur = z.infer<typeof insertOperateurSchema>;
 export type Operateur = typeof operateurs.$inferSelect;
