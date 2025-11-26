@@ -374,6 +374,7 @@ export default function AuditsPage() {
                     <TableHead>Auditeurs</TableHead>
                     <TableHead>Risk</TableHead>
                     <TableHead>Type Inspection</TableHead>
+                    <TableHead>Type de visite</TableHead>
                     <TableHead>Date Inspection</TableHead>
                     <TableHead>Date d'exécution</TableHead>
                     <TableHead>Certificate Programme</TableHead>
@@ -413,6 +414,13 @@ export default function AuditsPage() {
                       </TableCell>
                       <TableCell>
                         {audit.typeInspection || "-"}
+                      </TableCell>
+                      <TableCell>
+                        {audit.typeVisite ? (
+                          <Badge variant={audit.typeVisite === "A" ? "default" : "secondary"}>
+                            {audit.typeVisite === "A" ? "Annoncée" : "Non Annoncée"}
+                          </Badge>
+                        ) : "-"}
                       </TableCell>
                       <TableCell className="font-mono text-sm">
                         {format(new Date(audit.dateAudit), "dd/MM/yyyy", { locale: fr })}
