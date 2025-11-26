@@ -357,12 +357,12 @@ export default function AuditsPage() {
                     <TableHead>Code</TableHead>
                     <TableHead>Opérateur</TableHead>
                     <TableHead>Auditeurs</TableHead>
-                    <TableHead>Risk</TableHead>
-                    <TableHead>Type Inspection</TableHead>
+                    <TableHead>Risque</TableHead>
+                    <TableHead>Type d'inspection</TableHead>
                     <TableHead>Type de visite</TableHead>
-                    <TableHead>Date Inspection</TableHead>
+                    <TableHead>Date d'inspection</TableHead>
                     <TableHead>Date d'exécution</TableHead>
-                    <TableHead>Certificate Programme</TableHead>
+                    <TableHead>Programme de certification</TableHead>
                   </TableRow>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="py-2">
