@@ -881,7 +881,7 @@ export default function OperateursPage() {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Risk Level</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Niveau de risque</h4>
                     <div className="flex items-center gap-2">
                       <div className={`px-2 py-1 rounded text-xs font-medium ${
                         viewingOperateur.riskLevel === 'Critical' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
@@ -900,12 +900,12 @@ export default function OperateursPage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Name</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Nom</h4>
                     <p className="font-medium" data-testid="text-name">{viewingOperateur.nomOperateur}</p>
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Governorate</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Gouvernorat</h4>
                     <p data-testid="text-governorate">{viewingOperateur.governorate || "-"}</p>
                   </div>
                 </div>
@@ -919,17 +919,17 @@ export default function OperateursPage() {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2 md:col-span-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Address</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Adresse</h4>
                     <p className="whitespace-pre-wrap" data-testid="text-address">{viewingOperateur.adresse}</p>
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">City</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Ville</h4>
                     <p data-testid="text-city">{viewingOperateur.city}</p>
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Zip Code</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Code postal</h4>
                     <p data-testid="text-zip">{viewingOperateur.zipCode || "-"}</p>
                   </div>
                 </div>
@@ -948,7 +948,7 @@ export default function OperateursPage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Phone number</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Numéro de téléphone</h4>
                     <p className="font-mono text-sm" data-testid="text-phone">{viewingOperateur.telephone}</p>
                   </div>
                   
@@ -967,7 +967,7 @@ export default function OperateursPage() {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Certificate Programme</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Programme de certification</h4>
                     <div className="flex items-center gap-2">
                       <div className="px-2 py-1 rounded bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 text-sm font-medium">
                         {viewingOperateur.certificateProgramme}
@@ -976,7 +976,7 @@ export default function OperateursPage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Already certified operator</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Opérateur déjà certifié</h4>
                     <div className="flex items-center gap-2">
                       <div className={`px-2 py-1 rounded text-sm font-medium ${
                         viewingOperateur.alreadyCertified === 'yes' 
@@ -989,7 +989,7 @@ export default function OperateursPage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Deliberation requested</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Délibération demandée</h4>
                     <p data-testid="text-deliberation">
                       {viewingOperateur.deliberationRequested === 'yes' ? 'YES' : 
                        viewingOperateur.deliberationRequested === 'no' ? 'NO' : '-'}
@@ -1009,7 +1009,7 @@ export default function OperateursPage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Activity</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Activité</h4>
                     <p data-testid="text-activity">
                       {viewingOperateur.activite || "-"}
                     </p>
