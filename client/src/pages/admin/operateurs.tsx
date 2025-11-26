@@ -30,7 +30,7 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Operateur, InsertOperateur, TypeAudit } from "@shared/schema";
+import type { Operateur, InsertOperateur } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -51,10 +51,6 @@ export default function OperateursPage() {
     queryKey: ["/api/operateurs"],
   });
 
-  const { data: typesAudit } = useQuery<TypeAudit[]>({
-    queryKey: ["/api/types-audit"],
-  });
-
   const form = useForm<InsertOperateur>({
     resolver: zodResolver(insertOperateurSchema),
     defaultValues: {
@@ -69,7 +65,6 @@ export default function OperateursPage() {
       telephone: "",
       fax: null,
       dateSignatureContrat: null,
-      idTypeAudit: null,
       certificateProgramme: "",
       activite: "" as any,
       alreadyCertified: "no",
@@ -163,7 +158,6 @@ export default function OperateursPage() {
       telephone: operateur.telephone || "",
       fax: operateur.fax || null,
       dateSignatureContrat: operateur.dateSignatureContrat || null,
-      idTypeAudit: operateur.idTypeAudit || null,
       certificateProgramme: operateur.certificateProgramme || "",
       activite: (operateur.activite as "A" | "B" | "C" | "D" | "E" | "F") || "" as any,
       alreadyCertified: (operateur.alreadyCertified as "yes" | "no") || "no",
@@ -520,25 +514,23 @@ export default function OperateursPage() {
               {/* 12. Activity */}
               <FormField
                 control={form.control}
-                name="idTypeAudit"
+                name="activite"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Activity</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value || undefined}
-                    >
+                    <FormLabel>Activity *</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || undefined}>
                       <FormControl>
                         <SelectTrigger data-testid="select-type-audit">
                           <SelectValue placeholder="Select activity..." />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {typesAudit?.map((type) => (
-                          <SelectItem key={type.id} value={type.id}>
-                            {type.typeAudit}
-                          </SelectItem>
-                        ))}
+                        <SelectItem value="A">A</SelectItem>
+                        <SelectItem value="B">B</SelectItem>
+                        <SelectItem value="C">C</SelectItem>
+                        <SelectItem value="D">D</SelectItem>
+                        <SelectItem value="E">E</SelectItem>
+                        <SelectItem value="F">F</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -589,33 +581,6 @@ export default function OperateursPage() {
                         <SelectItem value="DTS03">DTS03</SelectItem>
                         <SelectItem value="EU EQ DTP29">EU EQ DTP29</SelectItem>
                         <SelectItem value="NOP LOI 39 12 REG 848 18 BIOSUISSE">NOP LOI 39 12 REG 848 18 BIOSUISSE</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Activité (A, B, C, D, E, F) */}
-              <FormField
-                control={form.control}
-                name="activite"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Activité *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value || undefined}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-activite">
-                          <SelectValue placeholder="Sélectionner une activité..." />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="A">A</SelectItem>
-                        <SelectItem value="B">B</SelectItem>
-                        <SelectItem value="C">C</SelectItem>
-                        <SelectItem value="D">D</SelectItem>
-                        <SelectItem value="E">E</SelectItem>
-                        <SelectItem value="F">F</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -956,7 +921,7 @@ export default function OperateursPage() {
                   <div className="space-y-2">
                     <h4 className="text-sm font-medium text-muted-foreground">Activity</h4>
                     <p data-testid="text-activity">
-                      {typesAudit?.find(t => t.id === viewingOperateur.idTypeAudit)?.typeAudit || "-"}
+                      {viewingOperateur.activite || "-"}
                     </p>
                   </div>
                 </div>
