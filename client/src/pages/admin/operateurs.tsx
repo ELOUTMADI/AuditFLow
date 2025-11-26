@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Search, Eye, Building2, MapPin, Mail, Phone, Calendar, FileCheck, Award } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, Building2, MapPin, Mail, Phone, Calendar, FileCheck, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -41,7 +41,6 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
 export default function OperateursPage() {
-  const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingOperateur, setEditingOperateur] = useState<Operateur | null>(null);
   const [viewingOperateurId, setViewingOperateurId] = useState<string | null>(null);
@@ -183,16 +182,15 @@ export default function OperateursPage() {
   };
 
   const filteredOperateurs = operateurs?.filter((o) => {
-    const matchesSearch = `${o.nomOperateur} ${o.governorate || ""} ${o.code || ""}`.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCode = !filters.code || (o.code || "").toLowerCase().includes(filters.code.toLowerCase());
     const matchesName = !filters.name || o.nomOperateur.toLowerCase().includes(filters.name.toLowerCase());
     const matchesGovernorate = !filters.governorate || (o.governorate || "").toLowerCase().includes(filters.governorate.toLowerCase());
     const matchesCity = !filters.city || (o.city || "").toLowerCase().includes(filters.city.toLowerCase());
     const matchesEmail = !filters.email || (o.courriel || "").toLowerCase().includes(filters.email.toLowerCase());
     const matchesPhone = !filters.phone || (o.telephone || "").toLowerCase().includes(filters.phone.toLowerCase());
-    const matchesStatut = !filters.statutPaiement || (o.statutPaiement || "").toLowerCase().includes(filters.statutPaiement.toLowerCase());
+    const matchesStatut = !filters.statutPaiement || (o.statutPaiement || "En attente") === filters.statutPaiement;
     
-    return matchesSearch && matchesCode && matchesName && matchesGovernorate && matchesCity && matchesEmail && matchesPhone && matchesStatut;
+    return matchesCode && matchesName && matchesGovernorate && matchesCity && matchesEmail && matchesPhone && matchesStatut;
   });
 
   // Derive the viewing operator from the current data to ensure we always have fresh data
@@ -231,21 +229,7 @@ export default function OperateursPage() {
       </div>
 
       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Rechercher un opérateur..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-                data-testid="input-search-operateur"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           {isLoading ? (
             <div className="space-y-3">
               {[...Array(5)].map((_, i) => (
@@ -322,13 +306,20 @@ export default function OperateursPage() {
                       />
                     </TableHead>
                     <TableHead className="max-xl:hidden py-2">
-                      <Input
-                        placeholder="Filtrer..."
-                        value={filters.statutPaiement}
-                        onChange={(e) => setFilters({...filters, statutPaiement: e.target.value})}
-                        className="h-8 text-xs"
-                        data-testid="filter-statut"
-                      />
+                      <Select
+                        value={filters.statutPaiement || "all"}
+                        onValueChange={(value) => setFilters({...filters, statutPaiement: value === "all" ? "" : value})}
+                      >
+                        <SelectTrigger className="h-8 text-xs" data-testid="filter-statut">
+                          <SelectValue placeholder="Tous" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Tous</SelectItem>
+                          <SelectItem value="Payé">Payé</SelectItem>
+                          <SelectItem value="Partiel">Partiel</SelectItem>
+                          <SelectItem value="En attente">En attente</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </TableHead>
                     <TableHead className="text-right py-2"></TableHead>
                   </TableRow>
