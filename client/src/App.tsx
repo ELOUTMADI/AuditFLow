@@ -17,6 +17,7 @@ import OperateursPage from "@/pages/admin/operateurs";
 import AuditsPage from "@/pages/admin/audits";
 import CartePage from "@/pages/admin/carte";
 import KilometragesPage from "@/pages/admin/kilometrages";
+import ReferencesPage from "@/pages/admin/references";
 import AuditeurHomePage from "@/pages/auditeur/home";
 import AuditExecutionPage from "@/pages/auditeur/audit-execution";
 import AuditeurProfilePage from "@/pages/auditeur/profile";
@@ -52,6 +53,7 @@ function AdminRoutes() {
           <Route path="/admin/audits" component={() => <AdminLayout><AuditsPage /></AdminLayout>} />
           <Route path="/admin/carte" component={() => <AdminLayout><CartePage /></AdminLayout>} />
           <Route path="/admin/kilometrages" component={() => <AdminLayout><KilometragesPage /></AdminLayout>} />
+          <Route path="/admin/references" component={() => <AdminLayout><ReferencesPage /></AdminLayout>} />
           <Route component={NotFound} />
         </Switch>
       </div>

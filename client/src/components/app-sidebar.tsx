@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Map,
   TrendingUp,
+  BookOpen,
   LogOut,
 } from "lucide-react";
 import {
@@ -58,6 +59,11 @@ const adminMenuItems = [
     title: "Kilométrages",
     url: "/admin/kilometrages",
     icon: TrendingUp,
+  },
+  {
+    title: "Références",
+    url: "/admin/references",
+    icon: BookOpen,
   },
 ];
 
