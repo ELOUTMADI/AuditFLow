@@ -49,6 +49,18 @@ type AuditWithDetails = Audit & {
   auditeurs?: Auditeur[];
 };
 
+// Fonction pour traduire les niveaux de risque en français
+const translateRiskLevel = (riskLevel: string | undefined | null): string => {
+  if (!riskLevel) return "-";
+  const translations: Record<string, string> = {
+    "Low": "Faible",
+    "Medium": "Moyen",
+    "High": "Élevé",
+    "pas encore affecté": "Pas encore affecté"
+  };
+  return translations[riskLevel] || riskLevel;
+};
+
 type AuditDetails = Audit & {
   photos: PhotoAudit[];
   site?: SiteAudit | null;
@@ -390,9 +402,9 @@ export default function AuditsPage() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="all">Tous</SelectItem>
-                          <SelectItem value="Low">Low</SelectItem>
-                          <SelectItem value="Medium">Medium</SelectItem>
-                          <SelectItem value="High">High</SelectItem>
+                          <SelectItem value="Low">Faible</SelectItem>
+                          <SelectItem value="Medium">Moyen</SelectItem>
+                          <SelectItem value="High">Élevé</SelectItem>
                           <SelectItem value="pas encore affecté">Pas encore affecté</SelectItem>
                         </SelectContent>
                       </Select>
@@ -487,7 +499,7 @@ export default function AuditsPage() {
                       </TableCell>
                       <TableCell>
                         {audit.operateur?.riskLevel ? (
-                          <Badge variant="outline">{audit.operateur.riskLevel}</Badge>
+                          <Badge variant="outline">{translateRiskLevel(audit.operateur.riskLevel)}</Badge>
                         ) : "-"}
                       </TableCell>
                       <TableCell>
@@ -1194,7 +1206,7 @@ export default function AuditsPage() {
                         <div>
                           <p className="text-xs text-muted-foreground mb-1">Niveau de risque</p>
                           <Badge variant="outline" data-testid="badge-audit-risk">
-                            {auditDetails.operateur.riskLevel}
+                            {translateRiskLevel(auditDetails.operateur.riskLevel)}
                           </Badge>
                         </div>
                       )}
