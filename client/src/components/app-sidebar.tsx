@@ -137,7 +137,7 @@ export function AppSidebar() {
               {user?.firstName} {user?.lastName}
             </p>
             <p className="text-xs text-muted-foreground truncate">
-              {user?.role === "admin" ? "Administrateur" : "Auditeur"}
+              {user?.role === "admin" || user?.role === "super_admin" ? "Administrateur" : "Auditeur"}
             </p>
           </div>
         </div>
