@@ -271,15 +271,13 @@ export default function AuditsPage() {
       );
     
     const matchesRisk = columnFilters.risk === "" || 
-      a.operateur?.riskLevel?.toLowerCase().includes(columnFilters.risk.toLowerCase());
+      a.operateur?.riskLevel === columnFilters.risk;
     
     const matchesTypeInspection = columnFilters.typeInspection === "" || 
-      a.typeInspection?.toLowerCase().includes(columnFilters.typeInspection.toLowerCase());
+      a.typeInspection === columnFilters.typeInspection;
     
-    const typeVisiteLabel = a.typeVisite === "A" ? "Annoncée" : a.typeVisite === "NA" ? "Non Annoncée" : "";
     const matchesTypeVisite = columnFilters.typeVisite === "" || 
-      typeVisiteLabel.toLowerCase().includes(columnFilters.typeVisite.toLowerCase()) ||
-      a.typeVisite?.toLowerCase().includes(columnFilters.typeVisite.toLowerCase());
+      a.typeVisite === columnFilters.typeVisite;
     
     const dateInspectionStr = a.dateAudit ? format(new Date(a.dateAudit), "dd/MM/yyyy", { locale: fr }) : "";
     const matchesDateInspection = columnFilters.dateInspection === "" || 
@@ -383,31 +381,53 @@ export default function AuditsPage() {
                       />
                     </TableHead>
                     <TableHead className="py-2">
-                      <Input
-                        placeholder="Filtrer..."
-                        value={columnFilters.risk}
-                        onChange={(e) => setColumnFilters({...columnFilters, risk: e.target.value})}
-                        className="h-8 text-xs"
-                        data-testid="filter-risk"
-                      />
+                      <Select
+                        value={columnFilters.risk || "all"}
+                        onValueChange={(value) => setColumnFilters({...columnFilters, risk: value === "all" ? "" : value})}
+                      >
+                        <SelectTrigger className="h-8 text-xs" data-testid="filter-risk">
+                          <SelectValue placeholder="Tous" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Tous</SelectItem>
+                          <SelectItem value="Low">Low</SelectItem>
+                          <SelectItem value="Medium">Medium</SelectItem>
+                          <SelectItem value="High">High</SelectItem>
+                          <SelectItem value="Critical">Critical</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </TableHead>
                     <TableHead className="py-2">
-                      <Input
-                        placeholder="Filtrer..."
-                        value={columnFilters.typeInspection}
-                        onChange={(e) => setColumnFilters({...columnFilters, typeInspection: e.target.value})}
-                        className="h-8 text-xs"
-                        data-testid="filter-type-inspection"
-                      />
+                      <Select
+                        value={columnFilters.typeInspection || "all"}
+                        onValueChange={(value) => setColumnFilters({...columnFilters, typeInspection: value === "all" ? "" : value})}
+                      >
+                        <SelectTrigger className="h-8 text-xs" data-testid="filter-type-inspection">
+                          <SelectValue placeholder="Tous" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Tous</SelectItem>
+                          <SelectItem value="Phase initiale">Phase initiale</SelectItem>
+                          <SelectItem value="Surveillance">Surveillance</SelectItem>
+                          <SelectItem value="Investigation">Investigation</SelectItem>
+                          <SelectItem value="Additionnel">Additionnel</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </TableHead>
                     <TableHead className="py-2">
-                      <Input
-                        placeholder="Filtrer..."
-                        value={columnFilters.typeVisite}
-                        onChange={(e) => setColumnFilters({...columnFilters, typeVisite: e.target.value})}
-                        className="h-8 text-xs"
-                        data-testid="filter-type-visite"
-                      />
+                      <Select
+                        value={columnFilters.typeVisite || "all"}
+                        onValueChange={(value) => setColumnFilters({...columnFilters, typeVisite: value === "all" ? "" : value})}
+                      >
+                        <SelectTrigger className="h-8 text-xs" data-testid="filter-type-visite">
+                          <SelectValue placeholder="Tous" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Tous</SelectItem>
+                          <SelectItem value="A">Annoncée</SelectItem>
+                          <SelectItem value="NA">Non Annoncée</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </TableHead>
                     <TableHead className="py-2">
                       <Input
