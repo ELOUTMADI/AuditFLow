@@ -433,7 +433,7 @@ export default function OperateursPage() {
                         <SelectItem value="Low">Faible</SelectItem>
                         <SelectItem value="Medium">Moyen</SelectItem>
                         <SelectItem value="High">Élevé</SelectItem>
-                        <SelectItem value="Critical">Critique</SelectItem>
+                        <SelectItem value="pas encore affecté">Pas encore affecté</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -884,12 +884,12 @@ export default function OperateursPage() {
                     <h4 className="text-sm font-medium text-muted-foreground">Niveau de risque</h4>
                     <div className="flex items-center gap-2">
                       <div className={`px-2 py-1 rounded text-xs font-medium ${
-                        viewingOperateur.riskLevel === 'Critical' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
+                        viewingOperateur.riskLevel === 'pas encore affecté' ? 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200' :
                         viewingOperateur.riskLevel === 'High' ? 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200' :
                         viewingOperateur.riskLevel === 'Medium' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' :
                         'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
                       }`}>
-                        {viewingOperateur.riskLevel}
+                        {viewingOperateur.riskLevel === 'pas encore affecté' ? 'Pas encore affecté' : viewingOperateur.riskLevel}
                       </div>
                     </div>
                   </div>

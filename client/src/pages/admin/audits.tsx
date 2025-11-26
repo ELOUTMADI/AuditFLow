@@ -393,7 +393,7 @@ export default function AuditsPage() {
                           <SelectItem value="Low">Low</SelectItem>
                           <SelectItem value="Medium">Medium</SelectItem>
                           <SelectItem value="High">High</SelectItem>
-                          <SelectItem value="Critical">Critical</SelectItem>
+                          <SelectItem value="pas encore affecté">Pas encore affecté</SelectItem>
                         </SelectContent>
                       </Select>
                     </TableHead>
