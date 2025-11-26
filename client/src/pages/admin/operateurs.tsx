@@ -71,7 +71,7 @@ export default function OperateursPage() {
       dateSignatureContrat: null,
       idTypeAudit: null,
       certificateProgramme: "",
-      activite: null,
+      activite: "" as any,
       alreadyCertified: "no",
       deliberationRequested: null,
       statutPaiement: null,
@@ -165,7 +165,7 @@ export default function OperateursPage() {
       dateSignatureContrat: operateur.dateSignatureContrat || null,
       idTypeAudit: operateur.idTypeAudit || null,
       certificateProgramme: operateur.certificateProgramme || "",
-      activite: (operateur.activite as "A" | "B" | "C" | "D" | "E" | "F" | null) || null,
+      activite: (operateur.activite as "A" | "B" | "C" | "D" | "E" | "F") || "" as any,
       alreadyCertified: (operateur.alreadyCertified as "yes" | "no") || "no",
       deliberationRequested: (operateur.deliberationRequested as "yes" | "no" | null) || null,
       statutPaiement: (operateur.statutPaiement as "Payé" | "Partiel" | "En attente" | null) || null,
@@ -602,7 +602,7 @@ export default function OperateursPage() {
                 name="activite"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Activité</FormLabel>
+                    <FormLabel>Activité *</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value || undefined}>
                       <FormControl>
                         <SelectTrigger data-testid="select-activite">
