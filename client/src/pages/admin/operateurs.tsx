@@ -610,12 +610,12 @@ export default function OperateursPage() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="A">A - Production végétale</SelectItem>
-                        <SelectItem value="B">B - Production animale</SelectItem>
-                        <SelectItem value="C">C - Aquaculture</SelectItem>
-                        <SelectItem value="D">D - Produits agricoles transformés (alimentation humaine)</SelectItem>
-                        <SelectItem value="E">E - Produits agricoles transformés (alimentation animale)</SelectItem>
-                        <SelectItem value="F">F - Matériel de reproduction végétative et semences</SelectItem>
+                        <SelectItem value="A">A</SelectItem>
+                        <SelectItem value="B">B</SelectItem>
+                        <SelectItem value="C">C</SelectItem>
+                        <SelectItem value="D">D</SelectItem>
+                        <SelectItem value="E">E</SelectItem>
+                        <SelectItem value="F">F</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
