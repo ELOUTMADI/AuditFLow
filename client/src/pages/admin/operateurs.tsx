@@ -97,7 +97,20 @@ export default function OperateursPage() {
       form.reset();
     },
     onError: (error: any) => {
-      const errorMessage = error?.response?.data?.error || "Une erreur s'est produite lors de la création de l'opérateur";
+      let errorMessage = "Une erreur s'est produite lors de la création de l'opérateur";
+      
+      if (error?.message) {
+        const match = error.message.match(/\d+:\s*(.+)/);
+        if (match && match[1]) {
+          try {
+            const errorData = JSON.parse(match[1]);
+            errorMessage = errorData.error || errorMessage;
+          } catch {
+            errorMessage = match[1];
+          }
+        }
+      }
+      
       toast({
         title: "Erreur",
         description: errorMessage,
@@ -121,7 +134,20 @@ export default function OperateursPage() {
       form.reset();
     },
     onError: (error: any) => {
-      const errorMessage = error?.response?.data?.error || "Une erreur s'est produite lors de la modification de l'opérateur";
+      let errorMessage = "Une erreur s'est produite lors de la modification de l'opérateur";
+      
+      if (error?.message) {
+        const match = error.message.match(/\d+:\s*(.+)/);
+        if (match && match[1]) {
+          try {
+            const errorData = JSON.parse(match[1]);
+            errorMessage = errorData.error || errorMessage;
+          } catch {
+            errorMessage = match[1];
+          }
+        }
+      }
+      
       toast({
         title: "Erreur",
         description: errorMessage,
