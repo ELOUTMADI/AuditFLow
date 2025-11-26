@@ -421,18 +421,18 @@ export default function OperateursPage() {
                 name="riskLevel"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Risk Level *</FormLabel>
+                    <FormLabel>Niveau de risque *</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value || undefined}>
                       <FormControl>
                         <SelectTrigger data-testid="select-risk-level">
-                          <SelectValue placeholder="Select risk level..." />
+                          <SelectValue placeholder="Sélectionnez le niveau de risque..." />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="Low">Low</SelectItem>
-                        <SelectItem value="Medium">Medium</SelectItem>
-                        <SelectItem value="High">High</SelectItem>
-                        <SelectItem value="Critical">Critical</SelectItem>
+                        <SelectItem value="Low">Faible</SelectItem>
+                        <SelectItem value="Medium">Moyen</SelectItem>
+                        <SelectItem value="High">Élevé</SelectItem>
+                        <SelectItem value="Critical">Critique</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -461,9 +461,9 @@ export default function OperateursPage() {
                 name="nomOperateur"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Name *</FormLabel>
+                    <FormLabel>Nom *</FormLabel>
                     <FormControl>
-                      <Input {...field} data-testid="input-nom-operateur" placeholder="Company Name" />
+                      <Input {...field} data-testid="input-nom-operateur" placeholder="Nom de l'entreprise" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -476,7 +476,7 @@ export default function OperateursPage() {
                 name="governorate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Governorate</FormLabel>
+                    <FormLabel>Gouvernorat</FormLabel>
                     <FormControl>
                       <Input {...field} value={field.value || ""} data-testid="input-governorate" />
                     </FormControl>
@@ -491,7 +491,7 @@ export default function OperateursPage() {
                 name="adresse"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Address *</FormLabel>
+                    <FormLabel>Adresse *</FormLabel>
                     <FormControl>
                       <Textarea {...field} value={field.value || ""} rows={2} data-testid="input-adresse" />
                     </FormControl>
@@ -507,7 +507,7 @@ export default function OperateursPage() {
                   name="city"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>City *</FormLabel>
+                      <FormLabel>Ville *</FormLabel>
                       <FormControl>
                         <Input {...field} value={field.value || ""} data-testid="input-city" />
                       </FormControl>
@@ -522,7 +522,7 @@ export default function OperateursPage() {
                   name="zipCode"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Zip Code</FormLabel>
+                      <FormLabel>Code postal</FormLabel>
                       <FormControl>
                         <Input {...field} value={field.value || ""} data-testid="input-zip-code" />
                       </FormControl>
@@ -554,7 +554,7 @@ export default function OperateursPage() {
                   name="telephone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Phone number *</FormLabel>
+                      <FormLabel>Numéro de téléphone *</FormLabel>
                       <FormControl>
                         <Input {...field} value={field.value || ""} data-testid="input-telephone-op" placeholder="0XXXXXXXXX" />
                       </FormControl>
@@ -585,7 +585,7 @@ export default function OperateursPage() {
                 name="dateSignatureContrat"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Contract Start up date</FormLabel>
+                    <FormLabel>Date de début du contrat</FormLabel>
                     <FormControl>
                       <Input
                         type="date"
@@ -606,11 +606,11 @@ export default function OperateursPage() {
                 name="activite"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Activity *</FormLabel>
+                    <FormLabel>Activité *</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value || undefined}>
                       <FormControl>
                         <SelectTrigger data-testid="select-type-audit">
-                          <SelectValue placeholder="Select activity..." />
+                          <SelectValue placeholder="Sélectionnez l'activité..." />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -633,11 +633,11 @@ export default function OperateursPage() {
                 name="certificateProgramme"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Certificate Programme *</FormLabel>
+                    <FormLabel>Programme de certification *</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value || undefined}>
                       <FormControl>
                         <SelectTrigger data-testid="select-certificate-programme">
-                          <SelectValue placeholder="Select certificate..." />
+                          <SelectValue placeholder="Sélectionnez le certificat..." />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -683,7 +683,7 @@ export default function OperateursPage() {
                 name="alreadyCertified"
                 render={({ field }) => (
                   <FormItem className="space-y-3">
-                    <FormLabel>Already certified operator *</FormLabel>
+                    <FormLabel>Opérateur déjà certifié *</FormLabel>
                     <FormControl>
                       <RadioGroup
                         onValueChange={field.onChange}
@@ -692,11 +692,11 @@ export default function OperateursPage() {
                       >
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="yes" id="certified-yes" data-testid="radio-certified-yes" />
-                          <label htmlFor="certified-yes" className="cursor-pointer">YES</label>
+                          <label htmlFor="certified-yes" className="cursor-pointer">OUI</label>
                         </div>
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="no" id="certified-no" data-testid="radio-certified-no" />
-                          <label htmlFor="certified-no" className="cursor-pointer">No</label>
+                          <label htmlFor="certified-no" className="cursor-pointer">Non</label>
                         </div>
                       </RadioGroup>
                     </FormControl>
@@ -711,7 +711,7 @@ export default function OperateursPage() {
                 name="deliberationRequested"
                 render={({ field }) => (
                   <FormItem className="space-y-3">
-                    <FormLabel>Deliberation requested</FormLabel>
+                    <FormLabel>Délibération demandée</FormLabel>
                     <FormControl>
                       <RadioGroup
                         onValueChange={field.onChange}
@@ -720,11 +720,11 @@ export default function OperateursPage() {
                       >
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="yes" id="delib-yes" data-testid="radio-delib-yes" />
-                          <label htmlFor="delib-yes" className="cursor-pointer">YES</label>
+                          <label htmlFor="delib-yes" className="cursor-pointer">OUI</label>
                         </div>
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="no" id="delib-no" data-testid="radio-delib-no" />
-                          <label htmlFor="delib-no" className="cursor-pointer">No</label>
+                          <label htmlFor="delib-no" className="cursor-pointer">Non</label>
                         </div>
                       </RadioGroup>
                     </FormControl>
