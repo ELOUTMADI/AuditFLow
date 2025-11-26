@@ -268,11 +268,9 @@ export default function OperateursPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Code</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead className="max-md:hidden">Governorate</TableHead>
-                    <TableHead className="max-lg:hidden">City</TableHead>
+                    <TableHead>Nom</TableHead>
                     <TableHead className="max-lg:hidden">Email</TableHead>
-                    <TableHead className="max-lg:hidden">Phone</TableHead>
+                    <TableHead className="max-lg:hidden">Téléphone</TableHead>
                     <TableHead className="max-xl:hidden">Statut de paiement</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -293,24 +291,6 @@ export default function OperateursPage() {
                         onChange={(e) => setFilters({...filters, name: e.target.value})}
                         className="h-8 text-xs"
                         data-testid="filter-name"
-                      />
-                    </TableHead>
-                    <TableHead className="max-md:hidden py-2">
-                      <Input
-                        placeholder="Filtrer..."
-                        value={filters.governorate}
-                        onChange={(e) => setFilters({...filters, governorate: e.target.value})}
-                        className="h-8 text-xs"
-                        data-testid="filter-governorate"
-                      />
-                    </TableHead>
-                    <TableHead className="max-lg:hidden py-2">
-                      <Input
-                        placeholder="Filtrer..."
-                        value={filters.city}
-                        onChange={(e) => setFilters({...filters, city: e.target.value})}
-                        className="h-8 text-xs"
-                        data-testid="filter-city"
                       />
                     </TableHead>
                     <TableHead className="max-lg:hidden py-2">
@@ -372,14 +352,9 @@ export default function OperateursPage() {
                       </TableCell>
                       <TableCell className="font-medium">
                         <div className="min-w-[120px]">
-                          <div>{operateur.nomOperateur}</div>
-                          <div className="text-xs text-muted-foreground md:hidden mt-1">
-                            {operateur.governorate || "-"}
-                          </div>
+                          {operateur.nomOperateur}
                         </div>
                       </TableCell>
-                      <TableCell className="max-md:hidden">{operateur.governorate || "-"}</TableCell>
-                      <TableCell className="max-lg:hidden">{operateur.city || "-"}</TableCell>
                       <TableCell className="max-lg:hidden font-mono text-sm">{operateur.courriel || "-"}</TableCell>
                       <TableCell className="max-lg:hidden font-mono text-sm">{operateur.telephone || "-"}</TableCell>
                       <TableCell className="max-xl:hidden">
