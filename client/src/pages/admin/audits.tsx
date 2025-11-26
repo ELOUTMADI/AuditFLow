@@ -68,6 +68,19 @@ export default function AuditsPage() {
   const [filterCertificate, setFilterCertificate] = useState<string>("all");
   const [auditeurCodesInput, setAuditeurCodesInput] = useState("");
   const [editAuditeurCodesInput, setEditAuditeurCodesInput] = useState("");
+  
+  // Filtres de colonnes
+  const [columnFilters, setColumnFilters] = useState({
+    code: "",
+    operateur: "",
+    auditeurs: "",
+    risk: "",
+    typeInspection: "",
+    typeVisite: "",
+    dateInspection: "",
+    dateExecution: "",
+    certificateProgramme: "",
+  });
   const { toast } = useToast();
 
   const { data: audits, isLoading } = useQuery<AuditWithDetails[]>({
@@ -244,19 +257,44 @@ export default function AuditsPage() {
   };
 
   const filteredAudits = audits?.filter((a) => {
-    const matchesSearch = searchTerm === "" || 
-      a.code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      a.operateur?.nomOperateur?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    // Filtres de colonnes
+    const matchesCode = columnFilters.code === "" || 
+      a.code?.toLowerCase().includes(columnFilters.code.toLowerCase());
+    
+    const matchesOperateur = columnFilters.operateur === "" || 
+      a.operateur?.nomOperateur?.toLowerCase().includes(columnFilters.operateur.toLowerCase());
+    
+    const matchesAuditeurs = columnFilters.auditeurs === "" || 
       a.auditeurs?.some(aud => 
-        `${aud.prenom} ${aud.nom}`.toLowerCase().includes(searchTerm.toLowerCase())
+        aud.code?.toLowerCase().includes(columnFilters.auditeurs.toLowerCase()) ||
+        `${aud.prenom} ${aud.nom}`.toLowerCase().includes(columnFilters.auditeurs.toLowerCase())
       );
     
-    const matchesOperateur = filterOperateur === "all" || !filterOperateur || a.operateur?.nomOperateur === filterOperateur;
-    const matchesRisk = filterRisk === "all" || !filterRisk || a.operateur?.riskLevel === filterRisk;
-    const matchesTypeInspection = filterTypeInspection === "all" || !filterTypeInspection || a.typeInspection === filterTypeInspection;
-    const matchesCertificate = filterCertificate === "all" || !filterCertificate || a.operateur?.certificateProgramme === filterCertificate;
+    const matchesRisk = columnFilters.risk === "" || 
+      a.operateur?.riskLevel?.toLowerCase().includes(columnFilters.risk.toLowerCase());
     
-    return matchesSearch && matchesOperateur && matchesRisk && matchesTypeInspection && matchesCertificate;
+    const matchesTypeInspection = columnFilters.typeInspection === "" || 
+      a.typeInspection?.toLowerCase().includes(columnFilters.typeInspection.toLowerCase());
+    
+    const typeVisiteLabel = a.typeVisite === "A" ? "Annoncée" : a.typeVisite === "NA" ? "Non Annoncée" : "";
+    const matchesTypeVisite = columnFilters.typeVisite === "" || 
+      typeVisiteLabel.toLowerCase().includes(columnFilters.typeVisite.toLowerCase()) ||
+      a.typeVisite?.toLowerCase().includes(columnFilters.typeVisite.toLowerCase());
+    
+    const dateInspectionStr = a.dateAudit ? format(new Date(a.dateAudit), "dd/MM/yyyy", { locale: fr }) : "";
+    const matchesDateInspection = columnFilters.dateInspection === "" || 
+      dateInspectionStr.includes(columnFilters.dateInspection);
+    
+    const dateExecutionStr = a.dateExecution ? format(new Date(a.dateExecution), "dd/MM/yyyy", { locale: fr }) : "";
+    const matchesDateExecution = columnFilters.dateExecution === "" || 
+      dateExecutionStr.includes(columnFilters.dateExecution);
+    
+    const matchesCertificate = columnFilters.certificateProgramme === "" || 
+      a.operateur?.certificateProgramme?.toLowerCase().includes(columnFilters.certificateProgramme.toLowerCase());
+    
+    return matchesCode && matchesOperateur && matchesAuditeurs && matchesRisk && 
+           matchesTypeInspection && matchesTypeVisite && matchesDateInspection && 
+           matchesDateExecution && matchesCertificate;
   });
 
   const getStatusBadge = (statut: string) => {
@@ -294,70 +332,7 @@ export default function AuditsPage() {
       </div>
 
       <Card>
-        <CardHeader>
-          <div className="space-y-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Rechercher par code, opérateur ou auditeur..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-                data-testid="input-search-audit"
-              />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <Select value={filterOperateur} onValueChange={setFilterOperateur}>
-                <SelectTrigger data-testid="filter-operateur">
-                  <SelectValue placeholder="Tous les opérateurs" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tous les opérateurs</SelectItem>
-                  {Array.from(new Set(audits?.map(a => a.operateur?.nomOperateur).filter(Boolean))).map((op) => (
-                    <SelectItem key={op} value={op!}>{op}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={filterRisk} onValueChange={setFilterRisk}>
-                <SelectTrigger data-testid="filter-risk">
-                  <SelectValue placeholder="Tous les niveaux de risque" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tous les niveaux</SelectItem>
-                  {Array.from(new Set(audits?.map(a => a.operateur?.riskLevel).filter(Boolean))).map((risk) => (
-                    <SelectItem key={risk} value={risk!}>{risk}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={filterTypeInspection} onValueChange={setFilterTypeInspection}>
-                <SelectTrigger data-testid="filter-type-inspection">
-                  <SelectValue placeholder="Tous les types d'inspection" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tous les types</SelectItem>
-                  <SelectItem value="A">A</SelectItem>
-                  <SelectItem value="NA">NA</SelectItem>
-                  <SelectItem value="AD">AD</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select value={filterCertificate} onValueChange={setFilterCertificate}>
-                <SelectTrigger data-testid="filter-certificate">
-                  <SelectValue placeholder="Tous les certificats" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tous les certificats</SelectItem>
-                  {Array.from(new Set(audits?.map(a => a.operateur?.certificateProgramme).filter(Boolean))).map((cert) => (
-                    <SelectItem key={cert} value={cert!}>{cert}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           {isLoading ? (
             <div className="space-y-3">
               {[...Array(5)].map((_, i) => (
@@ -378,6 +353,89 @@ export default function AuditsPage() {
                     <TableHead>Date Inspection</TableHead>
                     <TableHead>Date d'exécution</TableHead>
                     <TableHead>Certificate Programme</TableHead>
+                  </TableRow>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.code}
+                        onChange={(e) => setColumnFilters({...columnFilters, code: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-code"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.operateur}
+                        onChange={(e) => setColumnFilters({...columnFilters, operateur: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-operateur"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.auditeurs}
+                        onChange={(e) => setColumnFilters({...columnFilters, auditeurs: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-auditeurs"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.risk}
+                        onChange={(e) => setColumnFilters({...columnFilters, risk: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-risk"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.typeInspection}
+                        onChange={(e) => setColumnFilters({...columnFilters, typeInspection: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-type-inspection"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.typeVisite}
+                        onChange={(e) => setColumnFilters({...columnFilters, typeVisite: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-type-visite"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.dateInspection}
+                        onChange={(e) => setColumnFilters({...columnFilters, dateInspection: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-date-inspection"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.dateExecution}
+                        onChange={(e) => setColumnFilters({...columnFilters, dateExecution: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-date-execution"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={columnFilters.certificateProgramme}
+                        onChange={(e) => setColumnFilters({...columnFilters, certificateProgramme: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-certificate"
+                      />
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
