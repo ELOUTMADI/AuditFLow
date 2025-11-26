@@ -66,6 +66,8 @@ export default function AuditsPage() {
   const [filterRisk, setFilterRisk] = useState<string>("all");
   const [filterTypeInspection, setFilterTypeInspection] = useState<string>("all");
   const [filterCertificate, setFilterCertificate] = useState<string>("all");
+  const [auditeurCodesInput, setAuditeurCodesInput] = useState("");
+  const [editAuditeurCodesInput, setEditAuditeurCodesInput] = useState("");
   const { toast } = useToast();
 
   const { data: audits, isLoading } = useQuery<AuditWithDetails[]>({
@@ -153,6 +155,7 @@ export default function AuditsPage() {
       });
       setIsDialogOpen(false);
       form.reset();
+      setAuditeurCodesInput("");
     },
   });
 
@@ -219,6 +222,10 @@ export default function AuditsPage() {
       ? (auditDetails.statutAudit as ValidStatut)
       : "new operator";
     
+    // Initialize edit auditeur codes input with existing auditeur codes
+    const existingCodes = auditDetails.auditeurs?.map(a => a.code).join(", ") || "";
+    setEditAuditeurCodesInput(existingCodes);
+    
     editForm.reset({
       code: auditDetails.code,
       idOperateur: auditDetails.idOperateur,
@@ -275,6 +282,7 @@ export default function AuditsPage() {
         <Button
           onClick={() => {
             form.reset();
+            setAuditeurCodesInput("");
             setIsDialogOpen(true);
           }}
           data-testid="button-create-audit"
@@ -628,75 +636,55 @@ export default function AuditsPage() {
               <FormField
                 control={form.control}
                 name="idAuditeurs"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Auditeurs * (Sélection Multiple)</FormLabel>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant="outline"
-                            role="combobox"
-                            className="w-full justify-between font-normal"
-                            data-testid="button-select-auditeurs"
-                          >
-                            {field.value && field.value.length > 0 ? (
-                              <div className="flex gap-1 flex-wrap">
-                                {field.value.map((id) => {
-                                  const auditeur = auditeurs?.find((a) => a.id === id);
-                                  return auditeur ? (
-                                    <Badge key={id} variant="secondary" className="text-xs">
-                                      {auditeur.code}
-                                    </Badge>
-                                  ) : null;
-                                })}
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground">Sélectionner les auditeurs...</span>
-                            )}
-                            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-full p-0" align="start">
-                        <div className="max-h-64 overflow-y-auto p-1">
-                          {auditeurs?.filter(a => a.statut === "actif").map((auditeur) => (
-                            <div
-                              key={auditeur.id}
-                              className="flex items-center space-x-2 rounded-sm px-2 py-1.5 hover-elevate cursor-pointer"
-                              onClick={() => {
-                                const currentValue = field.value || [];
-                                const newValue = currentValue.includes(auditeur.id)
-                                  ? currentValue.filter((id) => id !== auditeur.id)
-                                  : [...currentValue, auditeur.id];
-                                field.onChange(newValue);
-                              }}
-                              data-testid={`option-auditeur-${auditeur.id}`}
-                            >
-                              <Checkbox
-                                checked={field.value?.includes(auditeur.id)}
-                                onCheckedChange={(checked) => {
-                                  const currentValue = field.value || [];
-                                  const newValue = checked
-                                    ? [...currentValue, auditeur.id]
-                                    : currentValue.filter((id) => id !== auditeur.id);
-                                  field.onChange(newValue);
-                                }}
-                              />
-                              <div className="flex-1 flex items-center justify-between">
-                                <span className="font-mono font-semibold">{auditeur.code}</span>
-                                <span className="text-sm text-muted-foreground ml-2">
-                                  {auditeur.prenom} {auditeur.nom}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
+                render={({ field }) => {
+                  // Parse codes from input and convert to IDs
+                  const parseAuditeurCodes = (input: string) => {
+                    if (!input.trim() || !auditeurs) return [];
+                    const codes = input.split(/[,\s]+/).map(c => c.trim().toUpperCase()).filter(c => c);
+                    const validIds: string[] = [];
+                    codes.forEach(code => {
+                      const auditeur = auditeurs.find(a => a.code.toUpperCase() === code && a.statut === "actif");
+                      if (auditeur && !validIds.includes(auditeur.id)) {
+                        validIds.push(auditeur.id);
+                      }
+                    });
+                    return validIds;
+                  };
+
+                  const handleInputChange = (input: string) => {
+                    setAuditeurCodesInput(input);
+                    const ids = parseAuditeurCodes(input);
+                    field.onChange(ids);
+                  };
+
+                  return (
+                    <FormItem>
+                      <FormLabel>Auditeurs * (Codes séparés par virgule ou espace)</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Ex: AUD001, AUD002 ou AUD001 AUD002"
+                          value={auditeurCodesInput}
+                          onChange={(e) => handleInputChange(e.target.value)}
+                          data-testid="input-auditeur-codes"
+                          className="font-mono"
+                        />
+                      </FormControl>
+                      {field.value && field.value.length > 0 && (
+                        <div className="flex gap-1 flex-wrap mt-2">
+                          {field.value.map((id) => {
+                            const auditeur = auditeurs?.find((a) => a.id === id);
+                            return auditeur ? (
+                              <Badge key={id} variant="secondary" className="text-xs font-mono">
+                                {auditeur.code}
+                              </Badge>
+                            ) : null;
+                          })}
                         </div>
-                      </PopoverContent>
-                    </Popover>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
 
               <DialogFooter>
@@ -706,6 +694,7 @@ export default function AuditsPage() {
                   onClick={() => {
                     setIsDialogOpen(false);
                     form.reset();
+                    setAuditeurCodesInput("");
                   }}
                   data-testid="button-cancel-audit"
                 >
@@ -931,74 +920,55 @@ export default function AuditsPage() {
                 <FormField
                   control={editForm.control}
                   name="idAuditeurs"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Auditeurs *</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant="outline"
-                              role="combobox"
-                              className="w-full justify-between font-normal"
-                              data-testid="button-edit-select-auditeurs"
-                            >
-                              {field.value && field.value.length > 0 ? (
-                                <div className="flex gap-1 flex-wrap">
-                                  {field.value.map((id) => {
-                                    const auditeur = auditeurs?.find((a) => a.id === id);
-                                    return auditeur ? (
-                                      <Badge key={id} variant="secondary" className="text-xs">
-                                        {auditeur.code}
-                                      </Badge>
-                                    ) : null;
-                                  })}
-                                </div>
-                              ) : (
-                                <span className="text-muted-foreground">Sélectionner les auditeurs...</span>
-                              )}
-                              <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-full p-0" align="start">
-                          <div className="max-h-64 overflow-y-auto p-1">
-                            {auditeurs?.filter(a => a.statut === "actif").map((auditeur) => (
-                              <div
-                                key={auditeur.id}
-                                className="flex items-center space-x-2 rounded-sm px-2 py-1.5 hover-elevate cursor-pointer"
-                                onClick={() => {
-                                  const currentValue = field.value || [];
-                                  const newValue = currentValue.includes(auditeur.id)
-                                    ? currentValue.filter((id) => id !== auditeur.id)
-                                    : [...currentValue, auditeur.id];
-                                  field.onChange(newValue);
-                                }}
-                              >
-                                <Checkbox
-                                  checked={field.value?.includes(auditeur.id)}
-                                  onCheckedChange={(checked) => {
-                                    const currentValue = field.value || [];
-                                    const newValue = checked
-                                      ? [...currentValue, auditeur.id]
-                                      : currentValue.filter((id) => id !== auditeur.id);
-                                    field.onChange(newValue);
-                                  }}
-                                />
-                                <div className="flex-1 flex items-center justify-between">
-                                  <span className="font-mono font-semibold">{auditeur.code}</span>
-                                  <span className="text-sm text-muted-foreground ml-2">
-                                    {auditeur.prenom} {auditeur.nom}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
+                  render={({ field }) => {
+                    // Parse codes from input and convert to IDs
+                    const parseAuditeurCodes = (input: string) => {
+                      if (!input.trim() || !auditeurs) return [];
+                      const codes = input.split(/[,\s]+/).map(c => c.trim().toUpperCase()).filter(c => c);
+                      const validIds: string[] = [];
+                      codes.forEach(code => {
+                        const auditeur = auditeurs.find(a => a.code.toUpperCase() === code && a.statut === "actif");
+                        if (auditeur && !validIds.includes(auditeur.id)) {
+                          validIds.push(auditeur.id);
+                        }
+                      });
+                      return validIds;
+                    };
+
+                    const handleInputChange = (input: string) => {
+                      setEditAuditeurCodesInput(input);
+                      const ids = parseAuditeurCodes(input);
+                      field.onChange(ids);
+                    };
+
+                    return (
+                      <FormItem>
+                        <FormLabel>Auditeurs * (Codes séparés par virgule ou espace)</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Ex: AUD001, AUD002 ou AUD001 AUD002"
+                            value={editAuditeurCodesInput}
+                            onChange={(e) => handleInputChange(e.target.value)}
+                            data-testid="input-edit-auditeur-codes"
+                            className="font-mono"
+                          />
+                        </FormControl>
+                        {field.value && field.value.length > 0 && (
+                          <div className="flex gap-1 flex-wrap mt-2">
+                            {field.value.map((id) => {
+                              const auditeur = auditeurs?.find((a) => a.id === id);
+                              return auditeur ? (
+                                <Badge key={id} variant="secondary" className="text-xs font-mono">
+                                  {auditeur.code}
+                                </Badge>
+                              ) : null;
+                            })}
                           </div>
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }}
                 />
 
                 <DialogFooter>
@@ -1008,6 +978,7 @@ export default function AuditsPage() {
                     onClick={() => {
                       setIsEditingAudit(false);
                       editForm.reset();
+                      setEditAuditeurCodesInput("");
                     }}
                     data-testid="button-cancel-edit-audit"
                   >
