@@ -45,6 +45,15 @@ export default function OperateursPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingOperateur, setEditingOperateur] = useState<Operateur | null>(null);
   const [viewingOperateurId, setViewingOperateurId] = useState<string | null>(null);
+  const [filters, setFilters] = useState({
+    code: "",
+    name: "",
+    governorate: "",
+    city: "",
+    email: "",
+    phone: "",
+    statutPaiement: "",
+  });
   const { toast } = useToast();
 
   const { data: operateurs, isLoading } = useQuery<Operateur[]>({
@@ -173,9 +182,18 @@ export default function OperateursPage() {
     setViewingOperateurId(operateur.id);
   };
 
-  const filteredOperateurs = operateurs?.filter((o) =>
-    `${o.nomOperateur} ${o.governorate || ""} ${o.code || ""}`.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredOperateurs = operateurs?.filter((o) => {
+    const matchesSearch = `${o.nomOperateur} ${o.governorate || ""} ${o.code || ""}`.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCode = !filters.code || (o.code || "").toLowerCase().includes(filters.code.toLowerCase());
+    const matchesName = !filters.name || o.nomOperateur.toLowerCase().includes(filters.name.toLowerCase());
+    const matchesGovernorate = !filters.governorate || (o.governorate || "").toLowerCase().includes(filters.governorate.toLowerCase());
+    const matchesCity = !filters.city || (o.city || "").toLowerCase().includes(filters.city.toLowerCase());
+    const matchesEmail = !filters.email || (o.courriel || "").toLowerCase().includes(filters.email.toLowerCase());
+    const matchesPhone = !filters.phone || (o.telephone || "").toLowerCase().includes(filters.phone.toLowerCase());
+    const matchesStatut = !filters.statutPaiement || (o.statutPaiement || "").toLowerCase().includes(filters.statutPaiement.toLowerCase());
+    
+    return matchesSearch && matchesCode && matchesName && matchesGovernorate && matchesCity && matchesEmail && matchesPhone && matchesStatut;
+  });
 
   // Derive the viewing operator from the current data to ensure we always have fresh data
   const viewingOperateur = viewingOperateurId 
@@ -245,7 +263,74 @@ export default function OperateursPage() {
                     <TableHead className="max-lg:hidden">City</TableHead>
                     <TableHead className="max-lg:hidden">Email</TableHead>
                     <TableHead className="max-lg:hidden">Phone</TableHead>
+                    <TableHead className="max-xl:hidden">Statut de paiement</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={filters.code}
+                        onChange={(e) => setFilters({...filters, code: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-code"
+                      />
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={filters.name}
+                        onChange={(e) => setFilters({...filters, name: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-name"
+                      />
+                    </TableHead>
+                    <TableHead className="max-md:hidden py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={filters.governorate}
+                        onChange={(e) => setFilters({...filters, governorate: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-governorate"
+                      />
+                    </TableHead>
+                    <TableHead className="max-lg:hidden py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={filters.city}
+                        onChange={(e) => setFilters({...filters, city: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-city"
+                      />
+                    </TableHead>
+                    <TableHead className="max-lg:hidden py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={filters.email}
+                        onChange={(e) => setFilters({...filters, email: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-email"
+                      />
+                    </TableHead>
+                    <TableHead className="max-lg:hidden py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={filters.phone}
+                        onChange={(e) => setFilters({...filters, phone: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-phone"
+                      />
+                    </TableHead>
+                    <TableHead className="max-xl:hidden py-2">
+                      <Input
+                        placeholder="Filtrer..."
+                        value={filters.statutPaiement}
+                        onChange={(e) => setFilters({...filters, statutPaiement: e.target.value})}
+                        className="h-8 text-xs"
+                        data-testid="filter-statut"
+                      />
+                    </TableHead>
+                    <TableHead className="text-right py-2"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -280,6 +365,19 @@ export default function OperateursPage() {
                       <TableCell className="max-lg:hidden">{operateur.city || "-"}</TableCell>
                       <TableCell className="max-lg:hidden font-mono text-sm">{operateur.courriel || "-"}</TableCell>
                       <TableCell className="max-lg:hidden font-mono text-sm">{operateur.telephone || "-"}</TableCell>
+                      <TableCell className="max-xl:hidden">
+                        <div className="inline-flex">
+                          <div className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
+                            operateur.statutPaiement === 'Payé'
+                              ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                              : operateur.statutPaiement === 'Partiel'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
+                              : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
+                          }`}>
+                            {operateur.statutPaiement || 'En attente'}
+                          </div>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button
