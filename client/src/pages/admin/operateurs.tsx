@@ -71,6 +71,7 @@ export default function OperateursPage() {
       dateSignatureContrat: null,
       idTypeAudit: null,
       certificateProgramme: "",
+      activite: null,
       alreadyCertified: "no",
       deliberationRequested: null,
       statutPaiement: null,
@@ -164,6 +165,7 @@ export default function OperateursPage() {
       dateSignatureContrat: operateur.dateSignatureContrat || null,
       idTypeAudit: operateur.idTypeAudit || null,
       certificateProgramme: operateur.certificateProgramme || "",
+      activite: (operateur.activite as "A" | "B" | "C" | "D" | "E" | "F" | null) || null,
       alreadyCertified: (operateur.alreadyCertified as "yes" | "no") || "no",
       deliberationRequested: (operateur.deliberationRequested as "yes" | "no" | null) || null,
       statutPaiement: (operateur.statutPaiement as "Payé" | "Partiel" | "En attente" | null) || null,
@@ -587,6 +589,33 @@ export default function OperateursPage() {
                         <SelectItem value="DTS03">DTS03</SelectItem>
                         <SelectItem value="EU EQ DTP29">EU EQ DTP29</SelectItem>
                         <SelectItem value="NOP LOI 39 12 REG 848 18 BIOSUISSE">NOP LOI 39 12 REG 848 18 BIOSUISSE</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Activité (A, B, C, D, E, F) */}
+              <FormField
+                control={form.control}
+                name="activite"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Activité</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || undefined}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-activite">
+                          <SelectValue placeholder="Sélectionner une activité..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="A">A - Production végétale</SelectItem>
+                        <SelectItem value="B">B - Production animale</SelectItem>
+                        <SelectItem value="C">C - Aquaculture</SelectItem>
+                        <SelectItem value="D">D - Produits agricoles transformés (alimentation humaine)</SelectItem>
+                        <SelectItem value="E">E - Produits agricoles transformés (alimentation animale)</SelectItem>
+                        <SelectItem value="F">F - Matériel de reproduction végétative et semences</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
