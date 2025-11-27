@@ -361,34 +361,19 @@ export default function AuditeursPage() {
                   </FormItem>
                 )}
               />
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="courriel"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>E-mail*</FormLabel>
-                      <FormControl>
-                        <Input type="email" {...field} placeholder="Exemple : nom@domaine.com" data-testid="input-courriel" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="telephone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Numéro de téléphone*</FormLabel>
-                      <FormControl>
-                        <Input {...field} placeholder="Exemple : 0XXXXXXXXX" data-testid="input-telephone" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <FormField
+                control={form.control}
+                name="telephone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Numéro de téléphone *</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Exemple : 0XXXXXXXXX" data-testid="input-telephone" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -425,21 +410,52 @@ export default function AuditeursPage() {
                   )}
                 />
               </div>
-              {!editingAuditeur && (
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Mot de passe*</FormLabel>
-                      <FormControl>
-                        <Input type="password" {...field} placeholder="Entrez le mot de passe" data-testid="input-password" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
+              {/* Section Identifiants d'accès */}
+              <div className="border-t pt-4 mt-4">
+                <h4 className="text-sm font-medium mb-3">
+                  {editingAuditeur ? "Modifier les identifiants d'accès" : "Identifiants d'accès"}
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="courriel"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email de connexion *</FormLabel>
+                        <FormControl>
+                          <Input type="email" {...field} placeholder="Exemple : nom@domaine.com" data-testid="input-email-connexion" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          {editingAuditeur ? "Nouveau mot de passe" : "Mot de passe *"}
+                        </FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="password" 
+                            {...field} 
+                            placeholder={editingAuditeur ? "Laisser vide pour conserver l'actuel" : "Entrez le mot de passe"} 
+                            data-testid="input-password" 
+                          />
+                        </FormControl>
+                        {editingAuditeur && (
+                          <p className="text-xs text-muted-foreground">
+                            Laissez vide pour ne pas modifier le mot de passe
+                          </p>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
               <FormField
                 control={form.control}
                 name="imageUrl"

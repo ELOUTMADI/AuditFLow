@@ -9,7 +9,7 @@ import { point } from "@turf/helpers";
 import { z } from "zod";
 import { db } from "./db";
 import { users } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 // Helper to get organisation ID for multi-tenant isolation
@@ -397,7 +397,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/auditeurs/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const { idOrganisation, nomComplet, ...rest } = req.body;
+      const { idOrganisation, nomComplet, password, courriel, ...rest } = req.body;
       const organisationId = getOrganisationId(req.currentUser);
       
       let updateData: any = { ...rest };
@@ -406,6 +406,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const parts = nomComplet.trim().split(/\s+/);
         updateData.prenom = parts[0] || "";
         updateData.nom = parts.slice(1).join(" ") || parts[0];
+      }
+
+      // Récupérer l'auditeur existant pour obtenir le userId
+      const existingAuditeur = await storage.getAuditeur(req.params.id, organisationId);
+      if (!existingAuditeur) {
+        return res.status(404).json({ error: "Auditeur non trouvé" });
+      }
+
+      // Mettre à jour l'email dans l'auditeur
+      if (courriel) {
+        updateData.courriel = courriel;
+      }
+
+      // Mettre à jour les identifiants de l'utilisateur lié si nécessaire
+      if (existingAuditeur.userId && (courriel || (password && password.trim() !== ""))) {
+        const userUpdateData: any = {};
+        
+        // Mise à jour de l'email
+        if (courriel && courriel !== existingAuditeur.courriel) {
+          // Vérifier si l'email n'est pas déjà utilisé par un autre utilisateur
+          const existingUser = await db
+            .select()
+            .from(users)
+            .where(and(
+              eq(users.email, courriel),
+              ne(users.id, existingAuditeur.userId)
+            ))
+            .limit(1);
+          
+          if (existingUser.length > 0) {
+            return res.status(400).json({ error: "Cet email est déjà utilisé par un autre compte" });
+          }
+          userUpdateData.email = courriel;
+        }
+        
+        // Mise à jour du mot de passe
+        if (password && password.trim() !== "") {
+          userUpdateData.passwordHash = await bcrypt.hash(password, 10);
+        }
+        
+        // Appliquer les mises à jour à l'utilisateur
+        if (Object.keys(userUpdateData).length > 0) {
+          await db
+            .update(users)
+            .set(userUpdateData)
+            .where(eq(users.id, existingAuditeur.userId));
+        }
       }
       
       const auditeur = await storage.updateAuditeur(req.params.id, updateData, organisationId);
