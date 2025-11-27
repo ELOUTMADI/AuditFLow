@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useRoute } from "wouter";
+import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { MobileNav } from "@/components/auditeur/mobile-nav";
 
 export default function AuditExecutionPage() {
   const [, params] = useRoute("/auditeur/audit/:id/execution");
+  const [, navigate] = useLocation();
   const auditId = params?.id;
   const [observations, setObservations] = useState("");
   const { toast } = useToast();
@@ -74,6 +75,8 @@ export default function AuditExecutionPage() {
         title: "Audit terminé",
         description: "L'audit a été marqué comme réalisé",
       });
+      // Rediriger vers l'accueil après avoir terminé
+      navigate("/auditeur");
     },
     onError: (error) => {
       toast({

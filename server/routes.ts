@@ -1013,11 +1013,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Route pour permettre aux auditeurs de mettre à jour leurs observations
+  // Route pour permettre aux auditeurs de mettre à jour leur audit (observations, terminer)
   app.patch("/api/auditeurs/me/audits/:id", isAuthenticated, async (req: any, res) => {
     try {
       const auditId = req.params.id;
-      const { observations } = req.body;
+      const { observations, dateExecution } = req.body;
       
       const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
       if (!auditeur) {
@@ -1040,11 +1040,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Vous n'êtes pas assigné à cet audit" });
       }
 
-      // Mettre à jour uniquement les observations
-      const updatedAudit = await storage.updateAudit(auditId, { observations }, organisationId);
+      // Construire les données de mise à jour
+      const updateData: any = {};
+      if (observations !== undefined) {
+        updateData.observations = observations;
+      }
+      if (dateExecution !== undefined) {
+        updateData.dateExecution = new Date(dateExecution);
+      }
+
+      // Mettre à jour l'audit
+      const updatedAudit = await storage.updateAudit(auditId, updateData, organisationId);
       res.json(updatedAudit);
     } catch (error) {
-      console.error("Error updating audit observations:", error);
+      console.error("Error updating audit:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
