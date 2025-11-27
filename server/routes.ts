@@ -894,6 +894,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Détails d'un audit pour un auditeur (avec opérateur mais sans infos paiement)
+  app.get("/api/auditeurs/me/audits/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const auditId = req.params.id;
+      const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
+      
+      if (!auditeur) {
+        return res.status(403).json({ error: "Profil auditeur non trouvé" });
+      }
+
+      const organisationId = getOrganisationId(req.currentUser);
+      
+      // Récupérer l'audit avec les détails
+      const audit = await storage.getAudit(auditId, organisationId);
+      if (!audit) {
+        return res.status(404).json({ error: "Audit non trouvé" });
+      }
+
+      // Vérifier que l'auditeur est assigné à cet audit
+      const assignedAuditeurs = await storage.getAuditeursByAudit(auditId);
+      const isAssigned = assignedAuditeurs.some(a => a.id === auditeur.id);
+      
+      if (!isAssigned) {
+        return res.status(403).json({ error: "Vous n'êtes pas assigné à cet audit" });
+      }
+
+      // Récupérer l'opérateur et le site
+      const operateur = await storage.getOperateur(audit.idOperateur, organisationId);
+      const site = audit.idSiteAudit ? await storage.getSite(audit.idSiteAudit, organisationId) : null;
+      const typeAudit = audit.idTypeAudit ? await storage.getTypeAudit(audit.idTypeAudit, organisationId) : null;
+
+      // Exclure les informations de paiement de l'opérateur
+      let operateurSansPaiement = null;
+      if (operateur) {
+        const { statutPaiement, montantTotal, montantPaye, ...operateurData } = operateur;
+        operateurSansPaiement = operateurData;
+      }
+
+      res.json({
+        ...audit,
+        operateur: operateurSansPaiement,
+        site,
+        typeAudit,
+        auditeurs: assignedAuditeurs,
+      });
+    } catch (error) {
+      console.error("Error fetching audit details for auditeur:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.patch("/api/audits/:id/status", isAuthenticated, async (req: any, res) => {
     try {
       const auditId = req.params.id;

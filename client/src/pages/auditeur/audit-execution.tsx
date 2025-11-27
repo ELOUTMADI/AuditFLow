@@ -18,7 +18,7 @@ import { useGPSStore } from "@/stores/gps-store";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
 
 export default function AuditExecutionPage() {
-  const [, params] = useRoute("/auditeur/audit/:id");
+  const [, params] = useRoute("/auditeur/audit/:id/execution");
   const auditId = params?.id;
   const [observations, setObservations] = useState("");
   const { toast } = useToast();
@@ -214,10 +214,10 @@ export default function AuditExecutionPage() {
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl">
         {/* Header */}
         <div className="mb-4 md:mb-6">
-          <Link href="/auditeur">
+          <Link href={`/auditeur/audit/${auditId}`}>
             <Button variant="ghost" size="sm" className="mb-3 md:mb-4 -ml-2" data-testid="button-back">
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Retour
+              Retour aux détails
             </Button>
           </Link>
           <div className="flex items-start justify-between gap-3 mb-2">
