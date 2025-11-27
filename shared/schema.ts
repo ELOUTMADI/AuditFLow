@@ -401,6 +401,7 @@ export const insertAuditSchema = createInsertSchema(audits)
     dateAudit: z.coerce.date(),
     typeInspection: z.enum(["Phase initiale", "Surveillance", "Investigation", "Additionnel"]).optional().nullable(),
     statutAudit: z.enum(["new operator", "variation", "phase de surveillance", "investigation"]).default("new operator"),
+    imageUrl: z.string().url("URL invalide").optional().nullable(),
     latitude: z.coerce.string().optional().nullable(),
     longitude: z.coerce.string().optional().nullable(),
     observations: z.string().optional().nullable(),

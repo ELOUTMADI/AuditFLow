@@ -148,6 +148,7 @@ export default function AuditsPage() {
       idAuditeurs: [],
       dateAudit: new Date(),
       observations: null,
+      imageUrl: null,
     },
   });
 
@@ -164,6 +165,7 @@ export default function AuditsPage() {
       idAuditeurs: [],
       dateAudit: new Date(),
       observations: null,
+      imageUrl: null,
     },
   });
 
@@ -785,6 +787,39 @@ export default function AuditsPage() {
                 }}
               />
 
+              <FormField
+                control={form.control}
+                name="imageUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>URL de l'image</FormLabel>
+                    <FormControl>
+                      <div className="space-y-2">
+                        <Input
+                          placeholder="https://exemple.com/image.jpg"
+                          {...field}
+                          value={field.value || ""}
+                          data-testid="input-image-url"
+                        />
+                        {field.value && (
+                          <div className="relative aspect-video w-full max-w-md rounded-md border overflow-hidden">
+                            <img 
+                              src={field.value} 
+                              alt="Aperçu" 
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <DialogFooter>
                 <Button
                   type="button"
@@ -1067,6 +1102,39 @@ export default function AuditsPage() {
                       </FormItem>
                     );
                   }}
+                />
+
+                <FormField
+                  control={editForm.control}
+                  name="imageUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>URL de l'image</FormLabel>
+                      <FormControl>
+                        <div className="space-y-2">
+                          <Input
+                            placeholder="https://exemple.com/image.jpg"
+                            {...field}
+                            value={field.value || ""}
+                            data-testid="input-edit-image-url"
+                          />
+                          {field.value && (
+                            <div className="relative aspect-video w-full max-w-md rounded-md border overflow-hidden">
+                              <img 
+                                src={field.value} 
+                                alt="Aperçu" 
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  (e.target as HTMLImageElement).style.display = 'none';
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
 
                 <DialogFooter>
