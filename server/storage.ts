@@ -72,6 +72,7 @@ export interface IStorage {
   getAuditeurs(organisationId?: string): Promise<Auditeur[]>;
   getAuditeur(id: string, organisationId?: string): Promise<Auditeur | undefined>;
   getAuditeurByUserId(userId: string): Promise<Auditeur | undefined>;
+  getAuditeurByCode(code: string, organisationId: string): Promise<Auditeur | undefined>;
   createAuditeur(auditeur: InsertAuditeur): Promise<Auditeur>;
   updateAuditeur(id: string, auditeur: Partial<InsertAuditeur>, organisationId?: string): Promise<Auditeur>;
   deleteAuditeur(id: string, organisationId?: string): Promise<void>;
@@ -301,6 +302,14 @@ export class DatabaseStorage implements IStorage {
 
   async getAuditeurByUserId(userId: string): Promise<Auditeur | undefined> {
     const [auditeur] = await db.select().from(auditeurs).where(eq(auditeurs.userId, userId));
+    return auditeur;
+  }
+
+  async getAuditeurByCode(code: string, organisationId: string): Promise<Auditeur | undefined> {
+    const [auditeur] = await db
+      .select()
+      .from(auditeurs)
+      .where(and(eq(auditeurs.code, code), eq(auditeurs.idOrganisation, organisationId)));
     return auditeur;
   }
 

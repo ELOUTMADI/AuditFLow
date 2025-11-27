@@ -340,6 +340,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const organisationId = validated.idOrganisation || req.currentUser.idOrganisation;
 
+      // Vérifier si le code existe déjà dans l'organisation
+      const existingAuditeurByCode = await storage.getAuditeurByCode(validated.code, organisationId);
+      if (existingAuditeurByCode) {
+        return res.status(400).json({ error: "Un auditeur avec ce code existe déjà" });
+      }
+
       const existingUser = await db
         .select()
         .from(users)
@@ -412,6 +418,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const existingAuditeur = await storage.getAuditeur(req.params.id, organisationId);
       if (!existingAuditeur) {
         return res.status(404).json({ error: "Auditeur non trouvé" });
+      }
+
+      // Vérifier si le code est modifié et s'il n'existe pas déjà
+      if (updateData.code && updateData.code !== existingAuditeur.code) {
+        const existingAuditeurByCode = await storage.getAuditeurByCode(updateData.code, organisationId);
+        if (existingAuditeurByCode) {
+          return res.status(400).json({ error: "Un auditeur avec ce code existe déjà" });
+        }
       }
 
       // Mettre à jour l'email dans l'auditeur
