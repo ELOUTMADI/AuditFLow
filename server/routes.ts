@@ -887,7 +887,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const organisationId = getOrganisationId(req.currentUser);
       const audits = await storage.getAuditsByAuditeur(auditeur.id, organisationId);
-      res.json(audits);
+      
+      // Enrichir les audits avec les informations de l'opérateur et du site
+      const auditsWithDetails = await Promise.all(audits.map(async (audit) => {
+        const operateur = await storage.getOperateur(audit.idOperateur, organisationId);
+        const site = audit.idSiteAudit ? await storage.getSite(audit.idSiteAudit, organisationId) : null;
+        
+        return {
+          ...audit,
+          operateur: operateur ? {
+            raisonSociale: operateur.nomOperateur,
+            codeOperateur: operateur.code,
+          } : null,
+          site: site ? {
+            nomSite: site.nomSite,
+            ville: site.province,
+          } : null,
+        };
+      }));
+      
+      res.json(auditsWithDetails);
     } catch (error) {
       console.error("Error fetching auditeur audits:", error);
       res.status(500).json({ error: "Internal server error" });
