@@ -1032,11 +1032,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Route pour permettre aux auditeurs de mettre à jour leur audit (observations, terminer)
+  // Route pour permettre aux auditeurs de mettre à jour leur audit (observations, terminer, imageUrl)
   app.patch("/api/auditeurs/me/audits/:id", isAuthenticated, async (req: any, res) => {
     try {
       const auditId = req.params.id;
-      const { observations, dateExecution } = req.body;
+      const { observations, dateExecution, imageUrl } = req.body;
       
       const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
       if (!auditeur) {
@@ -1066,6 +1066,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       if (dateExecution !== undefined) {
         updateData.dateExecution = new Date(dateExecution);
+      }
+      if (imageUrl !== undefined) {
+        updateData.imageUrl = imageUrl;
       }
 
       // Mettre à jour l'audit

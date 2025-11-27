@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { useRoute, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { 
@@ -19,11 +21,16 @@ import {
   AlertCircle,
   Play,
   Map,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Pencil,
+  X,
+  Check
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Audit, Operateur, SiteAudit, TypeAudit, Auditeur } from "@shared/schema";
 
 type AuditWithDetails = Audit & {
@@ -58,10 +65,35 @@ const getActivityLabel = (code: string) => {
 export default function AuditDetailsPage() {
   const [, params] = useRoute("/auditeur/audit/:id");
   const auditId = params?.id;
+  const { toast } = useToast();
+  const [isEditingImage, setIsEditingImage] = useState(false);
+  const [newImageUrl, setNewImageUrl] = useState("");
 
   const { data: auditDetails, isLoading, error } = useQuery<AuditWithDetails>({
     queryKey: ["/api/auditeurs/me/audits", auditId],
     enabled: !!auditId,
+  });
+
+  const updateImageMutation = useMutation({
+    mutationFn: async (imageUrl: string | null) => {
+      await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, { imageUrl });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId] });
+      toast({
+        title: "Image mise à jour",
+        description: "L'image de l'audit a été modifiée avec succès",
+      });
+      setIsEditingImage(false);
+      setNewImageUrl("");
+    },
+    onError: () => {
+      toast({
+        title: "Erreur",
+        description: "Impossible de mettre à jour l'image",
+        variant: "destructive",
+      });
+    },
   });
 
   const getStatusBadge = (statut: string) => {
@@ -282,15 +314,74 @@ export default function AuditDetailsPage() {
         </Card>
 
         {/* Image de l'audit */}
-        {auditDetails.imageUrl && (
-          <Card className="mb-4 md:mb-6">
-            <CardHeader className="p-4 md:p-6 pb-3">
+        <Card className="mb-4 md:mb-6">
+          <CardHeader className="p-4 md:p-6 pb-3">
+            <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-base md:text-lg flex items-center gap-2">
                 <ImageIcon className="w-5 h-5" />
                 Image de l'audit
               </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 pt-0 md:p-6 md:pt-0">
+              {!isEditingImage && (
+                <Button 
+                  variant="ghost" 
+                  size="icon"
+                  onClick={() => {
+                    setIsEditingImage(true);
+                    setNewImageUrl(auditDetails.imageUrl || "");
+                  }}
+                  data-testid="button-edit-image"
+                >
+                  <Pencil className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="p-4 pt-0 md:p-6 md:pt-0 space-y-4">
+            {isEditingImage ? (
+              <div className="space-y-3">
+                <Input
+                  placeholder="https://exemple.com/image.jpg"
+                  value={newImageUrl}
+                  onChange={(e) => setNewImageUrl(e.target.value)}
+                  data-testid="input-new-image-url"
+                />
+                {newImageUrl && (
+                  <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
+                    <img 
+                      src={newImageUrl} 
+                      alt="Aperçu" 
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                  </div>
+                )}
+                <div className="flex gap-2 justify-end">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setIsEditingImage(false);
+                      setNewImageUrl("");
+                    }}
+                    data-testid="button-cancel-image"
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    Annuler
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => updateImageMutation.mutate(newImageUrl || null)}
+                    disabled={updateImageMutation.isPending}
+                    data-testid="button-save-image"
+                  >
+                    <Check className="w-4 h-4 mr-1" />
+                    {updateImageMutation.isPending ? "Enregistrement..." : "Enregistrer"}
+                  </Button>
+                </div>
+              </div>
+            ) : auditDetails.imageUrl ? (
               <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
                 <img 
                   src={auditDetails.imageUrl} 
@@ -302,9 +393,24 @@ export default function AuditDetailsPage() {
                   }}
                 />
               </div>
-            </CardContent>
-          </Card>
-        )}
+            ) : (
+              <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+                <ImageIcon className="w-12 h-12 mb-2 opacity-50" />
+                <p className="text-sm">Aucune image associée à cet audit</p>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="mt-3"
+                  onClick={() => setIsEditingImage(true)}
+                  data-testid="button-add-image"
+                >
+                  <Pencil className="w-4 h-4 mr-1" />
+                  Ajouter une image
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Informations de l'opérateur */}
         {auditDetails.operateur && (
