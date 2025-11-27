@@ -17,7 +17,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Play,
-  Map
+  Map,
+  ClipboardList,
+  FlaskConical
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -223,6 +225,30 @@ export default function AuditDetailsPage() {
                   </div>
                 </div>
               </div>
+
+              {auditDetails.typeVisite && (
+                <div className="flex items-start gap-3">
+                  <ClipboardList className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Type de visite</p>
+                    <p className="text-sm font-medium" data-testid="text-type-visite">
+                      {auditDetails.typeVisite === "A" ? "Annoncée" : "Non annoncée"}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {auditDetails.laboratoire && (
+                <div className="flex items-start gap-3">
+                  <FlaskConical className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Laboratoire</p>
+                    <p className="text-sm font-medium" data-testid="text-laboratoire">
+                      {auditDetails.laboratoire}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {auditDetails.observations && (
