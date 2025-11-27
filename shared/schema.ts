@@ -331,6 +331,7 @@ export const audits = pgTable("audits", {
   })
     .notNull()
     .default("new operator"),
+  imageUrl: text("image_url"),
   latitude: decimal("latitude", { precision: 10, scale: 7 }),
   longitude: decimal("longitude", { precision: 10, scale: 7 }),
   observations: text("observations"),
