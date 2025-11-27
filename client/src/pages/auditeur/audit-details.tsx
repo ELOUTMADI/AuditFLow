@@ -18,7 +18,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Play,
-  Map
+  Map,
+  Image as ImageIcon
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -279,6 +280,31 @@ export default function AuditDetailsPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Image de l'audit */}
+        {auditDetails.imageUrl && (
+          <Card className="mb-4 md:mb-6">
+            <CardHeader className="p-4 md:p-6 pb-3">
+              <CardTitle className="text-base md:text-lg flex items-center gap-2">
+                <ImageIcon className="w-5 h-5" />
+                Image de l'audit
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 md:p-6 md:pt-0">
+              <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
+                <img 
+                  src={auditDetails.imageUrl} 
+                  alt="Image de l'audit" 
+                  className="w-full h-full object-cover"
+                  data-testid="img-audit-image"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none';
+                  }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Informations de l'opérateur */}
         {auditDetails.operateur && (

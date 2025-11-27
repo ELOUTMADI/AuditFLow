@@ -266,6 +266,7 @@ export default function AuditsPage() {
       idAuditeurs: auditDetails.auditeurs?.map(a => a.id) || [],
       dateAudit: auditDetails.dateAudit,
       observations: auditDetails.observations || undefined,
+      imageUrl: auditDetails.imageUrl || undefined,
     });
     setIsEditingAudit(true);
   };
