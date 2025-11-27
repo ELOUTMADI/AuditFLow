@@ -1013,6 +1013,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Route pour permettre aux auditeurs de mettre à jour leurs observations
+  app.patch("/api/auditeurs/me/audits/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const auditId = req.params.id;
+      const { observations } = req.body;
+      
+      const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
+      if (!auditeur) {
+        return res.status(403).json({ error: "Profil auditeur non trouvé" });
+      }
+
+      const organisationId = getOrganisationId(req.currentUser);
+      
+      // Vérifier que l'audit existe
+      const audit = await storage.getAudit(auditId, organisationId);
+      if (!audit) {
+        return res.status(404).json({ error: "Audit non trouvé" });
+      }
+
+      // Vérifier que l'auditeur est assigné à cet audit
+      const assignedAuditeurs = await storage.getAuditeursByAudit(auditId);
+      const isAssigned = assignedAuditeurs.some(a => a.id === auditeur.id);
+      
+      if (!isAssigned) {
+        return res.status(403).json({ error: "Vous n'êtes pas assigné à cet audit" });
+      }
+
+      // Mettre à jour uniquement les observations
+      const updatedAudit = await storage.updateAudit(auditId, { observations }, organisationId);
+      res.json(updatedAudit);
+    } catch (error) {
+      console.error("Error updating audit observations:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // ============================================================
   // PHOTOS ROUTES
   // ============================================================

@@ -114,12 +114,13 @@ export default function AuditExecutionPage() {
 
   const updateObservationsMutation = useMutation({
     mutationFn: async (obs: string) => {
-      await apiRequest("PATCH", `/api/audits/${auditId}`, {
+      await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
         observations: obs,
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/audits", auditId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId] });
       toast({
         title: "Observations enregistrées",
       });
