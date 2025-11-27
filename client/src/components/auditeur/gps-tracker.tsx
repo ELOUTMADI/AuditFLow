@@ -18,9 +18,14 @@ export function GPSTracker({ compact = false }: GPSTrackerProps) {
     toggleTracking, 
     error: gpsError,
     lastStopPosition,
-    lastStopTimestamp
+    lastStopTimestamp,
+    resumeTrackingIfNeeded
   } = useGPSStore();
   const { toast } = useToast();
+
+  useEffect(() => {
+    resumeTrackingIfNeeded();
+  }, [resumeTrackingIfNeeded]);
 
   useEffect(() => {
     if (gpsError) {
@@ -34,14 +39,16 @@ export function GPSTracker({ compact = false }: GPSTrackerProps) {
 
   useEffect(() => {
     const handleBeforeUnload = () => {
-      if (isTracking) {
-        useGPSStore.getState().sendFinalPosition();
+      const state = useGPSStore.getState();
+      if (state.isTracking) {
+        state.sendFinalPositionBeacon();
       }
     };
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden' && isTracking) {
-        useGPSStore.getState().sendPositionToServer(true);
+      const state = useGPSStore.getState();
+      if (document.visibilityState === 'hidden' && state.isTracking) {
+        state.sendPositionBeacon();
       }
     };
 
@@ -52,7 +59,7 @@ export function GPSTracker({ compact = false }: GPSTrackerProps) {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [isTracking]);
+  }, []);
 
   if (compact) {
     return (
