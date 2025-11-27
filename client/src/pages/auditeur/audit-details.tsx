@@ -147,15 +147,37 @@ export default function AuditDetailsPage() {
           </div>
         </div>
 
-        {/* Actions rapides */}
-        <Card className="mb-4 md:mb-6 border-primary/20 bg-primary/5">
-          <CardContent className="p-4">
-            <Link href={`/auditeur/audit/${auditDetails.id}/execution`}>
-              <Button className="w-full" data-testid="button-execute-audit">
-                <Play className="w-4 h-4 mr-2" />
-                Exécuter l'audit
-              </Button>
-            </Link>
+        {/* Actions rapides - Hero Section */}
+        <Card className="mb-4 md:mb-6 overflow-hidden border-0 shadow-lg bg-gradient-to-br from-primary/90 to-primary">
+          <CardContent className="p-0">
+            <div className="p-5 md:p-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
+                      <Play className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-white">Prêt à démarrer ?</h3>
+                      <p className="text-sm text-white/80">
+                        {auditDetails.operateur?.nomOperateur || "Opérateur"}
+                        {auditDetails.site && ` • ${auditDetails.site.nomSite}`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <Link href={`/auditeur/audit/${auditDetails.id}/execution`}>
+                  <Button 
+                    size="lg" 
+                    className="w-full md:w-auto bg-white text-primary hover:bg-white/90 shadow-md font-semibold"
+                    data-testid="button-execute-audit"
+                  >
+                    <Play className="w-5 h-5 mr-2" />
+                    Exécuter l'audit
+                  </Button>
+                </Link>
+              </div>
+            </div>
           </CardContent>
         </Card>
 
