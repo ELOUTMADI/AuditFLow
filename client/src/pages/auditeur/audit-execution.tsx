@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Audit } from "@shared/schema";
-import { MapPin, Camera, Navigation, Check, ArrowLeft, Save, Play } from "lucide-react";
+import { Camera, Navigation, Check, ArrowLeft, Save } from "lucide-react";
 import { ObjectUploader } from "@/components/ObjectUploader";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,73 +45,7 @@ export default function AuditExecutionPage() {
     }
   }, [gpsError, toast]);
 
-  const updateStatusMutation = useMutation({
-    mutationFn: async ({ statutAudit, latitude, longitude, observations: obs, dateExecution }: {
-      statutAudit: string;
-      latitude?: number;
-      longitude?: number;
-      observations?: string;
-      dateExecution?: Date;
-    }) => {
-      await apiRequest("PATCH", `/api/audits/${auditId}/status`, {
-        statutAudit,
-        latitude,
-        longitude,
-        observations: obs,
-        dateExecution,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/audits", auditId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
-      toast({
-        title: "Statut mis à jour",
-      });
-    },
-  });
-
-  const startAuditMutation = useMutation({
-    mutationFn: async () => {
-      let position = currentPosition;
-
-      
-      if (!position) {
-        try {
-          position = await getCurrentPosition();
-        } catch (error) {
-          throw new Error("Impossible d'obtenir votre position GPS. Veuillez vérifier que la géolocalisation est activée.");
-        }
-      }
-      
-      if (!position) {
-        throw new Error("Position GPS non disponible");
-      }
-      
-      await apiRequest("PATCH", `/api/audits/${auditId}/status`, {
-        statutAudit: "en_cours",
-        latitude: position.latitude,
-        longitude: position.longitude,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/audits", auditId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
-      toast({
-        title: "Audit démarré",
-        description: "Votre position GPS a été enregistrée",
-      });
-    },
-    onError: (error) => {
-      toast({
-        title: "Erreur",
-        description: error instanceof Error ? error.message : "Impossible de démarrer l'audit",
-        variant: "destructive",
-      });
-    },
-  });
-
+  
   const updateObservationsMutation = useMutation({
     mutationFn: async (obs: string) => {
       await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
@@ -129,15 +63,23 @@ export default function AuditExecutionPage() {
 
   const completeAuditMutation = useMutation({
     mutationFn: async () => {
-      await updateStatusMutation.mutateAsync({
-        statutAudit: "realise",
-        dateExecution: new Date(),
+      await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
+        dateExecution: new Date().toISOString(),
       });
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/audits", auditId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits"] });
       toast({
         title: "Audit terminé",
         description: "L'audit a été marqué comme réalisé",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erreur",
+        description: error instanceof Error ? error.message : "Impossible de terminer l'audit",
+        variant: "destructive",
       });
     },
   });
@@ -231,11 +173,11 @@ export default function AuditExecutionPage() {
               </p>
             </div>
             <Badge className={
-              audit.statutAudit === "planifie"
-                ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+              audit.dateExecution
+                ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
                 : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
             }>
-              {audit.statutAudit === "planifie" ? "Planifié" : "En cours"}
+              {audit.dateExecution ? "Réalisé" : "En cours"}
             </Badge>
           </div>
         </div>
@@ -279,27 +221,7 @@ export default function AuditExecutionPage() {
           </CardContent>
         </Card>
 
-        {/* Start Audit Button */}
-        {audit.statutAudit === "planifie" && (
-          <Card className="mb-4 md:mb-6 border-primary/20 bg-primary/5">
-            <CardContent className="p-4 md:p-6">
-              <Button
-                className="w-full h-auto py-3 md:py-4"
-                size="lg"
-                onClick={() => startAuditMutation.mutate()}
-                disabled={startAuditMutation.isPending}
-                data-testid="button-start-audit"
-              >
-                <Play className="w-5 h-5 mr-2" />
-                <span className="text-sm md:text-base">Démarrer l'audit</span>
-              </Button>
-              <p className="text-xs text-center text-muted-foreground mt-2">
-                Votre position GPS sera capturée automatiquement
-              </p>
-            </CardContent>
-          </Card>
-        )}
-
+        
         {/* Photo Upload */}
         <Card className="mb-4 md:mb-6">
           <CardHeader className="p-4 md:p-6">
@@ -349,7 +271,7 @@ export default function AuditExecutionPage() {
         </Card>
 
         {/* Complete Audit */}
-        {audit.statutAudit === "en_cours" && (
+        {!audit.dateExecution && (
           <Card className="border-green-200 dark:border-green-900 bg-green-50/50 dark:bg-green-950/20">
             <CardContent className="p-4 md:p-6">
               <Button
