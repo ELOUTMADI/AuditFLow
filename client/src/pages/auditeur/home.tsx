@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { format, isAfter, isBefore, startOfDay } from "date-fns";
 import { fr } from "date-fns/locale";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
+import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 
 interface AuditWithDetails extends Audit {
   operateur?: {
@@ -92,30 +93,12 @@ export default function AuditeurHomePage() {
 
   return (
     <div className="min-h-screen bg-muted/30 pb-24">
-      {/* Header Section */}
-      <div className="bg-background border-b">
-        <div className="container mx-auto px-4 py-5 md:py-6 max-w-4xl">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-xl md:text-2xl font-semibold text-foreground">
-                Bonjour, {user?.firstName || "Auditeur"}
-              </h1>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                {format(new Date(), "EEEE d MMMM yyyy", { locale: fr })}
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => refetch()}
-              disabled={isRefetching}
-              data-testid="button-refresh"
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefetching ? 'animate-spin' : ''}`} />
-            </Button>
-          </div>
-        </div>
-      </div>
+      <AuditeurHeader
+        title={`Bonjour, ${user?.firstName || "Auditeur"}`}
+        subtitle={format(new Date(), "EEEE d MMMM yyyy", { locale: fr })}
+        onRefresh={() => refetch()}
+        isRefreshing={isRefetching}
+      />
 
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-4xl">
         {/* Stats Overview */}
