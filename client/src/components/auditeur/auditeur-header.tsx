@@ -27,7 +27,7 @@ export function AuditeurHeader({
           <div className="flex items-center gap-3 min-w-0">
             {backHref && (
               <Link href={backHref}>
-                <Button variant="ghost" size="icon" className="flex-shrink-0" data-testid="button-back">
+                <Button variant="ghost" size="icon" className="flex-shrink-0" data-testid="button-back" aria-label="Retour">
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
               </Link>

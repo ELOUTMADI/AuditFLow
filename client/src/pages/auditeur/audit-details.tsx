@@ -124,32 +124,36 @@ export default function AuditDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-6 pb-20">
-        <div className="max-w-3xl mx-auto space-y-4">
-          <Skeleton className="h-10 w-32" />
+      <div className="min-h-screen bg-muted/30 pb-24">
+        <AuditeurHeader title="Chargement..." backHref="/auditeur" />
+        <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl space-y-4">
           <Skeleton className="h-48 w-full rounded-xl" />
           <Skeleton className="h-64 w-full rounded-xl" />
           <Skeleton className="h-48 w-full rounded-xl" />
         </div>
+        <MobileNav />
       </div>
     );
   }
 
   if (error || !auditDetails) {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-6 pb-20 flex items-center justify-center">
-        <Card className="max-w-md">
-          <CardContent className="p-8 md:p-12 text-center">
-            <AlertCircle className="w-12 h-12 mx-auto mb-4 text-destructive" />
-            <h3 className="text-lg font-semibold mb-2">Audit non trouvé</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              {error instanceof Error ? error.message : "Cet audit n'existe pas ou vous n'y avez pas accès."}
-            </p>
-            <Link href="/auditeur">
-              <Button data-testid="button-back-home">Retour à l'accueil</Button>
-            </Link>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen bg-muted/30 pb-24">
+        <AuditeurHeader title="Erreur" backHref="/auditeur" />
+        <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl flex items-center justify-center">
+          <Card className="max-w-md">
+            <CardContent className="p-8 md:p-12 text-center">
+              <AlertCircle className="w-12 h-12 mx-auto mb-4 text-destructive" />
+              <h3 className="text-lg font-semibold mb-2">Audit non trouvé</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                {error instanceof Error ? error.message : "Cet audit n'existe pas ou vous n'y avez pas accès."}
+              </p>
+              <Link href="/auditeur">
+                <Button data-testid="button-back-home">Retour à l'accueil</Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
         <MobileNav />
       </div>
     );

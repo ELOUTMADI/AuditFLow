@@ -138,20 +138,28 @@ export default function AuditExecutionPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-6 pb-20">
-        <Skeleton className="h-96 w-full max-w-2xl mx-auto rounded-xl" />
+      <div className="min-h-screen bg-muted/30 pb-24">
+        <AuditeurHeader title="Chargement..." backHref="/auditeur" />
+        <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl">
+          <Skeleton className="h-96 w-full rounded-xl" />
+        </div>
+        <MobileNav />
       </div>
     );
   }
 
   if (!audit) {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-6 pb-20 flex items-center justify-center">
-        <Card className="max-w-md">
-          <CardContent className="p-8 md:p-12 text-center">
-            <p className="text-muted-foreground">Audit non trouvé</p>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen bg-muted/30 pb-24">
+        <AuditeurHeader title="Erreur" backHref="/auditeur" />
+        <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl flex items-center justify-center">
+          <Card className="max-w-md">
+            <CardContent className="p-8 md:p-12 text-center">
+              <p className="text-muted-foreground">Audit non trouvé</p>
+            </CardContent>
+          </Card>
+        </div>
+        <MobileNav />
       </div>
     );
   }
