@@ -29,6 +29,7 @@ import {
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
+import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Audit, Operateur, SiteAudit, TypeAudit, Auditeur } from "@shared/schema";
@@ -155,30 +156,15 @@ export default function AuditDetailsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-muted/30 pb-24">
+      <AuditeurHeader
+        title={`Audit ${auditDetails.code}`}
+        subtitle="Détails de l'audit et de l'opérateur"
+        backHref="/auditeur"
+        rightSlot={getStatusBadge(auditDetails.statutAudit)}
+      />
+
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl">
-        {/* Header */}
-        <div className="mb-4 md:mb-6">
-          <Link href="/auditeur">
-            <Button variant="ghost" size="sm" className="mb-3 md:mb-4 -ml-2" data-testid="button-back">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Retour
-            </Button>
-          </Link>
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div>
-              <h1 className="text-xl md:text-2xl font-semibold mb-1" data-testid="text-audit-code">
-                Audit {auditDetails.code}
-              </h1>
-              <p className="text-xs md:text-sm text-muted-foreground">
-                Détails de l'audit et de l'opérateur
-              </p>
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              {getStatusBadge(auditDetails.statutAudit)}
-            </div>
-          </div>
-        </div>
 
         {/* Actions rapides - Hero Section */}
         <Card className="mb-4 md:mb-6 overflow-hidden border-0 shadow-lg bg-gradient-to-br from-primary/90 to-primary">

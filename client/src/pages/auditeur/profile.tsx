@@ -1,8 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { LogOut, User, Mail, Shield, ArrowLeft } from "lucide-react";
+import { LogOut, User, Mail, Shield } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
+import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 import { Link } from "wouter";
 import { queryClient } from "@/lib/queryClient";
 
@@ -22,26 +23,14 @@ export default function AuditeurProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-muted/30 pb-24">
+      <AuditeurHeader
+        title="Profil"
+        subtitle="Gérez vos informations personnelles"
+        backHref="/auditeur"
+      />
+
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl">
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-3 mb-4">
-            <Link href="/auditeur">
-              <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-            </Link>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-semibold">
-                Profil
-              </h1>
-            </div>
-          </div>
-          <p className="text-sm md:text-base text-muted-foreground pl-14">
-            Gérez vos informations personnelles
-          </p>
-        </div>
 
         {/* User Info */}
         <Card className="mb-4 md:mb-6">

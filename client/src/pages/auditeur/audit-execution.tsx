@@ -16,6 +16,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useGPSStore } from "@/stores/gps-store";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
+import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 
 export default function AuditExecutionPage() {
   const [, params] = useRoute("/auditeur/audit/:id/execution");
@@ -156,34 +157,23 @@ export default function AuditExecutionPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-muted/30 pb-24">
+      <AuditeurHeader
+        title="Exécution d'audit"
+        subtitle={format(new Date(audit.dateAudit), "dd MMM yyyy 'à' HH:mm", { locale: fr })}
+        backHref={`/auditeur/audit/${auditId}`}
+        rightSlot={
+          <Badge className={
+            audit.dateExecution
+              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+              : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
+          }>
+            {audit.dateExecution ? "Réalisé" : "En cours"}
+          </Badge>
+        }
+      />
+
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl">
-        {/* Header */}
-        <div className="mb-4 md:mb-6">
-          <Link href={`/auditeur/audit/${auditId}`}>
-            <Button variant="ghost" size="sm" className="mb-3 md:mb-4 -ml-2" data-testid="button-back">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Retour aux détails
-            </Button>
-          </Link>
-          <div className="flex items-start justify-between gap-3 mb-2">
-            <div className="flex-1 min-w-0">
-              <h1 className="text-xl md:text-2xl font-semibold mb-1">
-                Exécution d'audit
-              </h1>
-              <p className="text-xs md:text-sm text-muted-foreground font-mono">
-                {format(new Date(audit.dateAudit), "dd MMM yyyy 'à' HH:mm", { locale: fr })}
-              </p>
-            </div>
-            <Badge className={
-              audit.dateExecution
-                ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
-            }>
-              {audit.dateExecution ? "Réalisé" : "En cours"}
-            </Badge>
-          </div>
-        </div>
 
         {/* GPS Tracking Toggle */}
         <Card className="mb-4 md:mb-6">
