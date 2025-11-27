@@ -8,9 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Audit } from "@shared/schema";
-import { Camera, Navigation, Check, ArrowLeft, Save } from "lucide-react";
+import { Camera, Check, Save } from "lucide-react";
 import { ObjectUploader } from "@/components/ObjectUploader";
-import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -24,7 +23,7 @@ export default function AuditExecutionPage() {
   const auditId = params?.id;
   const [observations, setObservations] = useState("");
   const { toast } = useToast();
-  const { isTracking, currentPosition, toggleTracking, error: gpsError } = useGPSStore();
+  const { currentPosition } = useGPSStore();
 
   const { data: audit, isLoading } = useQuery<Audit>({
     queryKey: ["/api/audits", auditId],
@@ -36,17 +35,6 @@ export default function AuditExecutionPage() {
       setObservations(audit.observations);
     }
   }, [audit]);
-
-  useEffect(() => {
-    if (gpsError) {
-      toast({
-        title: "Erreur GPS",
-        description: gpsError,
-        variant: "destructive",
-      });
-    }
-  }, [gpsError, toast]);
-
   
   const updateObservationsMutation = useMutation({
     mutationFn: async (obs: string) => {
@@ -182,47 +170,6 @@ export default function AuditExecutionPage() {
       />
 
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-3xl">
-
-        {/* GPS Tracking Toggle */}
-        <Card className="mb-4 md:mb-6">
-          <CardContent className="p-4 md:p-6">
-            <div className="flex items-start md:items-center justify-between gap-3">
-              <div className="flex items-start gap-3 flex-1 min-w-0">
-                <div className={`w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center shrink-0 ${
-                  isTracking
-                    ? "bg-green-100 dark:bg-green-900"
-                    : "bg-muted"
-                }`}>
-                  <Navigation className={`w-5 h-5 md:w-6 md:h-6 ${
-                    isTracking ? "text-green-600" : "text-muted-foreground"
-                  }`} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-sm md:text-base">Suivi GPS</h3>
-                  <p className="text-xs md:text-sm text-muted-foreground">
-                    {isTracking ? "Position enregistrée" : "Désactivé"}
-                  </p>
-                  {currentPosition && (
-                    <p className="text-[10px] md:text-xs text-muted-foreground font-mono mt-1 truncate">
-                      {currentPosition.latitude.toFixed(6)}, {currentPosition.longitude.toFixed(6)}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <Button
-                variant={isTracking ? "destructive" : "default"}
-                size="sm"
-                onClick={toggleTracking}
-                className="shrink-0"
-                data-testid="button-toggle-gps"
-              >
-                {isTracking ? "Stop" : "Activer"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        
         {/* Photo Upload */}
         <Card className="mb-4 md:mb-6">
           <CardHeader className="p-4 md:p-6">

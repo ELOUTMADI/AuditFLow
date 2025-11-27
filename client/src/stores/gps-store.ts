@@ -15,13 +15,16 @@ interface GPSStore {
   error: string | null;
   lastSentPosition: GPSPosition | null;
   lastSentTimestamp: number;
+  lastStopPosition: GPSPosition | null;
+  lastStopTimestamp: number | null;
   
   startTracking: () => void;
-  stopTracking: () => void;
+  stopTracking: () => Promise<void>;
   toggleTracking: () => void;
   updatePosition: (position: GeolocationPosition) => void;
   setError: (error: string | null) => void;
-  sendPositionToServer: () => Promise<void>;
+  sendPositionToServer: (force?: boolean) => Promise<void>;
+  sendFinalPosition: () => Promise<void>;
 }
 
 const createGPSStore = () => create<GPSStore>()(
@@ -33,6 +36,8 @@ const createGPSStore = () => create<GPSStore>()(
       error: null,
       lastSentPosition: null,
       lastSentTimestamp: 0,
+      lastStopPosition: null,
+      lastStopTimestamp: null,
 
       startTracking: () => {
         if (!navigator.geolocation) {
@@ -73,7 +78,9 @@ const createGPSStore = () => create<GPSStore>()(
           set({ 
             isTracking: true, 
             watchId, 
-            error: null 
+            error: null,
+            lastStopPosition: null,
+            lastStopTimestamp: null
           });
         } catch (error) {
           console.error("Synchronous GPS error:", error);
@@ -85,11 +92,21 @@ const createGPSStore = () => create<GPSStore>()(
         }
       },
 
-      stopTracking: () => {
-        const { watchId } = get();
+      stopTracking: async () => {
+        const { watchId, currentPosition } = get();
+        
         if (watchId !== null) {
           navigator.geolocation.clearWatch(watchId);
         }
+        
+        if (currentPosition) {
+          set({ 
+            lastStopPosition: currentPosition,
+            lastStopTimestamp: Date.now()
+          });
+          await get().sendFinalPosition();
+        }
+        
         set({ 
           isTracking: false, 
           watchId: null,
@@ -121,7 +138,7 @@ const createGPSStore = () => create<GPSStore>()(
         set({ error });
       },
 
-      sendPositionToServer: async () => {
+      sendPositionToServer: async (force = false) => {
         const { currentPosition, isTracking, lastSentPosition, lastSentTimestamp } = get();
         
         if (!currentPosition || !isTracking) {
@@ -132,11 +149,11 @@ const createGPSStore = () => create<GPSStore>()(
         const MIN_TIME_BETWEEN_SENDS = 10000;
         const MIN_DISTANCE_METERS = 10;
 
-        if (now - lastSentTimestamp < MIN_TIME_BETWEEN_SENDS) {
+        if (!force && now - lastSentTimestamp < MIN_TIME_BETWEEN_SENDS) {
           return;
         }
 
-        if (lastSentPosition) {
+        if (!force && lastSentPosition) {
           const latDiff = Math.abs(currentPosition.latitude - lastSentPosition.latitude);
           const lonDiff = Math.abs(currentPosition.longitude - lastSentPosition.longitude);
           const distanceChanged = Math.sqrt(latDiff * latDiff + lonDiff * lonDiff) * 111000;
@@ -171,11 +188,46 @@ const createGPSStore = () => create<GPSStore>()(
         }
       },
 
+      sendFinalPosition: async () => {
+        const { currentPosition } = get();
+        
+        if (!currentPosition) {
+          return;
+        }
+
+        try {
+          const response = await fetch('/api/auditeur/position', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              latitude: currentPosition.latitude.toString(),
+              longitude: currentPosition.longitude.toString(),
+              isFinalPosition: true,
+            }),
+          });
+
+          if (response.ok) {
+            set({ 
+              lastSentPosition: currentPosition,
+              lastSentTimestamp: Date.now() 
+            });
+          } else {
+            console.error('Failed to send final position to server');
+          }
+        } catch (error) {
+          console.error('Error sending final position:', error);
+        }
+      },
+
     }),
     {
       name: 'gps-tracking-storage',
       partialize: (state) => ({
         isTracking: state.isTracking,
+        lastStopPosition: state.lastStopPosition,
+        lastStopTimestamp: state.lastStopTimestamp,
       }),
     }
   )
