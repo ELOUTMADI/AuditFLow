@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Search, Eye } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Eye, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Auditeur, InsertAuditeur, CreateAuditeurWithAccount } from "@shared/schema";
+import type { Auditeur, InsertAuditeur, CreateAuditeurWithAccount, MouvementAuditeur } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -39,6 +39,8 @@ import { insertAuditeurSchema, createAuditeurWithAccountSchema } from "@shared/s
 import { Skeleton } from "@/components/ui/skeleton";
 import { z } from "zod";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
 
 export default function AuditeursPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -50,6 +52,23 @@ export default function AuditeursPage() {
 
   const { data: auditeurs, isLoading } = useQuery<Auditeur[]>({
     queryKey: ["/api/auditeurs"],
+  });
+
+  const { data: lastPosition, isLoading: isLoadingPosition } = useQuery<MouvementAuditeur | null>({
+    queryKey: ["/api/auditeurs", viewingAuditeur?.id, "last-position"],
+    queryFn: async () => {
+      if (!viewingAuditeur) return null;
+      const response = await fetch(`/api/auditeurs/${viewingAuditeur.id}/last-position`, {
+        credentials: "include",
+      });
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!viewingAuditeur,
+  });
+
+  const { data: allLastPositions } = useQuery<Record<string, MouvementAuditeur>>({
+    queryKey: ["/api/auditeurs/all-last-positions"],
   });
 
   const form = useForm<CreateAuditeurWithAccount>({
@@ -243,6 +262,7 @@ export default function AuditeursPage() {
                     <TableHead className="max-md:hidden">Courriel</TableHead>
                     <TableHead className="max-lg:hidden">Téléphone</TableHead>
                     <TableHead className="max-xl:hidden">Adresse</TableHead>
+                    <TableHead className="max-lg:hidden">Dernière localisation</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -266,6 +286,17 @@ export default function AuditeursPage() {
                       {auditeur.telephone}
                     </TableCell>
                     <TableCell className="max-xl:hidden text-sm">{auditeur.adresse}</TableCell>
+                    <TableCell className="max-lg:hidden">
+                      {allLastPositions && allLastPositions[auditeur.id] ? (
+                        <div className="text-sm" data-testid={`text-last-location-${auditeur.id}`}>
+                          <div className="text-muted-foreground">
+                            {format(new Date(allLastPositions[auditeur.id].dateHeure), "dd/MM/yyyy HH:mm", { locale: fr })}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground italic">-</span>
+                      )}
+                    </TableCell>
                     <TableCell>{getStatusBadge(auditeur.statut)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -559,6 +590,45 @@ export default function AuditeursPage() {
                     <Label className="text-muted-foreground">URL de l'image de profil</Label>
                     <p className="font-medium text-sm break-all text-muted-foreground" data-testid="detail-image-url">{viewingAuditeur.imageUrl}</p>
                   </div>
+                )}
+              </div>
+
+              <div className="border-t pt-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <MapPin className="w-4 h-4 text-muted-foreground" />
+                  <Label className="text-muted-foreground font-medium">Dernière localisation</Label>
+                </div>
+                {isLoadingPosition ? (
+                  <Skeleton className="h-16 w-full" />
+                ) : lastPosition ? (
+                  <div className="bg-muted/30 rounded-lg p-4 space-y-2" data-testid="section-last-position">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-muted-foreground">Coordonnées :</span>
+                      <span className="font-mono text-sm" data-testid="text-coordinates">
+                        {parseFloat(lastPosition.latitude).toFixed(6)}, {parseFloat(lastPosition.longitude).toFixed(6)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-muted-foreground">Date et heure :</span>
+                      <span className="font-medium text-sm" data-testid="text-last-position-date">
+                        {format(new Date(lastPosition.dateHeure), "EEEE d MMMM yyyy 'à' HH:mm:ss", { locale: fr })}
+                      </span>
+                    </div>
+                    <a
+                      href={`https://www.google.com/maps?q=${lastPosition.latitude},${lastPosition.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm text-primary hover:underline mt-2"
+                      data-testid="link-view-on-map"
+                    >
+                      <MapPin className="w-3 h-3" />
+                      Voir sur Google Maps
+                    </a>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground italic" data-testid="text-no-position">
+                    Aucune position enregistrée pour cet auditeur
+                  </p>
                 )}
               </div>
             </div>

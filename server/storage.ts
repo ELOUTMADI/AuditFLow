@@ -116,6 +116,8 @@ export interface IStorage {
   getMouvementsByAuditeur(auditeurId: string, startDate?: Date, endDate?: Date, organisationId?: string): Promise<MouvementAuditeur[]>;
   createMouvement(mouvement: InsertMouvementAuditeur): Promise<MouvementAuditeur>;
   getLatestPositions(organisationId?: string): Promise<MouvementAuditeur[]>;
+  getLastPositionForAuditeur(auditeurId: string, organisationId?: string): Promise<MouvementAuditeur | null>;
+  getLastPositionsForAllAuditeurs(organisationId?: string): Promise<Map<string, MouvementAuditeur>>;
 
   // KilometrageAuditeur operations
   getKilometrages(auditeurId?: string, period?: string, organisationId?: string): Promise<KilometrageAuditeur[]>;
@@ -828,6 +830,62 @@ export class DatabaseStorage implements IStorage {
       .from(mouvementsAuditeur)
       .where(gte(mouvementsAuditeur.dateHeure, thirtyMinutesAgo))
       .orderBy(desc(mouvementsAuditeur.dateHeure));
+  }
+
+  async getLastPositionForAuditeur(auditeurId: string, organisationId?: string): Promise<MouvementAuditeur | null> {
+    if (organisationId) {
+      const results = await db
+        .select({ mouvement: mouvementsAuditeur, auditeur: auditeurs })
+        .from(mouvementsAuditeur)
+        .innerJoin(auditeurs, eq(mouvementsAuditeur.idAuditeur, auditeurs.id))
+        .where(and(
+          eq(mouvementsAuditeur.idAuditeur, auditeurId),
+          eq(auditeurs.idOrganisation, organisationId)
+        ))
+        .orderBy(desc(mouvementsAuditeur.dateHeure))
+        .limit(1);
+      return results.length > 0 ? results[0].mouvement : null;
+    }
+
+    const results = await db
+      .select()
+      .from(mouvementsAuditeur)
+      .where(eq(mouvementsAuditeur.idAuditeur, auditeurId))
+      .orderBy(desc(mouvementsAuditeur.dateHeure))
+      .limit(1);
+    return results.length > 0 ? results[0] : null;
+  }
+
+  async getLastPositionsForAllAuditeurs(organisationId?: string): Promise<Map<string, MouvementAuditeur>> {
+    const positionsMap = new Map<string, MouvementAuditeur>();
+    
+    if (organisationId) {
+      const allMouvements = await db
+        .select({ mouvement: mouvementsAuditeur, auditeur: auditeurs })
+        .from(mouvementsAuditeur)
+        .innerJoin(auditeurs, eq(mouvementsAuditeur.idAuditeur, auditeurs.id))
+        .where(eq(auditeurs.idOrganisation, organisationId))
+        .orderBy(desc(mouvementsAuditeur.dateHeure));
+      
+      for (const result of allMouvements) {
+        if (!positionsMap.has(result.mouvement.idAuditeur)) {
+          positionsMap.set(result.mouvement.idAuditeur, result.mouvement);
+        }
+      }
+    } else {
+      const allMouvements = await db
+        .select()
+        .from(mouvementsAuditeur)
+        .orderBy(desc(mouvementsAuditeur.dateHeure));
+      
+      for (const mouvement of allMouvements) {
+        if (!positionsMap.has(mouvement.idAuditeur)) {
+          positionsMap.set(mouvement.idAuditeur, mouvement);
+        }
+      }
+    }
+    
+    return positionsMap;
   }
 
   // KilometrageAuditeur operations

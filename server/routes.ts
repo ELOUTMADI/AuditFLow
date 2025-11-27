@@ -1166,6 +1166,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/auditeurs/:id/last-position", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const organisationId = getOrganisationId(req.currentUser);
+      const lastPosition = await storage.getLastPositionForAuditeur(id, organisationId);
+      
+      if (!lastPosition) {
+        return res.json(null);
+      }
+      
+      res.json(lastPosition);
+    } catch (error) {
+      console.error("Error fetching last position:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/auditeurs/all-last-positions", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const positionsMap = await storage.getLastPositionsForAllAuditeurs(organisationId);
+      
+      const positionsObject: Record<string, any> = {};
+      positionsMap.forEach((value, key) => {
+        positionsObject[key] = value;
+      });
+      
+      res.json(positionsObject);
+    } catch (error) {
+      console.error("Error fetching all last positions:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // ============================================================
   // KILOMETRAGE ROUTES
   // ============================================================
