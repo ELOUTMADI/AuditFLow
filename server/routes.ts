@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupEmailPasswordAuth, isAuthenticated, isAdmin, isSuperAdmin, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import { ObjectStorageService } from "./objectStorage";
-import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, createAuditWithAuditeursSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema } from "@shared/schema";
+import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, createAuditWithAuditeursSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema, insertReviewSchema, updateReviewAuditeurSchema, updateReviewReviewerSchema } from "@shared/schema";
 import distance from "@turf/distance";
 import { point } from "@turf/helpers";
 import { z } from "zod";
@@ -1142,9 +1142,128 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Mettre à jour l'audit
       const updatedAudit = await storage.updateAudit(auditId, updateData, organisationId);
+      
+      // Si l'audit est terminé (dateExecution définie), créer automatiquement une review
+      if (dateExecution !== undefined && !audit.dateExecution) {
+        try {
+          // Vérifier qu'une review n'existe pas déjà
+          const existingReview = await storage.getReviewByAudit(auditId, organisationId);
+          if (!existingReview) {
+            const dateFinAudit = new Date(dateExecution);
+            
+            // Délai par défaut: 30 jours (sans observation spécifique)
+            const delaiAuditeurJours = 30;
+            const dateLimiteDeclarationRapport = new Date(dateFinAudit);
+            dateLimiteDeclarationRapport.setDate(dateLimiteDeclarationRapport.getDate() + delaiAuditeurJours);
+            
+            await storage.createReview({
+              idOrganisation: organisationId,
+              idAudit: auditId,
+              idAuditeur: auditeur.id,
+              dateFinAudit,
+              delaiAuditeurJours,
+              dateLimiteDeclarationRapport,
+              rapportDeclare: "non",
+              statutDelaiAuditeur: "en_cours",
+              statutDelaiReviewer: "en_attente",
+            });
+            console.log(`Review créée automatiquement pour l'audit ${auditId}`);
+          }
+        } catch (reviewError) {
+          console.error("Erreur lors de la création de la review:", reviewError);
+          // Ne pas bloquer la mise à jour de l'audit si la création de la review échoue
+        }
+      }
+      
       res.json(updatedAudit);
     } catch (error) {
       console.error("Error updating audit:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Route pour récupérer la review d'un audit spécifique (pour auditeur)
+  app.get("/api/auditeurs/me/audits/:id/review", isAuthenticated, async (req: any, res) => {
+    try {
+      const auditId = req.params.id;
+      const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
+      if (!auditeur) {
+        return res.status(403).json({ error: "Profil auditeur non trouvé" });
+      }
+
+      const organisationId = getOrganisationId(req.currentUser);
+      
+      const review = await storage.getReviewByAudit(auditId, organisationId);
+      if (!review) {
+        return res.status(404).json({ error: "Review non trouvée" });
+      }
+
+      // Vérifier que l'auditeur est assigné à cette review
+      if (review.idAuditeur !== auditeur.id) {
+        return res.status(403).json({ error: "Accès non autorisé à cette review" });
+      }
+
+      res.json(review);
+    } catch (error) {
+      console.error("Error fetching review:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Route pour déclarer le rapport inséré (pour auditeur)
+  app.patch("/api/auditeurs/me/audits/:id/declare-report", isAuthenticated, async (req: any, res) => {
+    try {
+      const auditId = req.params.id;
+      const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
+      if (!auditeur) {
+        return res.status(403).json({ error: "Profil auditeur non trouvé" });
+      }
+
+      const organisationId = getOrganisationId(req.currentUser);
+      
+      const review = await storage.getReviewByAudit(auditId, organisationId);
+      if (!review) {
+        return res.status(404).json({ error: "Review non trouvée" });
+      }
+
+      // Vérifier que l'auditeur est assigné à cette review
+      if (review.idAuditeur !== auditeur.id) {
+        return res.status(403).json({ error: "Accès non autorisé à cette review" });
+      }
+
+      // Déclarer le rapport
+      const now = new Date();
+      const dateLimite = review.dateLimiteDeclarationRapport ? new Date(review.dateLimiteDeclarationRapport) : null;
+      const statutDelaiAuditeur = dateLimite && now > dateLimite ? "hors_delai" : "a_temps";
+
+      // Déterminer le type d'observation le plus grave pour calculer le délai reviewer
+      const audit = await storage.getAudit(auditId, organisationId);
+      let delaiReviewerJours = 30; // Par défaut
+      
+      if (audit?.observations) {
+        const obs = audit.observations.toLowerCase();
+        if (obs.includes("nc") || obs.includes("non-conformit")) {
+          delaiReviewerJours = 20;
+        } else if (obs.includes("irregularit") || obs.includes("infraction")) {
+          delaiReviewerJours = 3;
+        }
+      }
+
+      const dateLimiteReview = new Date(now);
+      dateLimiteReview.setDate(dateLimiteReview.getDate() + delaiReviewerJours);
+
+      const updatedReview = await storage.updateReview(review.id, {
+        rapportDeclare: "oui",
+        dateDeclarationRapport: now,
+        statutDelaiAuditeur,
+        delaiReviewerJours,
+        dateLimiteReview,
+        statutDelaiReviewer: "en_cours",
+      }, organisationId);
+
+      res.json(updatedReview);
+    } catch (error) {
+      console.error("Error declaring report:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -1329,6 +1448,232 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error getting upload URL:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ============================================================
+  // REVIEW ROUTES (Admin Only)
+  // ============================================================
+
+  // Get all reviews for the organisation
+  app.get("/api/reviews", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const allReviews = await storage.getReviews(organisationId);
+      res.json(allReviews);
+    } catch (error) {
+      console.error("Error fetching reviews:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération des reviews" });
+    }
+  });
+
+  // Get single review by ID
+  app.get("/api/reviews/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const review = await storage.getReview(req.params.id, organisationId);
+      if (!review) {
+        return res.status(404).json({ message: "Review non trouvée" });
+      }
+      res.json(review);
+    } catch (error) {
+      console.error("Error fetching review:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération de la review" });
+    }
+  });
+
+  // Get review stats for admin dashboard
+  app.get("/api/reviews/stats", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const allReviews = await storage.getReviews(organisationId);
+      
+      const stats = {
+        total: allReviews.length,
+        rapportsEnCours: allReviews.filter(r => r.statutDelaiAuditeur === "en_cours").length,
+        rapportsATemps: allReviews.filter(r => r.statutDelaiAuditeur === "a_temps").length,
+        rapportsHorsDelai: allReviews.filter(r => r.statutDelaiAuditeur === "hors_delai").length,
+        reviewsEnAttente: allReviews.filter(r => r.statutDelaiReviewer === "en_attente").length,
+        reviewsEnCours: allReviews.filter(r => r.statutDelaiReviewer === "en_cours").length,
+        reviewsATemps: allReviews.filter(r => r.statutDelaiReviewer === "a_temps").length,
+        reviewsHorsDelai: allReviews.filter(r => r.statutDelaiReviewer === "hors_delai").length,
+        tauxRapportsHorsDelai: allReviews.length > 0 
+          ? Math.round((allReviews.filter(r => r.statutDelaiAuditeur === "hors_delai").length / allReviews.length) * 100)
+          : 0,
+        tauxReviewsHorsDelai: allReviews.filter(r => r.rapportDeclare === "oui").length > 0
+          ? Math.round((allReviews.filter(r => r.statutDelaiReviewer === "hors_delai").length / allReviews.filter(r => r.rapportDeclare === "oui").length) * 100)
+          : 0,
+      };
+      
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching review stats:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération des statistiques" });
+    }
+  });
+
+  // Create review (triggered when audit is completed)
+  app.post("/api/reviews", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const data = insertReviewSchema.parse({
+        ...req.body,
+        idOrganisation: organisationId,
+      });
+      
+      // Check if review already exists for this audit
+      const existingReview = await storage.getReviewByAudit(data.idAudit, organisationId);
+      if (existingReview) {
+        return res.status(400).json({ message: "Une review existe déjà pour cet audit" });
+      }
+      
+      const review = await storage.createReview(data);
+      res.status(201).json(review);
+    } catch (error) {
+      console.error("Error creating review:", error);
+      res.status(500).json({ message: "Erreur lors de la création de la review" });
+    }
+  });
+
+  // Auditeur declares report inserted
+  app.patch("/api/reviews/:id/declare-report", isAuthenticated, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const data = updateReviewAuditeurSchema.parse(req.body);
+      
+      const existingReview = await storage.getReview(req.params.id, organisationId);
+      if (!existingReview) {
+        return res.status(404).json({ message: "Review non trouvée" });
+      }
+      
+      const now = new Date();
+      let delaiReviewerJours = 30; // Default
+      
+      // Calculate reviewer deadline based on observation type
+      if (data.typeObservation) {
+        switch (data.typeObservation) {
+          case "NC":
+            delaiReviewerJours = 20;
+            break;
+          case "Irregularite":
+          case "Infraction":
+            delaiReviewerJours = 3;
+            break;
+          default:
+            delaiReviewerJours = 30;
+        }
+      }
+      
+      // Calculate auditor status
+      const isAuditeurLate = now > new Date(existingReview.dateLimiteDeclarationRapport);
+      
+      const updateData: any = {
+        rapportDeclare: data.rapportDeclare,
+        typeObservation: data.typeObservation,
+        dateDeclarationRapport: now,
+        statutDelaiAuditeur: data.rapportDeclare === "oui" 
+          ? (isAuditeurLate ? "hors_delai" : "a_temps")
+          : "en_cours",
+      };
+      
+      // If report is declared, start reviewer timer
+      if (data.rapportDeclare === "oui") {
+        const dateLimiteReview = new Date(now);
+        dateLimiteReview.setDate(dateLimiteReview.getDate() + delaiReviewerJours);
+        
+        updateData.delaiReviewerJours = delaiReviewerJours;
+        updateData.dateDebutTimerReviewer = now;
+        updateData.dateLimiteReview = dateLimiteReview;
+        updateData.statutDelaiReviewer = "en_cours";
+      }
+      
+      const review = await storage.updateReview(req.params.id, updateData, organisationId);
+      res.json(review);
+    } catch (error) {
+      console.error("Error updating review:", error);
+      res.status(500).json({ message: "Erreur lors de la mise à jour de la review" });
+    }
+  });
+
+  // Reviewer submits review
+  app.patch("/api/reviews/:id/submit-review", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const data = updateReviewReviewerSchema.parse(req.body);
+      
+      const existingReview = await storage.getReview(req.params.id, organisationId);
+      if (!existingReview) {
+        return res.status(404).json({ message: "Review non trouvée" });
+      }
+      
+      if (existingReview.rapportDeclare !== "oui") {
+        return res.status(400).json({ message: "Le rapport n'a pas encore été déclaré" });
+      }
+      
+      const now = new Date();
+      const isReviewerLate = existingReview.dateLimiteReview 
+        ? now > new Date(existingReview.dateLimiteReview)
+        : false;
+      
+      const updateData = {
+        commentaireReviewer: data.commentaireReviewer,
+        dateRealisationReview: now,
+        statutDelaiReviewer: isReviewerLate ? "hors_delai" as const : "a_temps" as const,
+      };
+      
+      const review = await storage.updateReview(req.params.id, updateData, organisationId);
+      res.json(review);
+    } catch (error) {
+      console.error("Error submitting review:", error);
+      res.status(500).json({ message: "Erreur lors de la soumission de la review" });
+    }
+  });
+
+  // Assign reviewer to a review
+  app.patch("/api/reviews/:id/assign-reviewer", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const { idReviewer } = req.body;
+      
+      if (!idReviewer) {
+        return res.status(400).json({ message: "idReviewer est requis" });
+      }
+      
+      const review = await storage.updateReview(req.params.id, { idReviewer }, organisationId);
+      res.json(review);
+    } catch (error) {
+      console.error("Error assigning reviewer:", error);
+      res.status(500).json({ message: "Erreur lors de l'assignation du reviewer" });
+    }
+  });
+
+  // Delete review
+  app.delete("/api/reviews/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      await storage.deleteReview(req.params.id, organisationId);
+      res.json({ message: "Review supprimée avec succès" });
+    } catch (error) {
+      console.error("Error deleting review:", error);
+      res.status(500).json({ message: "Erreur lors de la suppression de la review" });
+    }
+  });
+
+  // Get reviews for auditor (their own reviews)
+  app.get("/api/auditeur/reviews", isAuthenticated, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
+      
+      if (!auditeur) {
+        return res.status(404).json({ message: "Auditeur non trouvé" });
+      }
+      
+      const myReviews = await storage.getReviewsByAuditeur(auditeur.id, organisationId);
+      res.json(myReviews);
+    } catch (error) {
+      console.error("Error fetching auditeur reviews:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération des reviews" });
     }
   });
 

@@ -10,6 +10,7 @@ import {
   photosAudit,
   mouvementsAuditeur,
   kilometrageAuditeur,
+  reviews,
   type User,
   type UpsertUser,
   type InsertUser,
@@ -34,6 +35,8 @@ import {
   type InsertMouvementAuditeur,
   type KilometrageAuditeur,
   type InsertKilometrageAuditeur,
+  type Review,
+  type InsertReview,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc, inArray } from "drizzle-orm";
@@ -44,6 +47,13 @@ export type AuditWithDetails = Audit & {
   nomTypeAudit?: string;
   operateur?: Operateur;
   auditeurs?: Auditeur[];
+};
+
+export type ReviewWithDetails = Review & {
+  audit?: Audit;
+  auditeur?: Auditeur;
+  reviewer?: Auditeur;
+  operateur?: Operateur;
 };
 
 export interface IStorage {
@@ -122,6 +132,15 @@ export interface IStorage {
   // KilometrageAuditeur operations
   getKilometrages(auditeurId?: string, period?: string, organisationId?: string): Promise<KilometrageAuditeur[]>;
   createOrUpdateKilometrage(kilometrage: InsertKilometrageAuditeur): Promise<KilometrageAuditeur>;
+
+  // Review operations
+  getReviews(organisationId: string): Promise<ReviewWithDetails[]>;
+  getReview(id: string, organisationId: string): Promise<ReviewWithDetails | undefined>;
+  getReviewByAudit(auditId: string, organisationId: string): Promise<Review | undefined>;
+  getReviewsByAuditeur(auditeurId: string, organisationId: string): Promise<Review[]>;
+  createReview(review: InsertReview): Promise<Review>;
+  updateReview(id: string, review: Partial<InsertReview>, organisationId: string): Promise<Review>;
+  deleteReview(id: string, organisationId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -933,6 +952,97 @@ export class DatabaseStorage implements IStorage {
       .values(kilometrageData)
       .returning();
     return kilometrage;
+  }
+
+  // Review operations
+  async getReviews(organisationId: string): Promise<ReviewWithDetails[]> {
+    const results = await db
+      .select({
+        review: reviews,
+        audit: audits,
+        auditeur: auditeurs,
+        operateur: operateurs,
+      })
+      .from(reviews)
+      .leftJoin(audits, eq(reviews.idAudit, audits.id))
+      .leftJoin(auditeurs, eq(reviews.idAuditeur, auditeurs.id))
+      .leftJoin(operateurs, eq(audits.idOperateur, operateurs.id))
+      .where(eq(reviews.idOrganisation, organisationId))
+      .orderBy(desc(reviews.createdAt));
+
+    return results.map(r => ({
+      ...r.review,
+      audit: r.audit || undefined,
+      auditeur: r.auditeur || undefined,
+      operateur: r.operateur || undefined,
+    }));
+  }
+
+  async getReview(id: string, organisationId: string): Promise<ReviewWithDetails | undefined> {
+    const results = await db
+      .select({
+        review: reviews,
+        audit: audits,
+        auditeur: auditeurs,
+        operateur: operateurs,
+      })
+      .from(reviews)
+      .leftJoin(audits, eq(reviews.idAudit, audits.id))
+      .leftJoin(auditeurs, eq(reviews.idAuditeur, auditeurs.id))
+      .leftJoin(operateurs, eq(audits.idOperateur, operateurs.id))
+      .where(and(eq(reviews.id, id), eq(reviews.idOrganisation, organisationId)));
+
+    if (results.length === 0) return undefined;
+
+    const r = results[0];
+    
+    let reviewer: Auditeur | undefined = undefined;
+    if (r.review.idReviewer) {
+      const reviewerResults = await db.select().from(auditeurs).where(eq(auditeurs.id, r.review.idReviewer));
+      reviewer = reviewerResults[0] || undefined;
+    }
+
+    return {
+      ...r.review,
+      audit: r.audit || undefined,
+      auditeur: r.auditeur || undefined,
+      reviewer,
+      operateur: r.operateur || undefined,
+    };
+  }
+
+  async getReviewByAudit(auditId: string, organisationId: string): Promise<Review | undefined> {
+    const results = await db
+      .select()
+      .from(reviews)
+      .where(and(eq(reviews.idAudit, auditId), eq(reviews.idOrganisation, organisationId)));
+    return results[0];
+  }
+
+  async getReviewsByAuditeur(auditeurId: string, organisationId: string): Promise<Review[]> {
+    return await db
+      .select()
+      .from(reviews)
+      .where(and(eq(reviews.idAuditeur, auditeurId), eq(reviews.idOrganisation, organisationId)))
+      .orderBy(desc(reviews.createdAt));
+  }
+
+  async createReview(review: InsertReview): Promise<Review> {
+    const [newReview] = await db.insert(reviews).values(review).returning();
+    return newReview;
+  }
+
+  async updateReview(id: string, review: Partial<InsertReview>, organisationId: string): Promise<Review> {
+    const [updatedReview] = await db
+      .update(reviews)
+      .set({ ...review, updatedAt: new Date() })
+      .where(and(eq(reviews.id, id), eq(reviews.idOrganisation, organisationId)))
+      .returning();
+    return updatedReview;
+  }
+
+  async deleteReview(id: string, organisationId: string): Promise<void> {
+    await db.delete(reviews).where(and(eq(reviews.id, id), eq(reviews.idOrganisation, organisationId)));
   }
 }
 

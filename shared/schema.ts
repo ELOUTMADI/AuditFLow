@@ -563,3 +563,108 @@ export type InsertKilometrageAuditeur = z.infer<
   typeof insertKilometrageAuditeurSchema
 >;
 export type KilometrageAuditeur = typeof kilometrageAuditeur.$inferSelect;
+
+// ============================================================
+// REVIEW TABLE (Audit Deadline Tracking)
+// ============================================================
+
+export const reviews = pgTable("reviews", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  idAudit: varchar("id_audit")
+    .notNull()
+    .references(() => audits.id, { onDelete: "cascade" }),
+  idAuditeur: varchar("id_auditeur")
+    .notNull()
+    .references(() => auditeurs.id, { onDelete: "cascade" }),
+  idReviewer: varchar("id_reviewer")
+    .references(() => auditeurs.id, { onDelete: "set null" }),
+  
+  dateFinAudit: timestamp("date_fin_audit").notNull(),
+  
+  typeObservation: varchar("type_observation", {
+    enum: ["NC", "Inobservation", "Irregularite", "Infraction"],
+  }),
+  
+  delaiAuditeurJours: integer("delai_auditeur_jours").notNull().default(30),
+  dateLimiteDeclarationRapport: timestamp("date_limite_declaration_rapport").notNull(),
+  rapportDeclare: varchar("rapport_declare", { enum: ["oui", "non"] })
+    .notNull()
+    .default("non"),
+  dateDeclarationRapport: timestamp("date_declaration_rapport"),
+  statutDelaiAuditeur: varchar("statut_delai_auditeur", {
+    enum: ["en_cours", "a_temps", "hors_delai"],
+  })
+    .notNull()
+    .default("en_cours"),
+  
+  delaiReviewerJours: integer("delai_reviewer_jours"),
+  dateDebutTimerReviewer: timestamp("date_debut_timer_reviewer"),
+  dateLimiteReview: timestamp("date_limite_review"),
+  dateRealisationReview: timestamp("date_realisation_review"),
+  commentaireReviewer: text("commentaire_reviewer"),
+  statutDelaiReviewer: varchar("statut_delai_reviewer", {
+    enum: ["en_attente", "en_cours", "a_temps", "hors_delai"],
+  })
+    .notNull()
+    .default("en_attente"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const reviewsRelations = relations(reviews, ({ one }) => ({
+  organisation: one(organisations, {
+    fields: [reviews.idOrganisation],
+    references: [organisations.id],
+  }),
+  audit: one(audits, {
+    fields: [reviews.idAudit],
+    references: [audits.id],
+  }),
+  auditeur: one(auditeurs, {
+    fields: [reviews.idAuditeur],
+    references: [auditeurs.id],
+  }),
+  reviewer: one(auditeurs, {
+    fields: [reviews.idReviewer],
+    references: [auditeurs.id],
+  }),
+}));
+
+export const insertReviewSchema = createInsertSchema(reviews).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  idOrganisation: z.string().optional(),
+  dateFinAudit: z.coerce.date(),
+  typeObservation: z.enum(["NC", "Inobservation", "Irregularite", "Infraction"]).optional().nullable(),
+  delaiAuditeurJours: z.number().int().positive().default(30),
+  dateLimiteDeclarationRapport: z.coerce.date(),
+  rapportDeclare: z.enum(["oui", "non"]).default("non"),
+  dateDeclarationRapport: z.coerce.date().optional().nullable(),
+  statutDelaiAuditeur: z.enum(["en_cours", "a_temps", "hors_delai"]).default("en_cours"),
+  delaiReviewerJours: z.number().int().positive().optional().nullable(),
+  dateDebutTimerReviewer: z.coerce.date().optional().nullable(),
+  dateLimiteReview: z.coerce.date().optional().nullable(),
+  dateRealisationReview: z.coerce.date().optional().nullable(),
+  commentaireReviewer: z.string().max(5000).optional().nullable(),
+  statutDelaiReviewer: z.enum(["en_attente", "en_cours", "a_temps", "hors_delai"]).default("en_attente"),
+});
+export type InsertReview = z.infer<typeof insertReviewSchema>;
+export type Review = typeof reviews.$inferSelect;
+
+export const updateReviewAuditeurSchema = z.object({
+  rapportDeclare: z.enum(["oui", "non"]),
+  typeObservation: z.enum(["NC", "Inobservation", "Irregularite", "Infraction"]).optional().nullable(),
+});
+export type UpdateReviewAuditeur = z.infer<typeof updateReviewAuditeurSchema>;
+
+export const updateReviewReviewerSchema = z.object({
+  commentaireReviewer: z.string().max(5000),
+  dateRealisationReview: z.coerce.date().optional(),
+});
+export type UpdateReviewReviewer = z.infer<typeof updateReviewReviewerSchema>;

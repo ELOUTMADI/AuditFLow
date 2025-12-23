@@ -40,7 +40,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
 import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
-import type { Audit, Operateur, SiteAudit, TypeAudit, Auditeur } from "@shared/schema";
+import type { Audit, Operateur, SiteAudit, TypeAudit, Auditeur, Review } from "@shared/schema";
 
 type AuditWithDetails = Audit & {
   operateur?: Omit<Operateur, 'statutPaiement' | 'montantTotal' | 'montantPaye'>;
@@ -91,6 +91,31 @@ export default function AuditDetailsPage() {
   const { data: auditDetails, isLoading, error } = useQuery<AuditWithDetails>({
     queryKey: ["/api/auditeurs/me/audits", auditId],
     enabled: !!auditId,
+  });
+
+  const { data: review } = useQuery<Review>({
+    queryKey: ["/api/auditeurs/me/audits", auditId, "review"],
+    enabled: !!auditId && !!auditDetails?.dateExecution,
+  });
+
+  const declareReportMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}/declare-report`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId, "review"] });
+      toast({
+        title: "Succès",
+        description: "Le rapport a été déclaré comme inséré",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erreur",
+        description: "Impossible de déclarer le rapport",
+        variant: "destructive",
+      });
+    },
   });
 
   const saveSamplingMutation = useMutation({
@@ -631,6 +656,111 @@ export default function AuditDetailsPage() {
               </div>
             </AccordionContent>
           </AccordionItem>
+
+          {/* Report Declaration Section - Only show if audit is completed */}
+          {auditDetails.dateExecution && (
+            <AccordionItem value="report" className="border rounded-xl overflow-hidden bg-background">
+              <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/50" data-testid="accordion-report">
+                <div className="flex items-center gap-3">
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
+                    review?.rapportDeclare === "oui" 
+                      ? "bg-emerald-500/10" 
+                      : "bg-orange-500/10"
+                  }`}>
+                    <FileText className={`w-4.5 h-4.5 ${
+                      review?.rapportDeclare === "oui" 
+                        ? "text-emerald-600" 
+                        : "text-orange-600"
+                    }`} />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-semibold text-sm">Déclaration du rapport</p>
+                    <p className="text-xs text-muted-foreground font-normal">
+                      {review?.rapportDeclare === "oui" 
+                        ? "Rapport déclaré" 
+                        : review 
+                          ? "En attente de déclaration" 
+                          : "Suivi non initialisé"
+                      }
+                    </p>
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent className="px-4 pb-4">
+                <div className="pt-2 space-y-4">
+                  {review ? (
+                    <>
+                      <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                        <div>
+                          <p className="text-sm font-medium">Statut du rapport</p>
+                          <p className="text-xs text-muted-foreground">
+                            {review.rapportDeclare === "oui" ? "Déclaré" : "Non déclaré"}
+                          </p>
+                        </div>
+                        <Badge 
+                          className={
+                            review.statutDelaiAuditeur === "a_temps" 
+                              ? "bg-emerald-500/10 text-emerald-600" 
+                              : review.statutDelaiAuditeur === "hors_delai"
+                                ? "bg-red-500/10 text-red-600"
+                                : "bg-blue-500/10 text-blue-600"
+                          }
+                          data-testid="badge-statut-rapport"
+                        >
+                          {review.statutDelaiAuditeur === "a_temps" 
+                            ? "À temps" 
+                            : review.statutDelaiAuditeur === "hors_delai"
+                              ? "Hors délai"
+                              : "En cours"
+                          }
+                        </Badge>
+                      </div>
+
+                      {review.dateLimiteDeclarationRapport && (
+                        <InfoItem
+                          icon={Clock}
+                          label="Date limite de déclaration"
+                          value={format(new Date(review.dateLimiteDeclarationRapport), "EEEE d MMMM yyyy", { locale: fr })}
+                          testId="text-date-limite-rapport"
+                        />
+                      )}
+
+                      {review.dateDeclarationRapport && (
+                        <InfoItem
+                          icon={CheckCircle2}
+                          label="Rapport déclaré le"
+                          value={format(new Date(review.dateDeclarationRapport), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}
+                          testId="text-date-declaration-rapport"
+                        />
+                      )}
+
+                      {review.rapportDeclare !== "oui" && (
+                        <Button
+                          onClick={() => declareReportMutation.mutate()}
+                          disabled={declareReportMutation.isPending}
+                          className="w-full"
+                          data-testid="button-declare-report"
+                        >
+                          {declareReportMutation.isPending ? (
+                            "Déclaration en cours..."
+                          ) : (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 mr-2" />
+                              Déclarer le rapport inséré
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      Le suivi du rapport sera disponible après la création de la fiche de suivi.
+                    </p>
+                  )}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          )}
 
           {/* Operator Section */}
           {auditDetails.operateur && (

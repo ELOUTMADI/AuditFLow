@@ -8,6 +8,7 @@ import {
   TrendingUp,
   BookOpen,
   LogOut,
+  Clock,
 } from "lucide-react";
 import {
   Sidebar,
@@ -59,6 +60,11 @@ const adminMenuItems = [
     title: "Kilométrages",
     url: "/admin/kilometrages",
     icon: TrendingUp,
+  },
+  {
+    title: "Suivi Délais",
+    url: "/admin/reviews",
+    icon: Clock,
   },
   {
     title: "Références",

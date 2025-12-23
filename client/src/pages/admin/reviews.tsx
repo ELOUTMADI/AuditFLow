@@ -1,0 +1,453 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { 
+  Clock, 
+  Search, 
+  Filter, 
+  CheckCircle2, 
+  AlertCircle, 
+  Timer,
+  FileText,
+  User,
+  Building2,
+  Calendar,
+  MessageSquare,
+  BarChart3,
+  ArrowUpDown,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Skeleton } from "@/components/ui/skeleton";
+import { format, differenceInDays, isPast } from "date-fns";
+import { fr } from "date-fns/locale";
+import type { Review, Audit, Auditeur, Operateur } from "@shared/schema";
+
+type ReviewWithDetails = Review & {
+  audit?: Audit;
+  auditeur?: Auditeur;
+  reviewer?: Auditeur;
+  operateur?: Operateur;
+};
+
+type ReviewStats = {
+  total: number;
+  rapportsEnCours: number;
+  rapportsATemps: number;
+  rapportsHorsDelai: number;
+  reviewsEnAttente: number;
+  reviewsEnCours: number;
+  reviewsATemps: number;
+  reviewsHorsDelai: number;
+  tauxRapportsHorsDelai: number;
+  tauxReviewsHorsDelai: number;
+};
+
+const getStatusBadge = (status: string | null | undefined, type: "auditeur" | "reviewer") => {
+  const statusConfig = {
+    en_cours: { 
+      label: "En cours", 
+      className: "bg-blue-500/10 text-blue-600 hover:bg-blue-500/20" 
+    },
+    en_attente: { 
+      label: "En attente", 
+      className: "bg-gray-500/10 text-gray-600 hover:bg-gray-500/20" 
+    },
+    a_temps: { 
+      label: "À temps", 
+      className: "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20" 
+    },
+    hors_delai: { 
+      label: "Hors délai", 
+      className: "bg-red-500/10 text-red-600 hover:bg-red-500/20" 
+    },
+  };
+
+  const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.en_attente;
+  return <Badge className={config.className}>{config.label}</Badge>;
+};
+
+const getRemainingDays = (limitDate: Date | string | null | undefined) => {
+  if (!limitDate) return null;
+  const limit = new Date(limitDate);
+  const today = new Date();
+  const days = differenceInDays(limit, today);
+  
+  if (isPast(limit)) {
+    return { value: Math.abs(days), isLate: true };
+  }
+  return { value: days, isLate: false };
+};
+
+export default function ReviewsPage() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterAuditeur, setFilterAuditeur] = useState<string>("all");
+  const [filterStatut, setFilterStatut] = useState<string>("all");
+  const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
+  const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
+  const [reviewComment, setReviewComment] = useState("");
+  const { toast } = useToast();
+
+  const { data: reviews, isLoading } = useQuery<ReviewWithDetails[]>({
+    queryKey: ["/api/reviews"],
+  });
+
+  const { data: stats } = useQuery<ReviewStats>({
+    queryKey: ["/api/reviews/stats"],
+  });
+
+  const { data: auditeurs } = useQuery<Auditeur[]>({
+    queryKey: ["/api/auditeurs"],
+  });
+
+  const submitReviewMutation = useMutation({
+    mutationFn: async ({ id, comment }: { id: string; comment: string }) => {
+      return await apiRequest("PATCH", `/api/reviews/${id}/submit-review`, {
+        commentaireReviewer: comment,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/reviews"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reviews/stats"] });
+      setIsReviewDialogOpen(false);
+      setReviewComment("");
+      toast({
+        title: "Review soumise",
+        description: "La review a été enregistrée avec succès.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erreur",
+        description: "Impossible de soumettre la review.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const filteredReviews = reviews?.filter((review) => {
+    const matchesSearch = 
+      review.audit?.code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      review.auditeur?.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      review.operateur?.nomOperateur?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesAuditeur = filterAuditeur === "all" || review.idAuditeur === filterAuditeur;
+    
+    const matchesStatut = filterStatut === "all" || 
+      (filterStatut === "rapports_hors_delai" && review.statutDelaiAuditeur === "hors_delai") ||
+      (filterStatut === "reviews_hors_delai" && review.statutDelaiReviewer === "hors_delai") ||
+      (filterStatut === "en_cours" && (review.statutDelaiAuditeur === "en_cours" || review.statutDelaiReviewer === "en_cours"));
+
+    return matchesSearch && matchesAuditeur && matchesStatut;
+  });
+
+  const handleOpenReviewDialog = (reviewId: string) => {
+    setSelectedReviewId(reviewId);
+    setIsReviewDialogOpen(true);
+  };
+
+  const handleSubmitReview = () => {
+    if (!selectedReviewId || !reviewComment.trim()) return;
+    submitReviewMutation.mutate({ id: selectedReviewId, comment: reviewComment });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Suivi des Délais</h1>
+          <p className="text-muted-foreground">
+            Gestion des délais de déclaration de rapports et reviews
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 gap-2">
+            <CardTitle className="text-sm font-medium">Total</CardTitle>
+            <BarChart3 className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="stat-total-reviews">{stats?.total || 0}</div>
+            <p className="text-xs text-muted-foreground">Audits terminés</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 gap-2">
+            <CardTitle className="text-sm font-medium">Rapports en cours</CardTitle>
+            <Timer className="h-4 w-4 text-blue-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600" data-testid="stat-rapports-en-cours">{stats?.rapportsEnCours || 0}</div>
+            <p className="text-xs text-muted-foreground">En attente de déclaration</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 gap-2">
+            <CardTitle className="text-sm font-medium">Rapports hors délai</CardTitle>
+            <AlertCircle className="h-4 w-4 text-red-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-600" data-testid="stat-rapports-hors-delai">{stats?.rapportsHorsDelai || 0}</div>
+            <p className="text-xs text-muted-foreground">{stats?.tauxRapportsHorsDelai || 0}% du total</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 gap-2">
+            <CardTitle className="text-sm font-medium">Reviews hors délai</CardTitle>
+            <AlertCircle className="h-4 w-4 text-orange-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-orange-600" data-testid="stat-reviews-hors-delai">{stats?.reviewsHorsDelai || 0}</div>
+            <p className="text-xs text-muted-foreground">{stats?.tauxReviewsHorsDelai || 0}% des reviews</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Rechercher par code, auditeur, opérateur..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+                data-testid="input-search-reviews"
+              />
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              <Select value={filterAuditeur} onValueChange={setFilterAuditeur}>
+                <SelectTrigger className="w-[180px]" data-testid="select-filter-auditeur">
+                  <User className="w-4 h-4 mr-2" />
+                  <SelectValue placeholder="Auditeur" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les auditeurs</SelectItem>
+                  {auditeurs?.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.prenom} {a.nom}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterStatut} onValueChange={setFilterStatut}>
+                <SelectTrigger className="w-[180px]" data-testid="select-filter-statut">
+                  <Filter className="w-4 h-4 mr-2" />
+                  <SelectValue placeholder="Statut" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les statuts</SelectItem>
+                  <SelectItem value="en_cours">En cours</SelectItem>
+                  <SelectItem value="rapports_hors_delai">Rapports hors délai</SelectItem>
+                  <SelectItem value="reviews_hors_delai">Reviews hors délai</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="space-y-4">
+              {[...Array(5)].map((_, i) => (
+                <Skeleton key={i} className="h-16 w-full" />
+              ))}
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Audit</TableHead>
+                  <TableHead>Opérateur</TableHead>
+                  <TableHead>Auditeur</TableHead>
+                  <TableHead>Fin audit</TableHead>
+                  <TableHead>Délai rapport</TableHead>
+                  <TableHead>Statut rapport</TableHead>
+                  <TableHead>Délai review</TableHead>
+                  <TableHead>Statut review</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredReviews?.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                      Aucune review trouvée
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredReviews?.map((review) => {
+                    const auditeurRemaining = getRemainingDays(review.dateLimiteDeclarationRapport);
+                    const reviewerRemaining = getRemainingDays(review.dateLimiteReview);
+                    
+                    return (
+                      <TableRow key={review.id} data-testid={`row-review-${review.id}`}>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-muted-foreground" />
+                            <span className="font-mono text-sm">{review.audit?.code || "-"}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Building2 className="w-4 h-4 text-muted-foreground" />
+                            <span className="truncate max-w-[150px]">
+                              {review.operateur?.nomOperateur || "-"}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm">
+                            {review.auditeur ? `${review.auditeur.prenom} ${review.auditeur.nom}` : "-"}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm text-muted-foreground">
+                            {review.dateFinAudit 
+                              ? format(new Date(review.dateFinAudit), "dd/MM/yyyy", { locale: fr })
+                              : "-"
+                            }
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          {review.statutDelaiAuditeur === "en_cours" && auditeurRemaining ? (
+                            <span className={`text-sm font-medium ${auditeurRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
+                              {auditeurRemaining.isLate 
+                                ? `-${auditeurRemaining.value}j` 
+                                : `${auditeurRemaining.value}j restants`
+                              }
+                            </span>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">
+                              {review.delaiAuditeurJours}j
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {getStatusBadge(review.statutDelaiAuditeur, "auditeur")}
+                        </TableCell>
+                        <TableCell>
+                          {review.statutDelaiReviewer === "en_cours" && reviewerRemaining ? (
+                            <span className={`text-sm font-medium ${reviewerRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
+                              {reviewerRemaining.isLate 
+                                ? `-${reviewerRemaining.value}j` 
+                                : `${reviewerRemaining.value}j restants`
+                              }
+                            </span>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">
+                              {review.delaiReviewerJours ? `${review.delaiReviewerJours}j` : "-"}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {getStatusBadge(review.statutDelaiReviewer, "reviewer")}
+                        </TableCell>
+                        <TableCell>
+                          {review.rapportDeclare === "oui" && review.statutDelaiReviewer === "en_cours" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenReviewDialog(review.id)}
+                              data-testid={`button-submit-review-${review.id}`}
+                            >
+                              <MessageSquare className="w-4 h-4 mr-1" />
+                              Reviewer
+                            </Button>
+                          )}
+                          {review.commentaireReviewer && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setSelectedReviewId(review.id);
+                                setReviewComment(review.commentaireReviewer || "");
+                                setIsReviewDialogOpen(true);
+                              }}
+                              data-testid={`button-view-review-${review.id}`}
+                            >
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={isReviewDialogOpen} onOpenChange={setIsReviewDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Soumettre une review</DialogTitle>
+            <DialogDescription>
+              Entrez votre commentaire de review pour cet audit.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <Textarea
+              placeholder="Votre commentaire de review..."
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              className="min-h-[150px]"
+              data-testid="textarea-review-comment"
+            />
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsReviewDialogOpen(false)}
+              data-testid="button-cancel-review"
+            >
+              Annuler
+            </Button>
+            <Button
+              onClick={handleSubmitReview}
+              disabled={!reviewComment.trim() || submitReviewMutation.isPending}
+              data-testid="button-confirm-review"
+            >
+              {submitReviewMutation.isPending ? "Envoi..." : "Soumettre"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
