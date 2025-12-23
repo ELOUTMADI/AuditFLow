@@ -9,6 +9,8 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Audit } from "@shared/schema";
 import { Camera, Check, Save } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { ObjectUploader } from "@/components/ObjectUploader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
@@ -22,6 +24,7 @@ export default function AuditExecutionPage() {
   const [, navigate] = useLocation();
   const auditId = params?.id;
   const [observations, setObservations] = useState("");
+  const [typeObservation, setTypeObservation] = useState<string>("");
   const { toast } = useToast();
   const { currentPosition } = useGPSStore();
 
@@ -55,6 +58,7 @@ export default function AuditExecutionPage() {
     mutationFn: async () => {
       await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
         dateExecution: new Date().toISOString(),
+        typeObservation: typeObservation || null,
       });
     },
     onSuccess: () => {
@@ -221,12 +225,38 @@ export default function AuditExecutionPage() {
         {/* Complete Audit */}
         {!audit.dateExecution && (
           <Card className="border-green-200 dark:border-green-900 bg-green-50/50 dark:bg-green-950/20">
-            <CardContent className="p-4 md:p-6">
+            <CardContent className="p-4 md:p-6 space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="typeObservation" className="text-sm font-medium">
+                  Type d'observation *
+                </Label>
+                <Select
+                  value={typeObservation}
+                  onValueChange={setTypeObservation}
+                >
+                  <SelectTrigger 
+                    id="typeObservation"
+                    className="w-full"
+                    data-testid="select-type-observation"
+                  >
+                    <SelectValue placeholder="Sélectionner le type d'observation" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NC">NC (Non-conformité) - 30 jours</SelectItem>
+                    <SelectItem value="Inobservation">Inobservation - 20 jours</SelectItem>
+                    <SelectItem value="Irregularite">Irrégularité - 4 jours</SelectItem>
+                    <SelectItem value="Infraction">Infraction - 4 jours</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Délai pour déclarer le rapport dans la base externe
+                </p>
+              </div>
               <Button
                 className="w-full h-auto py-3 md:py-4 bg-green-600 hover:bg-green-700"
                 size="lg"
                 onClick={() => completeAuditMutation.mutate()}
-                disabled={completeAuditMutation.isPending}
+                disabled={completeAuditMutation.isPending || !typeObservation}
                 data-testid="button-complete-audit"
               >
                 <Check className="w-5 h-5 mr-2" />

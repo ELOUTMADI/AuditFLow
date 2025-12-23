@@ -1054,6 +1054,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         observations, 
         dateExecution, 
         imageUrl,
+        typeObservation,
         // Champs d'échantillonnage
         echantillonnage,
         nombreEchantillons,
@@ -1145,14 +1146,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Si l'audit est terminé (dateExecution définie), créer automatiquement une review
       if (dateExecution !== undefined && !audit.dateExecution) {
+        // Valider que typeObservation est fourni quand on termine l'audit
+        const validTypes = ["NC", "Inobservation", "Irregularite", "Infraction"];
+        if (!typeObservation || !validTypes.includes(typeObservation)) {
+          return res.status(400).json({ 
+            error: "Le type d'observation est requis pour terminer l'audit (NC, Inobservation, Irregularite, ou Infraction)" 
+          });
+        }
+        
         try {
           // Vérifier qu'une review n'existe pas déjà
           const existingReview = await storage.getReviewByAudit(auditId, organisationId);
           if (!existingReview) {
             const dateFinAudit = new Date(dateExecution);
             
-            // Délai par défaut: 30 jours (sans observation spécifique)
-            const delaiAuditeurJours = 30;
+            // Calcul du délai auditeur selon le type d'observation
+            // NC → 30 jours, Inobservation → 20 jours, Irrégularité/Infraction → 4 jours
+            let delaiAuditeurJours = 30; // Défaut si pas d'observation
+            if (typeObservation === "NC") {
+              delaiAuditeurJours = 30;
+            } else if (typeObservation === "Inobservation") {
+              delaiAuditeurJours = 20;
+            } else if (typeObservation === "Irregularite" || typeObservation === "Infraction") {
+              delaiAuditeurJours = 4;
+            }
+            
             const dateLimiteDeclarationRapport = new Date(dateFinAudit);
             dateLimiteDeclarationRapport.setDate(dateLimiteDeclarationRapport.getDate() + delaiAuditeurJours);
             
@@ -1161,13 +1179,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
               idAudit: auditId,
               idAuditeur: auditeur.id,
               dateFinAudit,
+              typeObservation: typeObservation || null,
               delaiAuditeurJours,
               dateLimiteDeclarationRapport,
               rapportDeclare: "non",
               statutDelaiAuditeur: "en_cours",
               statutDelaiReviewer: "en_attente",
             });
-            console.log(`Review créée automatiquement pour l'audit ${auditId}`);
+            console.log(`Review créée automatiquement pour l'audit ${auditId} avec délai ${delaiAuditeurJours}j`);
           }
         } catch (reviewError) {
           console.error("Erreur lors de la création de la review:", reviewError);
@@ -1236,15 +1255,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const dateLimite = review.dateLimiteDeclarationRapport ? new Date(review.dateLimiteDeclarationRapport) : null;
       const statutDelaiAuditeur = dateLimite && now > dateLimite ? "hors_delai" : "a_temps";
 
-      // Déterminer le type d'observation le plus grave pour calculer le délai reviewer
-      const audit = await storage.getAudit(auditId, organisationId);
-      let delaiReviewerJours = 30; // Par défaut
+      // Calculer le délai reviewer selon le type d'observation
+      // Aucun NC → 30 jours, NC → 20 jours, Irrégularité/Infraction → 3 jours
+      let delaiReviewerJours = 30; // Par défaut (aucun NC)
       
-      if (audit?.observations) {
-        const obs = audit.observations.toLowerCase();
-        if (obs.includes("nc") || obs.includes("non-conformit")) {
+      if (review.typeObservation) {
+        if (review.typeObservation === "NC" || review.typeObservation === "Inobservation") {
           delaiReviewerJours = 20;
-        } else if (obs.includes("irregularit") || obs.includes("infraction")) {
+        } else if (review.typeObservation === "Irregularite" || review.typeObservation === "Infraction") {
           delaiReviewerJours = 3;
         }
       }
@@ -1615,11 +1633,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? now > new Date(existingReview.dateLimiteReview)
         : false;
       
-      const updateData = {
+      // Capture the reviewer identity
+      const reviewerUserId = req.currentUser.id;
+      const reviewerName = `${req.currentUser.prenom || ''} ${req.currentUser.nom || ''}`.trim() 
+        || req.currentUser.email 
+        || 'Admin';
+      
+      // Also try to find auditeur profile for backward compatibility
+      let idReviewer: string | undefined;
+      const reviewerAuditeur = await storage.getAuditeurByUserId(req.currentUser.id);
+      if (reviewerAuditeur) {
+        idReviewer = reviewerAuditeur.id;
+      }
+      
+      const updateData: any = {
         commentaireReviewer: data.commentaireReviewer,
         dateRealisationReview: now,
         statutDelaiReviewer: isReviewerLate ? "hors_delai" as const : "a_temps" as const,
+        reviewerUserId,
+        reviewerName,
       };
+      
+      // Also set idReviewer if we found an auditeur profile
+      if (idReviewer) {
+        updateData.idReviewer = idReviewer;
+      }
       
       const review = await storage.updateReview(req.params.id, updateData, organisationId);
       res.json(review);

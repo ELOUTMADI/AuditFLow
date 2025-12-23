@@ -581,6 +581,8 @@ export const reviews = pgTable("reviews", {
     .references(() => auditeurs.id, { onDelete: "cascade" }),
   idReviewer: varchar("id_reviewer")
     .references(() => auditeurs.id, { onDelete: "set null" }),
+  reviewerUserId: varchar("reviewer_user_id")
+    .references(() => users.id, { onDelete: "set null" }),
   
   dateFinAudit: timestamp("date_fin_audit").notNull(),
   
@@ -605,6 +607,7 @@ export const reviews = pgTable("reviews", {
   dateLimiteReview: timestamp("date_limite_review"),
   dateRealisationReview: timestamp("date_realisation_review"),
   commentaireReviewer: text("commentaire_reviewer"),
+  reviewerName: varchar("reviewer_name", { length: 255 }),
   statutDelaiReviewer: varchar("statut_delai_reviewer", {
     enum: ["en_attente", "en_cours", "a_temps", "hors_delai"],
   })
@@ -652,6 +655,8 @@ export const insertReviewSchema = createInsertSchema(reviews).omit({
   dateLimiteReview: z.coerce.date().optional().nullable(),
   dateRealisationReview: z.coerce.date().optional().nullable(),
   commentaireReviewer: z.string().max(5000).optional().nullable(),
+  reviewerUserId: z.string().optional().nullable(),
+  reviewerName: z.string().max(255).optional().nullable(),
   statutDelaiReviewer: z.enum(["en_attente", "en_cours", "a_temps", "hors_delai"]).default("en_attente"),
 });
 export type InsertReview = z.infer<typeof insertReviewSchema>;

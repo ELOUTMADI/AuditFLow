@@ -114,9 +114,12 @@ Preferred communication style: Simple, everyday language.
 
 **Reviews Deadline Logic:**
 - When audit is completed (dateExecution set), a review entry is automatically created
-- Auditeur has 30 days to declare report insertion
-- Reviewer deadline varies based on observation type:
-  - NC (Non-conformité): 20 days
+- Auditeur deadline varies based on observation type selected at audit completion:
+  - NC (Non-conformité): 30 days
+  - Inobservation: 20 days
+  - Irrégularité/Infraction: 4 days
+- Reviewer deadline (starts when report is declared):
+  - NC/Inobservation: 20 days
   - Irrégularité/Infraction: 3 days
   - Other: 30 days
 - Status tracking: en_cours → a_temps/hors_delai based on deadline compliance

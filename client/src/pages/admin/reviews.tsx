@@ -106,6 +106,19 @@ const getRemainingDays = (limitDate: Date | string | null | undefined) => {
   return { value: days, isLate: false };
 };
 
+const getTypeObservationBadge = (type: string | null | undefined) => {
+  const typeConfig: Record<string, { label: string; className: string }> = {
+    NC: { label: "NC", className: "bg-red-500/10 text-red-600" },
+    Inobservation: { label: "Inobservation", className: "bg-orange-500/10 text-orange-600" },
+    Irregularite: { label: "Irrégularité", className: "bg-amber-500/10 text-amber-600" },
+    Infraction: { label: "Infraction", className: "bg-purple-500/10 text-purple-600" },
+  };
+  
+  if (!type) return <span className="text-muted-foreground">-</span>;
+  const config = typeConfig[type] || { label: type, className: "bg-gray-500/10 text-gray-600" };
+  return <Badge className={config.className}>{config.label}</Badge>;
+};
+
 export default function ReviewsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterAuditeur, setFilterAuditeur] = useState<string>("all");
@@ -293,18 +306,20 @@ export default function ReviewsPage() {
                   <TableHead>Audit</TableHead>
                   <TableHead>Opérateur</TableHead>
                   <TableHead>Auditeur</TableHead>
+                  <TableHead>Type</TableHead>
                   <TableHead>Fin audit</TableHead>
                   <TableHead>Délai rapport</TableHead>
                   <TableHead>Statut rapport</TableHead>
                   <TableHead>Délai review</TableHead>
                   <TableHead>Statut review</TableHead>
+                  <TableHead>Reviewer</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredReviews?.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                       Aucune review trouvée
                     </TableCell>
                   </TableRow>
@@ -333,6 +348,9 @@ export default function ReviewsPage() {
                           <span className="text-sm">
                             {review.auditeur ? `${review.auditeur.prenom} ${review.auditeur.nom}` : "-"}
                           </span>
+                        </TableCell>
+                        <TableCell>
+                          {getTypeObservationBadge(review.typeObservation)}
                         </TableCell>
                         <TableCell>
                           <span className="text-sm text-muted-foreground">
@@ -375,6 +393,21 @@ export default function ReviewsPage() {
                         </TableCell>
                         <TableCell>
                           {getStatusBadge(review.statutDelaiReviewer, "reviewer")}
+                        </TableCell>
+                        <TableCell>
+                          {review.reviewerName ? (
+                            <span className="text-sm">{review.reviewerName}</span>
+                          ) : review.reviewer ? (
+                            <span className="text-sm">
+                              {review.reviewer.prenom} {review.reviewer.nom}
+                            </span>
+                          ) : review.commentaireReviewer ? (
+                            <span className="text-sm text-muted-foreground italic">
+                              Non identifié
+                            </span>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">-</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           {review.rapportDeclare === "oui" && review.statutDelaiReviewer === "en_cours" && (
