@@ -824,7 +824,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/audits/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const { idOrganisation, idAuditeurs, ...updateData } = req.body;
+      // Extract sampling fields to prevent admin from overwriting auditor-submitted data
+      const { 
+        idOrganisation, 
+        idAuditeurs,
+        // Exclude sampling fields - these are filled by auditors only
+        echantillonnage: _e,
+        nombreEchantillons: _ne,
+        produit: _p,
+        laboratoire: _l,
+        substanceRecherche: _sr,
+        multiresidue: _m,
+        dateEchantillonnage: _de,
+        typeEchantillon: _te,
+        ...updateData 
+      } = req.body;
       const organisationId = getOrganisationId(req.currentUser);
       
       // If idAuditeurs is provided, use updateAuditWithAuditeurs
@@ -1032,11 +1046,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Route pour permettre aux auditeurs de mettre à jour leur audit (observations, terminer, imageUrl)
+  // Route pour permettre aux auditeurs de mettre à jour leur audit (observations, terminer, imageUrl, échantillonnage)
   app.patch("/api/auditeurs/me/audits/:id", isAuthenticated, async (req: any, res) => {
     try {
       const auditId = req.params.id;
-      const { observations, dateExecution, imageUrl } = req.body;
+      const { 
+        observations, 
+        dateExecution, 
+        imageUrl,
+        // Champs d'échantillonnage
+        echantillonnage,
+        nombreEchantillons,
+        produit,
+        laboratoire,
+        substanceRecherche,
+        multiresidue,
+        dateEchantillonnage,
+        typeEchantillon
+      } = req.body;
       
       const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
       if (!auditeur) {
@@ -1059,7 +1086,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Vous n'êtes pas assigné à cet audit" });
       }
 
-      // Construire les données de mise à jour
+      // Construire les données de mise à jour - only include fields that are explicitly provided
       const updateData: any = {};
       if (observations !== undefined) {
         updateData.observations = observations;
@@ -1069,6 +1096,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       if (imageUrl !== undefined) {
         updateData.imageUrl = imageUrl;
+      }
+      
+      // Champs d'échantillonnage - validate and only include non-empty values
+      if (echantillonnage !== undefined && echantillonnage !== "") {
+        updateData.echantillonnage = echantillonnage;
+      }
+      if (nombreEchantillons !== undefined && nombreEchantillons !== null && nombreEchantillons !== "") {
+        const parsed = parseInt(nombreEchantillons.toString(), 10);
+        if (!isNaN(parsed) && parsed >= 0) {
+          updateData.nombreEchantillons = parsed;
+        }
+      }
+      if (produit !== undefined && produit !== "") {
+        updateData.produit = produit;
+      }
+      if (laboratoire !== undefined && laboratoire !== "") {
+        // Validate laboratoire enum
+        const validLabs = ["AGQ Maroc", "LC2A", "CLIC LAB", "AGQ Maroc - LC2A - CLIC LAB"];
+        if (validLabs.includes(laboratoire)) {
+          updateData.laboratoire = laboratoire;
+        }
+      }
+      if (substanceRecherche !== undefined && substanceRecherche !== "") {
+        updateData.substanceRecherche = substanceRecherche;
+      }
+      if (multiresidue !== undefined && multiresidue !== "") {
+        // Validate multiresidue enum
+        if (multiresidue === "oui" || multiresidue === "non") {
+          updateData.multiresidue = multiresidue;
+        }
+      }
+      if (dateEchantillonnage !== undefined && dateEchantillonnage !== "" && dateEchantillonnage !== null) {
+        const parsedDate = new Date(dateEchantillonnage);
+        if (!isNaN(parsedDate.getTime())) {
+          updateData.dateEchantillonnage = parsedDate;
+        }
+      }
+      if (typeEchantillon !== undefined && typeEchantillon !== "") {
+        // Validate typeEchantillon enum
+        if (typeEchantillon === "ppca" || typeEchantillon === "auditeur") {
+          updateData.typeEchantillon = typeEchantillon;
+        }
       }
 
       // Mettre à jour l'audit

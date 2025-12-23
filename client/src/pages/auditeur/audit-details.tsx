@@ -1,10 +1,16 @@
+import { useState } from "react";
 import { useRoute, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { 
   Calendar, 
   MapPin, 
@@ -22,7 +28,9 @@ import {
   FlaskConical,
   TestTube,
   Package,
-  Hash
+  Hash,
+  Save,
+  Edit2
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -62,11 +70,105 @@ const getActivityLabel = (code: string) => {
 export default function AuditDetailsPage() {
   const [, params] = useRoute("/auditeur/audit/:id");
   const auditId = params?.id;
+  const { toast } = useToast();
+
+  // État pour le mode édition échantillonnage
+  const [isEditingSampling, setIsEditingSampling] = useState(false);
+  const [samplingData, setSamplingData] = useState({
+    echantillonnage: "",
+    nombreEchantillons: "",
+    produit: "",
+    laboratoire: "",
+    substanceRecherche: "",
+    multiresidue: "",
+    dateEchantillonnage: "",
+    typeEchantillon: "",
+  });
 
   const { data: auditDetails, isLoading, error } = useQuery<AuditWithDetails>({
     queryKey: ["/api/auditeurs/me/audits", auditId],
     enabled: !!auditId,
   });
+
+  // Mutation pour sauvegarder les données d'échantillonnage
+  const saveSamplingMutation = useMutation({
+    mutationFn: async (data: typeof samplingData) => {
+      // Only send non-empty values to avoid overwriting with nulls
+      const payload: Record<string, any> = {};
+      
+      if (data.echantillonnage.trim()) {
+        payload.echantillonnage = data.echantillonnage.trim();
+      }
+      if (data.nombreEchantillons.trim()) {
+        const parsed = parseInt(data.nombreEchantillons, 10);
+        if (!isNaN(parsed) && parsed >= 0) {
+          payload.nombreEchantillons = parsed;
+        }
+      }
+      if (data.produit.trim()) {
+        payload.produit = data.produit.trim();
+      }
+      if (data.laboratoire) {
+        payload.laboratoire = data.laboratoire;
+      }
+      if (data.substanceRecherche.trim()) {
+        payload.substanceRecherche = data.substanceRecherche.trim();
+      }
+      if (data.multiresidue) {
+        payload.multiresidue = data.multiresidue;
+      }
+      if (data.dateEchantillonnage) {
+        payload.dateEchantillonnage = data.dateEchantillonnage;
+      }
+      if (data.typeEchantillon) {
+        payload.typeEchantillon = data.typeEchantillon;
+      }
+
+      return await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId] });
+      toast({
+        title: "Succès",
+        description: "Les informations d'échantillonnage ont été enregistrées",
+      });
+      setIsEditingSampling(false);
+    },
+    onError: () => {
+      toast({
+        title: "Erreur",
+        description: "Impossible d'enregistrer les informations",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Initialiser les données d'échantillonnage quand l'audit est chargé
+  const initSamplingForm = () => {
+    if (auditDetails) {
+      setSamplingData({
+        echantillonnage: auditDetails.echantillonnage || "",
+        nombreEchantillons: auditDetails.nombreEchantillons?.toString() || "",
+        produit: auditDetails.produit || "",
+        laboratoire: auditDetails.laboratoire || "",
+        substanceRecherche: auditDetails.substanceRecherche || "",
+        multiresidue: auditDetails.multiresidue || "",
+        dateEchantillonnage: auditDetails.dateEchantillonnage 
+          ? new Date(auditDetails.dateEchantillonnage).toISOString().slice(0, 10) 
+          : "",
+        typeEchantillon: auditDetails.typeEchantillon || "",
+      });
+    }
+    setIsEditingSampling(true);
+  };
+
+  const handleSaveSampling = () => {
+    saveSamplingMutation.mutate(samplingData);
+  };
+
+  const handleCancelSampling = () => {
+    setIsEditingSampling(false);
+  };
 
   const getStatusBadge = (statut: string) => {
     const variants: Record<string, { label: string; className: string }> = {
@@ -298,20 +400,160 @@ export default function AuditDetailsPage() {
           </CardContent>
         </Card>
 
-        {/* Informations d'échantillonnage */}
-        {(auditDetails.echantillonnage || auditDetails.nombreEchantillons || auditDetails.produit || 
-          auditDetails.laboratoire || auditDetails.substanceRecherche || auditDetails.multiresidue || 
-          auditDetails.dateEchantillonnage || auditDetails.typeEchantillon) && (
-          <Card className="mb-4 md:mb-6">
-            <CardHeader className="p-4 md:p-6 pb-3">
+        {/* Section Échantillonnage - Formulaire éditable par l'auditeur */}
+        <Card className="mb-4 md:mb-6">
+          <CardHeader className="p-4 md:p-6 pb-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <CardTitle className="text-base md:text-lg flex items-center gap-2">
                 <TestTube className="w-5 h-5" />
                 Informations d'échantillonnage
               </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 pt-0 md:p-6 md:pt-0 space-y-4">
+              {!isEditingSampling && (
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={initSamplingForm}
+                  data-testid="button-edit-sampling"
+                >
+                  <Edit2 className="w-4 h-4 mr-1" />
+                  Modifier
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="p-4 pt-0 md:p-6 md:pt-0 space-y-4">
+            {isEditingSampling ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="echantillon">Échantillon</Label>
+                    <Input
+                      id="echantillon"
+                      placeholder="Nom de l'échantillon..."
+                      value={samplingData.echantillonnage}
+                      onChange={(e) => setSamplingData({ ...samplingData, echantillonnage: e.target.value })}
+                      data-testid="input-sampling-echantillon"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="nombreEchantillons">Nombre d'échantillons</Label>
+                    <Input
+                      id="nombreEchantillons"
+                      type="number"
+                      placeholder="0"
+                      value={samplingData.nombreEchantillons}
+                      onChange={(e) => setSamplingData({ ...samplingData, nombreEchantillons: e.target.value })}
+                      data-testid="input-sampling-nombre"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="produit">Produit</Label>
+                    <Input
+                      id="produit"
+                      placeholder="Produit analysé..."
+                      value={samplingData.produit}
+                      onChange={(e) => setSamplingData({ ...samplingData, produit: e.target.value })}
+                      data-testid="input-sampling-produit"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="laboratoire">Laboratoire</Label>
+                    <Select 
+                      value={samplingData.laboratoire} 
+                      onValueChange={(value) => setSamplingData({ ...samplingData, laboratoire: value })}
+                    >
+                      <SelectTrigger data-testid="select-sampling-laboratoire">
+                        <SelectValue placeholder="Sélectionner..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="AGQ Maroc">AGQ Maroc</SelectItem>
+                        <SelectItem value="LC2A">LC2A</SelectItem>
+                        <SelectItem value="CLIC LAB">CLIC LAB</SelectItem>
+                        <SelectItem value="AGQ Maroc - LC2A - CLIC LAB">AGQ Maroc - LC2A - CLIC LAB</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="substanceRecherche">Substance à rechercher</Label>
+                  <Input
+                    id="substanceRecherche"
+                    placeholder="Substance à analyser..."
+                    value={samplingData.substanceRecherche}
+                    onChange={(e) => setSamplingData({ ...samplingData, substanceRecherche: e.target.value })}
+                    data-testid="input-sampling-substance"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="multiresidue">Multirésidu</Label>
+                    <Select 
+                      value={samplingData.multiresidue} 
+                      onValueChange={(value) => setSamplingData({ ...samplingData, multiresidue: value })}
+                    >
+                      <SelectTrigger data-testid="select-sampling-multiresidue">
+                        <SelectValue placeholder="Sélectionner..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="oui">Oui</SelectItem>
+                        <SelectItem value="non">Non</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="dateEchantillonnage">Date d'échantillonnage</Label>
+                    <Input
+                      id="dateEchantillonnage"
+                      type="date"
+                      value={samplingData.dateEchantillonnage}
+                      onChange={(e) => setSamplingData({ ...samplingData, dateEchantillonnage: e.target.value })}
+                      data-testid="input-sampling-date"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="typeEchantillon">Type d'échantillon</Label>
+                    <Select 
+                      value={samplingData.typeEchantillon} 
+                      onValueChange={(value) => setSamplingData({ ...samplingData, typeEchantillon: value })}
+                    >
+                      <SelectTrigger data-testid="select-sampling-type">
+                        <SelectValue placeholder="Sélectionner..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ppca">PPCA</SelectItem>
+                        <SelectItem value="auditeur">Auditeur</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <Button 
+                    onClick={handleSaveSampling} 
+                    disabled={saveSamplingMutation.isPending}
+                    data-testid="button-save-sampling"
+                  >
+                    <Save className="w-4 h-4 mr-1" />
+                    {saveSamplingMutation.isPending ? "Enregistrement..." : "Enregistrer"}
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    onClick={handleCancelSampling}
+                    disabled={saveSamplingMutation.isPending}
+                    data-testid="button-cancel-sampling"
+                  >
+                    Annuler
+                  </Button>
+                </div>
+              </div>
+            ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {auditDetails.echantillonnage && (
+                {auditDetails.echantillonnage ? (
                   <div className="flex items-start gap-3">
                     <TestTube className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
@@ -321,9 +563,17 @@ export default function AuditDetailsPage() {
                       </p>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <TestTube className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Échantillon</p>
+                      <p className="text-sm text-muted-foreground italic">Non renseigné</p>
+                    </div>
+                  </div>
                 )}
 
-                {auditDetails.nombreEchantillons && (
+                {auditDetails.nombreEchantillons ? (
                   <div className="flex items-start gap-3">
                     <Hash className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
@@ -333,9 +583,17 @@ export default function AuditDetailsPage() {
                       </p>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <Hash className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Nombre d'échantillons</p>
+                      <p className="text-sm text-muted-foreground italic">Non renseigné</p>
+                    </div>
+                  </div>
                 )}
 
-                {auditDetails.produit && (
+                {auditDetails.produit ? (
                   <div className="flex items-start gap-3">
                     <Package className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
@@ -345,9 +603,17 @@ export default function AuditDetailsPage() {
                       </p>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <Package className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Produit</p>
+                      <p className="text-sm text-muted-foreground italic">Non renseigné</p>
+                    </div>
+                  </div>
                 )}
 
-                {auditDetails.laboratoire && (
+                {auditDetails.laboratoire ? (
                   <div className="flex items-start gap-3">
                     <FlaskConical className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
@@ -357,9 +623,17 @@ export default function AuditDetailsPage() {
                       </p>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <FlaskConical className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Laboratoire</p>
+                      <p className="text-sm text-muted-foreground italic">Non renseigné</p>
+                    </div>
+                  </div>
                 )}
 
-                {auditDetails.substanceRecherche && (
+                {auditDetails.substanceRecherche ? (
                   <div className="flex items-start gap-3">
                     <FlaskConical className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
@@ -369,9 +643,17 @@ export default function AuditDetailsPage() {
                       </p>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <FlaskConical className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Substance à rechercher</p>
+                      <p className="text-sm text-muted-foreground italic">Non renseigné</p>
+                    </div>
+                  </div>
                 )}
 
-                {auditDetails.multiresidue && (
+                {auditDetails.multiresidue ? (
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
@@ -381,9 +663,17 @@ export default function AuditDetailsPage() {
                       </Badge>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Multirésidu</p>
+                      <p className="text-sm text-muted-foreground italic">Non renseigné</p>
+                    </div>
+                  </div>
                 )}
 
-                {auditDetails.dateEchantillonnage && (
+                {auditDetails.dateEchantillonnage ? (
                   <div className="flex items-start gap-3">
                     <Calendar className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
@@ -393,9 +683,17 @@ export default function AuditDetailsPage() {
                       </p>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <Calendar className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Date d'échantillonnage</p>
+                      <p className="text-sm text-muted-foreground italic">Non renseigné</p>
+                    </div>
+                  </div>
                 )}
 
-                {auditDetails.typeEchantillon && (
+                {auditDetails.typeEchantillon ? (
                   <div className="flex items-start gap-3">
                     <ClipboardList className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
@@ -405,11 +703,19 @@ export default function AuditDetailsPage() {
                       </Badge>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <ClipboardList className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Type d'échantillon</p>
+                      <p className="text-sm text-muted-foreground italic">Non renseigné</p>
+                    </div>
+                  </div>
                 )}
               </div>
-            </CardContent>
-          </Card>
-        )}
+            )}
+          </CardContent>
+        </Card>
 
         {/* Informations de l'opérateur */}
         {auditDetails.operateur && (
