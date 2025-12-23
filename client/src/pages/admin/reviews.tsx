@@ -14,6 +14,9 @@ import {
   MessageSquare,
   BarChart3,
   ArrowUpDown,
+  Download,
+  UserCheck,
+  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,6 +126,8 @@ const getTypeObservationBadge = (type: string | null | undefined) => {
 export default function ReviewsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterAuditeur, setFilterAuditeur] = useState<string>("all");
+  const [filterOperateur, setFilterOperateur] = useState<string>("all");
+  const [filterReviewer, setFilterReviewer] = useState<string>("all");
   const [filterStatut, setFilterStatut] = useState<string>("all");
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
@@ -140,6 +145,17 @@ export default function ReviewsPage() {
   const { data: auditeurs } = useQuery<Auditeur[]>({
     queryKey: ["/api/auditeurs"],
   });
+
+  const { data: operateurs } = useQuery<Operateur[]>({
+    queryKey: ["/api/operateurs"],
+  });
+
+  const uniqueReviewers = reviews?.reduce((acc, r) => {
+    if (r.reviewerName && !acc.find(x => x.name === r.reviewerName)) {
+      acc.push({ id: r.reviewerUserId || r.reviewerName, name: r.reviewerName });
+    }
+    return acc;
+  }, [] as { id: string; name: string }[]) || [];
 
   const submitReviewMutation = useMutation({
     mutationFn: async ({ id, comment }: { id: string; comment: string }) => {
@@ -174,13 +190,106 @@ export default function ReviewsPage() {
     
     const matchesAuditeur = filterAuditeur === "all" || review.idAuditeur === filterAuditeur;
     
+    const matchesOperateur = filterOperateur === "all" || review.operateur?.id === filterOperateur;
+    
+    const matchesReviewer = filterReviewer === "all" || 
+      review.reviewerName === filterReviewer ||
+      review.reviewerUserId === filterReviewer;
+    
     const matchesStatut = filterStatut === "all" || 
       (filterStatut === "rapports_hors_delai" && review.statutDelaiAuditeur === "hors_delai") ||
+      (filterStatut === "rapports_a_temps" && review.statutDelaiAuditeur === "a_temps") ||
       (filterStatut === "reviews_hors_delai" && review.statutDelaiReviewer === "hors_delai") ||
+      (filterStatut === "reviews_a_temps" && review.statutDelaiReviewer === "a_temps") ||
       (filterStatut === "en_cours" && (review.statutDelaiAuditeur === "en_cours" || review.statutDelaiReviewer === "en_cours"));
 
-    return matchesSearch && matchesAuditeur && matchesStatut;
+    return matchesSearch && matchesAuditeur && matchesOperateur && matchesReviewer && matchesStatut;
   });
+
+  const handleExportCSV = () => {
+    if (!filteredReviews || filteredReviews.length === 0) {
+      toast({
+        title: "Aucune donnée",
+        description: "Aucune donnée à exporter.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const auditeurStats: Record<string, { total: number; horsDelai: number; aTemps: number }> = {};
+    const reviewerStats: Record<string, { total: number; horsDelai: number; aTemps: number }> = {};
+
+    filteredReviews.forEach((r) => {
+      const auditeurName = r.auditeur ? `${r.auditeur.prenom} ${r.auditeur.nom}` : "Inconnu";
+      if (!auditeurStats[auditeurName]) {
+        auditeurStats[auditeurName] = { total: 0, horsDelai: 0, aTemps: 0 };
+      }
+      auditeurStats[auditeurName].total++;
+      if (r.statutDelaiAuditeur === "hors_delai") auditeurStats[auditeurName].horsDelai++;
+      if (r.statutDelaiAuditeur === "a_temps") auditeurStats[auditeurName].aTemps++;
+
+      if (r.reviewerName && r.statutDelaiReviewer !== "en_cours" && r.statutDelaiReviewer !== "en_attente") {
+        if (!reviewerStats[r.reviewerName]) {
+          reviewerStats[r.reviewerName] = { total: 0, horsDelai: 0, aTemps: 0 };
+        }
+        reviewerStats[r.reviewerName].total++;
+        if (r.statutDelaiReviewer === "hors_delai") reviewerStats[r.reviewerName].horsDelai++;
+        if (r.statutDelaiReviewer === "a_temps") reviewerStats[r.reviewerName].aTemps++;
+      }
+    });
+
+    let csvContent = "STATISTIQUES DES DÉLAIS - EXPORT\n\n";
+    csvContent += "=== RÉSUMÉ GLOBAL ===\n";
+    csvContent += `Total audits terminés;${stats?.total || 0}\n`;
+    csvContent += `Rapports hors délai;${stats?.rapportsHorsDelai || 0};${stats?.tauxRapportsHorsDelai || 0}%\n`;
+    csvContent += `Reviews hors délai;${stats?.reviewsHorsDelai || 0};${stats?.tauxReviewsHorsDelai || 0}%\n\n`;
+
+    csvContent += "=== CLASSEMENT AUDITEURS (Déclaration rapports) ===\n";
+    csvContent += "Auditeur;Total;Hors délai;À temps;% Hors délai\n";
+    Object.entries(auditeurStats)
+      .sort((a, b) => (b[1].horsDelai / b[1].total) - (a[1].horsDelai / a[1].total))
+      .forEach(([name, data]) => {
+        const pct = data.total > 0 ? Math.round((data.horsDelai / data.total) * 100) : 0;
+        csvContent += `${name};${data.total};${data.horsDelai};${data.aTemps};${pct}%\n`;
+      });
+
+    csvContent += "\n=== CLASSEMENT REVIEWERS ===\n";
+    csvContent += "Reviewer;Total;Hors délai;À temps;% Hors délai\n";
+    Object.entries(reviewerStats)
+      .sort((a, b) => (b[1].horsDelai / b[1].total) - (a[1].horsDelai / a[1].total))
+      .forEach(([name, data]) => {
+        const pct = data.total > 0 ? Math.round((data.horsDelai / data.total) * 100) : 0;
+        csvContent += `${name};${data.total};${data.horsDelai};${data.aTemps};${pct}%\n`;
+      });
+
+    csvContent += "\n=== DÉTAIL DES REVIEWS ===\n";
+    csvContent += "Code Audit;Opérateur;Auditeur;Type Observation;Date Fin Audit;Délai Auditeur;Statut Rapport;Date Déclaration;Délai Reviewer;Statut Review;Reviewer;Date Review\n";
+    filteredReviews.forEach((r) => {
+      const auditeurName = r.auditeur ? `${r.auditeur.prenom} ${r.auditeur.nom}` : "-";
+      const dateFinAudit = r.dateFinAudit ? format(new Date(r.dateFinAudit), "dd/MM/yyyy", { locale: fr }) : "-";
+      const dateDeclaration = r.dateDeclarationRapport ? format(new Date(r.dateDeclarationRapport), "dd/MM/yyyy", { locale: fr }) : "-";
+      const dateReview = r.dateRealisationReview ? format(new Date(r.dateRealisationReview), "dd/MM/yyyy", { locale: fr }) : "-";
+      const statutRapport = r.statutDelaiAuditeur === "a_temps" ? "À temps" : r.statutDelaiAuditeur === "hors_delai" ? "Hors délai" : "En cours";
+      const statutReview = r.statutDelaiReviewer === "a_temps" ? "À temps" : r.statutDelaiReviewer === "hors_delai" ? "Hors délai" : r.statutDelaiReviewer === "en_cours" ? "En cours" : "En attente";
+      
+      csvContent += `${r.audit?.code || "-"};${r.operateur?.nomOperateur || "-"};${auditeurName};${r.typeObservation || "-"};${dateFinAudit};${r.delaiAuditeurJours}j;${statutRapport};${dateDeclaration};${r.delaiReviewerJours || "-"}j;${statutReview};${r.reviewerName || "-"};${dateReview}\n`;
+    });
+
+    const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `export-delais-${format(new Date(), "yyyy-MM-dd")}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast({
+      title: "Export réussi",
+      description: "Le fichier CSV a été téléchargé.",
+    });
+  };
 
   const handleOpenReviewDialog = (reviewId: string) => {
     setSelectedReviewId(reviewId);
@@ -194,13 +303,17 @@ export default function ReviewsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-2xl font-bold">Suivi des Délais</h1>
           <p className="text-muted-foreground">
             Gestion des délais de déclaration de rapports et reviews
           </p>
         </div>
+        <Button onClick={handleExportCSV} variant="outline" data-testid="button-export-csv">
+          <Download className="w-4 h-4 mr-2" />
+          Exporter CSV
+        </Button>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -264,7 +377,7 @@ export default function ReviewsPage() {
             </div>
             <div className="flex gap-2 flex-wrap">
               <Select value={filterAuditeur} onValueChange={setFilterAuditeur}>
-                <SelectTrigger className="w-[180px]" data-testid="select-filter-auditeur">
+                <SelectTrigger className="w-[160px]" data-testid="select-filter-auditeur">
                   <User className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Auditeur" />
                 </SelectTrigger>
@@ -278,6 +391,36 @@ export default function ReviewsPage() {
                 </SelectContent>
               </Select>
 
+              <Select value={filterOperateur} onValueChange={setFilterOperateur}>
+                <SelectTrigger className="w-[160px]" data-testid="select-filter-operateur">
+                  <Building2 className="w-4 h-4 mr-2" />
+                  <SelectValue placeholder="Opérateur" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les opérateurs</SelectItem>
+                  {operateurs?.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.nomOperateur}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterReviewer} onValueChange={setFilterReviewer}>
+                <SelectTrigger className="w-[160px]" data-testid="select-filter-reviewer">
+                  <UserCheck className="w-4 h-4 mr-2" />
+                  <SelectValue placeholder="Reviewer" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les reviewers</SelectItem>
+                  {uniqueReviewers.map((r) => (
+                    <SelectItem key={r.id} value={r.name}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <Select value={filterStatut} onValueChange={setFilterStatut}>
                 <SelectTrigger className="w-[180px]" data-testid="select-filter-statut">
                   <Filter className="w-4 h-4 mr-2" />
@@ -286,7 +429,9 @@ export default function ReviewsPage() {
                 <SelectContent>
                   <SelectItem value="all">Tous les statuts</SelectItem>
                   <SelectItem value="en_cours">En cours</SelectItem>
+                  <SelectItem value="rapports_a_temps">Rapports à temps</SelectItem>
                   <SelectItem value="rapports_hors_delai">Rapports hors délai</SelectItem>
+                  <SelectItem value="reviews_a_temps">Reviews à temps</SelectItem>
                   <SelectItem value="reviews_hors_delai">Reviews hors délai</SelectItem>
                 </SelectContent>
               </Select>
