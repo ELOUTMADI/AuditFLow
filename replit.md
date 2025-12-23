@@ -11,6 +11,7 @@ This is a professional audit management web application designed for managing th
 - Mileage tracking and reporting
 - Multi-operator and multi-site support
 - Role-based access control (Admin/Auditor)
+- **Deadline tracking module (Reviews)** - Monitors report declaration timelines and review processes
 
 ## User Preferences
 
@@ -74,6 +75,12 @@ Preferred communication style: Simple, everyday language.
 - `/api/photos/*` - Photo upload and management
 - `/api/mouvements/*` - GPS movement tracking
 - `/api/kilometrages/*` - Mileage calculation and reporting
+- `/api/reviews/*` - Deadline tracking for report declarations and reviews
+  - GET `/api/reviews` - List all reviews with audit/auditeur details (admin)
+  - GET `/api/reviews/stats` - Dashboard statistics (admin)
+  - PATCH `/api/reviews/:id/submit-review` - Submit reviewer comments (admin)
+  - GET `/api/auditeurs/me/audits/:id/review` - Get review for specific audit (auditeur)
+  - PATCH `/api/auditeurs/me/audits/:id/declare-report` - Declare report insertion (auditeur)
 
 **Business Logic:**
 - Distance validation using Turf.js for geospatial calculations
@@ -103,6 +110,16 @@ Preferred communication style: Simple, everyday language.
 - `mouvements_auditeur` - GPS tracking breadcrumbs
 - `kilometrage_auditeur` - Daily mileage summaries
 - `sessions` - Session management for authentication
+- `reviews` - Deadline tracking for report declarations and reviewer responses
+
+**Reviews Deadline Logic:**
+- When audit is completed (dateExecution set), a review entry is automatically created
+- Auditeur has 30 days to declare report insertion
+- Reviewer deadline varies based on observation type:
+  - NC (Non-conformité): 20 days
+  - Irrégularité/Infraction: 3 days
+  - Other: 30 days
+- Status tracking: en_cours → a_temps/hors_delai based on deadline compliance
 
 ### Authentication & Authorization
 
