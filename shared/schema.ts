@@ -316,9 +316,15 @@ export const audits = pgTable("audits", {
   idSiteAudit: varchar("id_site_audit").references(() => sitesAudit.id, { onDelete: "cascade" }),
   idTypeAudit: varchar("id_type_audit").references(() => typesAudit.id),
   echantillonnage: text("echantillonnage"),
+  nombreEchantillons: integer("nombre_echantillons"),
+  produit: varchar("produit"),
   laboratoire: varchar("laboratoire", {
     enum: ["AGQ Maroc", "LC2A", "CLIC LAB", "AGQ Maroc - LC2A - CLIC LAB"],
   }),
+  substanceRecherche: varchar("substance_recherche"),
+  multiresidue: varchar("multiresidue", { enum: ["oui", "non"] }),
+  dateEchantillonnage: timestamp("date_echantillonnage"),
+  typeEchantillon: varchar("type_echantillon", { enum: ["ppca", "auditeur"] }),
   dateAudit: timestamp("date_audit").notNull(),
   typeInspection: varchar("type_inspection", {
     enum: ["Phase initiale", "Surveillance", "Investigation", "Additionnel"],

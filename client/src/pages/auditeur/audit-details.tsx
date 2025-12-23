@@ -19,7 +19,10 @@ import {
   Play,
   Map,
   ClipboardList,
-  FlaskConical
+  FlaskConical,
+  TestTube,
+  Package,
+  Hash
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -294,6 +297,119 @@ export default function AuditDetailsPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Informations d'échantillonnage */}
+        {(auditDetails.echantillonnage || auditDetails.nombreEchantillons || auditDetails.produit || 
+          auditDetails.laboratoire || auditDetails.substanceRecherche || auditDetails.multiresidue || 
+          auditDetails.dateEchantillonnage || auditDetails.typeEchantillon) && (
+          <Card className="mb-4 md:mb-6">
+            <CardHeader className="p-4 md:p-6 pb-3">
+              <CardTitle className="text-base md:text-lg flex items-center gap-2">
+                <TestTube className="w-5 h-5" />
+                Informations d'échantillonnage
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 md:p-6 md:pt-0 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {auditDetails.echantillonnage && (
+                  <div className="flex items-start gap-3">
+                    <TestTube className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Échantillon</p>
+                      <p className="text-sm font-medium" data-testid="text-echantillon">
+                        {auditDetails.echantillonnage}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {auditDetails.nombreEchantillons && (
+                  <div className="flex items-start gap-3">
+                    <Hash className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Nombre d'échantillons</p>
+                      <p className="text-sm font-medium" data-testid="text-nombre-echantillons">
+                        {auditDetails.nombreEchantillons}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {auditDetails.produit && (
+                  <div className="flex items-start gap-3">
+                    <Package className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Produit</p>
+                      <p className="text-sm font-medium" data-testid="text-produit">
+                        {auditDetails.produit}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {auditDetails.laboratoire && (
+                  <div className="flex items-start gap-3">
+                    <FlaskConical className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Laboratoire</p>
+                      <p className="text-sm font-medium" data-testid="text-echantillon-laboratoire">
+                        {auditDetails.laboratoire}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {auditDetails.substanceRecherche && (
+                  <div className="flex items-start gap-3">
+                    <FlaskConical className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Substance à rechercher</p>
+                      <p className="text-sm font-medium" data-testid="text-substance-recherche">
+                        {auditDetails.substanceRecherche}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {auditDetails.multiresidue && (
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Multirésidu</p>
+                      <Badge variant={auditDetails.multiresidue === "oui" ? "default" : "secondary"} data-testid="badge-multiresidue">
+                        {auditDetails.multiresidue === "oui" ? "Oui" : "Non"}
+                      </Badge>
+                    </div>
+                  </div>
+                )}
+
+                {auditDetails.dateEchantillonnage && (
+                  <div className="flex items-start gap-3">
+                    <Calendar className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Date d'échantillonnage</p>
+                      <p className="text-sm font-medium" data-testid="text-date-echantillonnage">
+                        {format(new Date(auditDetails.dateEchantillonnage), "dd MMMM yyyy", { locale: fr })}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {auditDetails.typeEchantillon && (
+                  <div className="flex items-start gap-3">
+                    <ClipboardList className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Type d'échantillon</p>
+                      <Badge variant="outline" data-testid="badge-type-echantillon">
+                        {auditDetails.typeEchantillon === "ppca" ? "PPCA" : "Auditeur"}
+                      </Badge>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Informations de l'opérateur */}
         {auditDetails.operateur && (

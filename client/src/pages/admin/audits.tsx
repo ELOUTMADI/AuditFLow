@@ -141,7 +141,13 @@ export default function AuditsPage() {
       code: "",
       idOperateur: "",
       echantillonnage: null,
+      nombreEchantillons: null,
+      produit: null,
       laboratoire: null,
+      substanceRecherche: null,
+      multiresidue: null,
+      dateEchantillonnage: null,
+      typeEchantillon: null,
       typeInspection: null,
       typeVisite: null,
       statutAudit: "new operator",
@@ -158,7 +164,13 @@ export default function AuditsPage() {
       code: "",
       idOperateur: "",
       echantillonnage: null,
+      nombreEchantillons: null,
+      produit: null,
       laboratoire: null,
+      substanceRecherche: null,
+      multiresidue: null,
+      dateEchantillonnage: null,
+      typeEchantillon: null,
       typeInspection: null,
       typeVisite: null,
       statutAudit: "new operator",
@@ -595,10 +607,10 @@ export default function AuditsPage() {
                 name="echantillonnage"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Échantillonnage</FormLabel>
+                    <FormLabel>Échantillon</FormLabel>
                     <FormControl>
-                      <Textarea
-                        placeholder="Détails de l'échantillonnage..."
+                      <Input
+                        placeholder="Nom de l'échantillon..."
                         {...field}
                         value={field.value || ""}
                         data-testid="input-echantillonnage"
@@ -608,6 +620,48 @@ export default function AuditsPage() {
                   </FormItem>
                 )}
               />
+
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="nombreEchantillons"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Nombre d'échantillons</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="0"
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
+                          data-testid="input-nombre-echantillons"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="produit"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Produit</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Produit analysé..."
+                          {...field}
+                          value={field.value || ""}
+                          data-testid="input-produit"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
               <FormField
                 control={form.control}
@@ -635,6 +689,97 @@ export default function AuditsPage() {
                   </FormItem>
                 )}
               />
+
+              <FormField
+                control={form.control}
+                name="substanceRecherche"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Substance à rechercher</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Substance à analyser..."
+                        {...field}
+                        value={field.value || ""}
+                        data-testid="input-substance-recherche"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-3 gap-4">
+                <FormField
+                  control={form.control}
+                  name="multiresidue"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Multirésidu</FormLabel>
+                      <Select 
+                        onValueChange={field.onChange} 
+                        value={field.value || undefined}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-multiresidue">
+                            <SelectValue placeholder="Sélectionner..." />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="oui">Oui</SelectItem>
+                          <SelectItem value="non">Non</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="dateEchantillonnage"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date d'échantillonnage</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="date"
+                          {...field}
+                          value={field.value instanceof Date ? field.value.toISOString().slice(0, 10) : (field.value ? new Date(field.value).toISOString().slice(0, 10) : "")}
+                          onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : null)}
+                          data-testid="input-date-echantillonnage"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="typeEchantillon"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Type d'échantillon</FormLabel>
+                      <Select 
+                        onValueChange={field.onChange} 
+                        value={field.value || undefined}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-type-echantillon">
+                            <SelectValue placeholder="Sélectionner..." />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="ppca">PPCA</SelectItem>
+                          <SelectItem value="auditeur">Auditeur</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
               <FormField
                 control={form.control}
@@ -1013,19 +1158,61 @@ export default function AuditsPage() {
                   name="echantillonnage"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Échantillonnage</FormLabel>
+                      <FormLabel>Échantillon</FormLabel>
                       <FormControl>
-                        <Textarea
-                          placeholder="Description de l'échantillonnage"
+                        <Input
+                          placeholder="Nom de l'échantillon..."
                           {...field}
                           value={field.value || ""}
-                          data-testid="textarea-edit-echantillonnage"
+                          data-testid="input-edit-echantillonnage"
                         />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={editForm.control}
+                    name="nombreEchantillons"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nombre d'échantillons</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            placeholder="0"
+                            {...field}
+                            value={field.value ?? ""}
+                            onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
+                            data-testid="input-edit-nombre-echantillons"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={editForm.control}
+                    name="produit"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Produit</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Produit analysé..."
+                            {...field}
+                            value={field.value || ""}
+                            data-testid="input-edit-produit"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
                 <FormField
                   control={editForm.control}
@@ -1050,6 +1237,91 @@ export default function AuditsPage() {
                     </FormItem>
                   )}
                 />
+
+                <FormField
+                  control={editForm.control}
+                  name="substanceRecherche"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Substance à rechercher</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Substance à analyser..."
+                          {...field}
+                          value={field.value || ""}
+                          data-testid="input-edit-substance-recherche"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-3 gap-4">
+                  <FormField
+                    control={editForm.control}
+                    name="multiresidue"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Multirésidu</FormLabel>
+                        <Select onValueChange={(value) => field.onChange(value || null)} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-multiresidue">
+                              <SelectValue placeholder="Sélectionner..." />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="oui">Oui</SelectItem>
+                            <SelectItem value="non">Non</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={editForm.control}
+                    name="dateEchantillonnage"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Date d'échantillonnage</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="date"
+                            {...field}
+                            value={field.value instanceof Date ? field.value.toISOString().slice(0, 10) : (field.value ? new Date(field.value).toISOString().slice(0, 10) : "")}
+                            onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : null)}
+                            data-testid="input-edit-date-echantillonnage"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={editForm.control}
+                    name="typeEchantillon"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Type d'échantillon</FormLabel>
+                        <Select onValueChange={(value) => field.onChange(value || null)} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-type-echantillon">
+                              <SelectValue placeholder="Sélectionner..." />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="ppca">PPCA</SelectItem>
+                            <SelectItem value="auditeur">Auditeur</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
                 <FormField
                   control={editForm.control}
