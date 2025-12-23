@@ -49,9 +49,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format, differenceInDays, differenceInHours, isPast } from "date-fns";
+import { format, differenceInDays, differenceInHours, isPast, startOfMonth, getMonth, getYear } from "date-fns";
 import { Progress } from "@/components/ui/progress";
 import { fr } from "date-fns/locale";
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  Legend, 
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Review, Audit, Auditeur, Operateur } from "@shared/schema";
 
 type ReviewWithDetails = Review & {
@@ -183,10 +197,12 @@ export default function ReviewsPage() {
   });
 
   const filteredReviews = reviews?.filter((review) => {
-    const matchesSearch = 
-      review.audit?.code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      review.auditeur?.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      review.operateur?.nomOperateur?.toLowerCase().includes(searchTerm.toLowerCase());
+    const searchLower = searchTerm.toLowerCase();
+    const matchesSearch = !searchTerm || 
+      (review.audit?.code ?? "").toLowerCase().includes(searchLower) ||
+      (review.auditeur?.nom ?? "").toLowerCase().includes(searchLower) ||
+      (review.auditeur?.prenom ?? "").toLowerCase().includes(searchLower) ||
+      (review.operateur?.nomOperateur ?? "").toLowerCase().includes(searchLower);
     
     const matchesAuditeur = filterAuditeur === "all" || review.idAuditeur === filterAuditeur;
     
@@ -272,7 +288,7 @@ export default function ReviewsPage() {
       const statutRapport = r.statutDelaiAuditeur === "a_temps" ? "À temps" : r.statutDelaiAuditeur === "hors_delai" ? "Hors délai" : "En cours";
       const statutReview = r.statutDelaiReviewer === "a_temps" ? "À temps" : r.statutDelaiReviewer === "hors_delai" ? "Hors délai" : r.statutDelaiReviewer === "en_cours" ? "En cours" : "En attente";
       
-      csvContent += `${r.audit?.code || "-"};${r.operateur?.nomOperateur || "-"};${auditeurName};${r.typeObservation || "-"};${dateFinAudit};${r.delaiAuditeurJours}j;${statutRapport};${dateDeclaration};${r.delaiReviewerJours || "-"}j;${statutReview};${r.reviewerName || "-"};${dateReview}\n`;
+      csvContent += `${r.audit?.code || "-"};${r.operateur?.nomOperateur || "-"};${auditeurName};${r.typeObservation || "-"};${dateFinAudit};${r.delaiAuditeurJours}j;${statutRapport};${dateDeclaration};${r.delaiReviewerJours != null ? `${r.delaiReviewerJours}j` : "-"};${statutReview};${r.reviewerName || "-"};${dateReview}\n`;
     });
 
     const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
@@ -300,6 +316,77 @@ export default function ReviewsPage() {
     if (!selectedReviewId || !reviewComment.trim()) return;
     submitReviewMutation.mutate({ id: selectedReviewId, comment: reviewComment });
   };
+
+  const MONTH_NAMES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
+  const COLORS = { aTemps: "#10b981", horsDelai: "#ef4444", enCours: "#3b82f6" };
+
+  const monthlyTrends = reviews?.reduce((acc, r) => {
+    if (!r.dateFinAudit) return acc;
+    const date = new Date(r.dateFinAudit);
+    const key = `${getYear(date)}-${String(getMonth(date) + 1).padStart(2, "0")}`;
+    if (!acc[key]) {
+      acc[key] = { 
+        month: key, 
+        label: `${MONTH_NAMES[getMonth(date)]} ${getYear(date)}`,
+        rapportsATemps: 0, 
+        rapportsHorsDelai: 0, 
+        reviewsATemps: 0, 
+        reviewsHorsDelai: 0 
+      };
+    }
+    if (r.statutDelaiAuditeur === "a_temps") acc[key].rapportsATemps++;
+    if (r.statutDelaiAuditeur === "hors_delai") acc[key].rapportsHorsDelai++;
+    if (r.statutDelaiReviewer === "a_temps") acc[key].reviewsATemps++;
+    if (r.statutDelaiReviewer === "hors_delai") acc[key].reviewsHorsDelai++;
+    return acc;
+  }, {} as Record<string, { month: string; label: string; rapportsATemps: number; rapportsHorsDelai: number; reviewsATemps: number; reviewsHorsDelai: number }>) || {};
+
+  const monthlyData = Object.values(monthlyTrends)
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .slice(-12);
+
+  const yearlyTrends = reviews?.reduce((acc, r) => {
+    if (!r.dateFinAudit) return acc;
+    const year = getYear(new Date(r.dateFinAudit)).toString();
+    if (!acc[year]) {
+      acc[year] = { year, rapportsATemps: 0, rapportsHorsDelai: 0, reviewsATemps: 0, reviewsHorsDelai: 0 };
+    }
+    if (r.statutDelaiAuditeur === "a_temps") acc[year].rapportsATemps++;
+    if (r.statutDelaiAuditeur === "hors_delai") acc[year].rapportsHorsDelai++;
+    if (r.statutDelaiReviewer === "a_temps") acc[year].reviewsATemps++;
+    if (r.statutDelaiReviewer === "hors_delai") acc[year].reviewsHorsDelai++;
+    return acc;
+  }, {} as Record<string, { year: string; rapportsATemps: number; rapportsHorsDelai: number; reviewsATemps: number; reviewsHorsDelai: number }>) || {};
+
+  const yearlyData = Object.values(yearlyTrends).sort((a, b) => a.year.localeCompare(b.year));
+
+  const auditeurPerformance = reviews?.reduce((acc, r) => {
+    const name = r.auditeur ? `${r.auditeur.prenom} ${r.auditeur.nom}` : "Inconnu";
+    if (!acc[name]) {
+      acc[name] = { name, total: 0, aTemps: 0, horsDelai: 0 };
+    }
+    acc[name].total++;
+    if (r.statutDelaiAuditeur === "a_temps") acc[name].aTemps++;
+    if (r.statutDelaiAuditeur === "hors_delai") acc[name].horsDelai++;
+    return acc;
+  }, {} as Record<string, { name: string; total: number; aTemps: number; horsDelai: number }>) || {};
+
+  const auditeurData = Object.values(auditeurPerformance)
+    .map(a => ({ ...a, tauxHorsDelai: a.total > 0 ? Math.round((a.horsDelai / a.total) * 100) : 0 }))
+    .sort((a, b) => b.tauxHorsDelai - a.tauxHorsDelai)
+    .slice(0, 10);
+
+  const pieDataRapports = [
+    { name: "À temps", value: stats?.rapportsATemps || 0, color: COLORS.aTemps },
+    { name: "Hors délai", value: stats?.rapportsHorsDelai || 0, color: COLORS.horsDelai },
+    { name: "En cours", value: stats?.rapportsEnCours || 0, color: COLORS.enCours },
+  ].filter(d => d.value > 0);
+
+  const pieDataReviews = [
+    { name: "À temps", value: stats?.reviewsATemps || 0, color: COLORS.aTemps },
+    { name: "Hors délai", value: stats?.reviewsHorsDelai || 0, color: COLORS.horsDelai },
+    { name: "En cours", value: stats?.reviewsEnCours || 0, color: COLORS.enCours },
+  ].filter(d => d.value > 0);
 
   return (
     <div className="space-y-6">
@@ -361,6 +448,176 @@ export default function ReviewsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingUp className="w-5 h-5" />
+            Tendances et Statistiques
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="monthly" className="w-full">
+            <TabsList className="grid w-full grid-cols-4" data-testid="tabs-trends">
+              <TabsTrigger value="monthly">Mensuel</TabsTrigger>
+              <TabsTrigger value="yearly">Annuel</TabsTrigger>
+              <TabsTrigger value="distribution">Répartition</TabsTrigger>
+              <TabsTrigger value="ranking">Classement</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="monthly" className="pt-4">
+              <div className="h-80">
+                {monthlyData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={monthlyData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="rapportsATemps" name="Rapports à temps" fill={COLORS.aTemps} />
+                      <Bar dataKey="rapportsHorsDelai" name="Rapports hors délai" fill={COLORS.horsDelai} />
+                      <Bar dataKey="reviewsATemps" name="Reviews à temps" stackId="reviews" fill="#34d399" />
+                      <Bar dataKey="reviewsHorsDelai" name="Reviews hors délai" stackId="reviews" fill="#f87171" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex items-center justify-center h-full text-muted-foreground">
+                    Aucune donnée disponible
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="yearly" className="pt-4">
+              <div className="h-80">
+                {yearlyData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={yearlyData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="year" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="rapportsATemps" name="Rapports à temps" fill={COLORS.aTemps} />
+                      <Bar dataKey="rapportsHorsDelai" name="Rapports hors délai" fill={COLORS.horsDelai} />
+                      <Bar dataKey="reviewsATemps" name="Reviews à temps" fill="#34d399" />
+                      <Bar dataKey="reviewsHorsDelai" name="Reviews hors délai" fill="#f87171" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex items-center justify-center h-full text-muted-foreground">
+                    Aucune donnée disponible
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="distribution" className="pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                  <h4 className="text-center font-medium mb-4">Rapports</h4>
+                  <div className="h-64">
+                    {pieDataRapports.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={pieDataRapports}
+                            cx="50%"
+                            cy="50%"
+                            labelLine={false}
+                            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                            outerRadius={80}
+                            dataKey="value"
+                          >
+                            {pieDataRapports.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="flex items-center justify-center h-full text-muted-foreground">
+                        Aucune donnée
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <h4 className="text-center font-medium mb-4">Reviews</h4>
+                  <div className="h-64">
+                    {pieDataReviews.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={pieDataReviews}
+                            cx="50%"
+                            cy="50%"
+                            labelLine={false}
+                            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                            outerRadius={80}
+                            dataKey="value"
+                          >
+                            {pieDataReviews.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="flex items-center justify-center h-full text-muted-foreground">
+                        Aucune donnée
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="ranking" className="pt-4">
+              <div className="space-y-4">
+                <h4 className="font-medium">Classement auditeurs (% hors délai déclaration rapports)</h4>
+                {auditeurData.length > 0 ? (
+                  <div className="space-y-2">
+                    {auditeurData.map((a, idx) => (
+                      <div key={a.name} className="flex items-center gap-4" data-testid={`ranking-auditeur-${idx}`}>
+                        <div className="w-6 text-center font-bold text-muted-foreground">{idx + 1}</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex justify-between items-center mb-1">
+                            <span className="font-medium truncate">{a.name}</span>
+                            <span className={`text-sm font-semibold ${a.tauxHorsDelai > 20 ? "text-red-600" : a.tauxHorsDelai > 10 ? "text-amber-600" : "text-emerald-600"}`}>
+                              {a.tauxHorsDelai}%
+                            </span>
+                          </div>
+                          <Progress 
+                            value={a.tauxHorsDelai} 
+                            className={`h-2 ${
+                              a.tauxHorsDelai > 20 
+                                ? "[&>div]:bg-red-500" 
+                                : a.tauxHorsDelai > 10 
+                                  ? "[&>div]:bg-amber-500"
+                                  : "[&>div]:bg-emerald-500"
+                            }`}
+                          />
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {a.horsDelai} hors délai / {a.total} total
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center text-muted-foreground py-8">
+                    Aucune donnée disponible
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
