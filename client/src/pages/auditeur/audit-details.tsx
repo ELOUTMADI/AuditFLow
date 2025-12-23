@@ -914,6 +914,149 @@ export default function AuditDetailsPage() {
                           </div>
                         </div>
                       )}
+
+                      {/* Section Suivi Détails - tous les champs */}
+                      <div className="mt-6 pt-4 border-t">
+                        <h4 className="text-sm font-semibold mb-4 flex items-center gap-2">
+                          <FileText className="w-4 h-4" />
+                          Suivi détails
+                        </h4>
+                        
+                        <div className="space-y-3">
+                          {/* Date Limite Déclaration Rapport */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-limite">
+                            <span className="text-sm text-muted-foreground">Date limite déclaration rapport</span>
+                            <span className="text-sm font-medium" data-testid="text-suivi-date-limite">
+                              {review.dateLimiteDeclarationRapport 
+                                ? format(new Date(review.dateLimiteDeclarationRapport), "dd/MM/yyyy", { locale: fr })
+                                : "-"
+                              }
+                            </span>
+                          </div>
+
+                          {/* Rapport Déclaré Base Externe */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-rapport-declare">
+                            <span className="text-sm text-muted-foreground">Rapport déclaré base externe</span>
+                            <Badge 
+                              className={review.rapportDeclare === "oui" 
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                                : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                              }
+                              data-testid="badge-rapport-declare"
+                            >
+                              {review.rapportDeclare === "oui" ? "Oui" : "Non"}
+                            </Badge>
+                          </div>
+
+                          {/* Date Déclaration Rapport */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-declaration">
+                            <span className="text-sm text-muted-foreground">Date déclaration rapport</span>
+                            <span className="text-sm font-medium" data-testid="text-suivi-date-declaration">
+                              {review.dateDeclarationRapport 
+                                ? format(new Date(review.dateDeclarationRapport), "dd/MM/yyyy HH:mm", { locale: fr })
+                                : "-"
+                              }
+                            </span>
+                          </div>
+
+                          {/* Statut Délai Auditeur */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-statut-auditeur">
+                            <span className="text-sm text-muted-foreground">Statut délai auditeur</span>
+                            <Badge 
+                              className={
+                                review.statutDelaiAuditeur === "a_temps" 
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                                  : review.statutDelaiAuditeur === "hors_delai"
+                                    ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                                    : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                              }
+                              data-testid="badge-statut-auditeur"
+                            >
+                              {review.statutDelaiAuditeur === "a_temps" 
+                                ? "À temps" 
+                                : review.statutDelaiAuditeur === "hors_delai"
+                                  ? "Hors délai"
+                                  : "En cours"
+                              }
+                            </Badge>
+                          </div>
+
+                          {/* Délai Reviewer Jours */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-delai-reviewer">
+                            <span className="text-sm text-muted-foreground">Délai reviewer (jours)</span>
+                            <span className="text-sm font-medium font-mono" data-testid="text-delai-reviewer">
+                              {review.delaiReviewerJours != null ? `${review.delaiReviewerJours}j` : "-"}
+                            </span>
+                          </div>
+
+                          {/* Date Début Timer Reviewer */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-debut-reviewer">
+                            <span className="text-sm text-muted-foreground">Date début timer reviewer</span>
+                            <span className="text-sm font-medium" data-testid="text-date-debut-reviewer">
+                              {review.dateDebutTimerReviewer 
+                                ? format(new Date(review.dateDebutTimerReviewer), "dd/MM/yyyy HH:mm", { locale: fr })
+                                : "-"
+                              }
+                            </span>
+                          </div>
+
+                          {/* Date Limite Review */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-limite-review">
+                            <span className="text-sm text-muted-foreground">Date limite review</span>
+                            <span className="text-sm font-medium" data-testid="text-date-limite-review">
+                              {review.dateLimiteReview 
+                                ? format(new Date(review.dateLimiteReview), "dd/MM/yyyy", { locale: fr })
+                                : "-"
+                              }
+                            </span>
+                          </div>
+
+                          {/* Date Réalisation Review */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-realisation-review">
+                            <span className="text-sm text-muted-foreground">Date réalisation review</span>
+                            <span className="text-sm font-medium" data-testid="text-date-realisation-review">
+                              {review.dateRealisationReview 
+                                ? format(new Date(review.dateRealisationReview), "dd/MM/yyyy HH:mm", { locale: fr })
+                                : "-"
+                              }
+                            </span>
+                          </div>
+
+                          {/* Commentaire Reviewer */}
+                          <div className="p-3 bg-muted/30 rounded-lg border" data-testid="suivi-commentaire-reviewer">
+                            <span className="text-sm text-muted-foreground block mb-2">Commentaire reviewer</span>
+                            <p className="text-sm" data-testid="text-commentaire-reviewer">
+                              {review.commentaireReviewer || "-"}
+                            </p>
+                          </div>
+
+                          {/* Statut Délai Reviewer */}
+                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-statut-reviewer">
+                            <span className="text-sm text-muted-foreground">Statut délai reviewer</span>
+                            <Badge 
+                              className={
+                                review.statutDelaiReviewer === "a_temps" 
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                                  : review.statutDelaiReviewer === "hors_delai"
+                                    ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                                    : review.statutDelaiReviewer === "en_cours"
+                                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                                      : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                              }
+                              data-testid="badge-statut-reviewer"
+                            >
+                              {review.statutDelaiReviewer === "a_temps" 
+                                ? "À temps" 
+                                : review.statutDelaiReviewer === "hors_delai"
+                                  ? "Hors délai"
+                                  : review.statutDelaiReviewer === "en_cours"
+                                    ? "En cours"
+                                    : "En attente"
+                              }
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
                     </>
                   ) : (
                     <p className="text-sm text-muted-foreground text-center py-4">
