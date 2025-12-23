@@ -107,58 +107,70 @@ export default function AuditeurHomePage() {
           <GPSTracker />
         </div>
 
-        {/* Stats Overview */}
-        <div className="grid grid-cols-4 gap-2 md:gap-3 mb-5">
+        {/* Stats Overview - Enhanced Design */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
           <button 
             onClick={() => { setShowCompleted(false); setFilter("tous"); }}
-            className={`p-3 md:p-4 rounded-xl text-center transition-all ${
+            className={`p-4 rounded-xl text-center transition-all ${
               !showCompleted && filter === "tous"
-                ? "bg-primary text-primary-foreground shadow-sm"
+                ? "bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg"
                 : "bg-background border hover-elevate"
             }`}
             data-testid="stat-pending"
           >
-            <div className="text-2xl md:text-3xl font-bold">{stats.total}</div>
-            <div className="text-[10px] md:text-xs mt-1 opacity-80">En attente</div>
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-2">
+              <ClipboardList className={`w-5 h-5 ${!showCompleted && filter === "tous" ? "text-white" : "text-primary"}`} />
+            </div>
+            <div className="text-2xl font-bold">{stats.total}</div>
+            <div className="text-[11px] mt-0.5 opacity-80">En attente</div>
           </button>
 
           <button 
             onClick={() => { setShowCompleted(false); setFilter("tous"); }}
-            className={`p-3 md:p-4 rounded-xl text-center transition-all ${
+            className={`p-4 rounded-xl text-center transition-all ${
               stats.today > 0 
-                ? "bg-amber-500 text-white" 
-                : "bg-background border"
+                ? "bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-lg" 
+                : "bg-background border hover-elevate"
             }`}
             data-testid="stat-today"
           >
-            <div className="text-2xl md:text-3xl font-bold">{stats.today}</div>
-            <div className="text-[10px] md:text-xs mt-1 opacity-80">Aujourd'hui</div>
+            <div className={`w-10 h-10 rounded-full ${stats.today > 0 ? "bg-white/20" : "bg-amber-500/10"} flex items-center justify-center mx-auto mb-2`}>
+              <Clock className={`w-5 h-5 ${stats.today > 0 ? "text-white" : "text-amber-500"}`} />
+            </div>
+            <div className="text-2xl font-bold">{stats.today}</div>
+            <div className="text-[11px] mt-0.5 opacity-80">Aujourd'hui</div>
           </button>
 
           <button 
             onClick={() => { setShowCompleted(false); setFilter("tous"); }}
-            className={`p-3 md:p-4 rounded-xl text-center transition-all ${
+            className={`p-4 rounded-xl text-center transition-all ${
               stats.late > 0 
-                ? "bg-red-500 text-white" 
-                : "bg-background border"
+                ? "bg-gradient-to-br from-red-500 to-red-600 text-white shadow-lg" 
+                : "bg-background border hover-elevate"
             }`}
             data-testid="stat-late"
           >
-            <div className="text-2xl md:text-3xl font-bold">{stats.late}</div>
-            <div className="text-[10px] md:text-xs mt-1 opacity-80">En retard</div>
+            <div className={`w-10 h-10 rounded-full ${stats.late > 0 ? "bg-white/20" : "bg-red-500/10"} flex items-center justify-center mx-auto mb-2`}>
+              <AlertCircle className={`w-5 h-5 ${stats.late > 0 ? "text-white" : "text-red-500"}`} />
+            </div>
+            <div className="text-2xl font-bold">{stats.late}</div>
+            <div className="text-[11px] mt-0.5 opacity-80">En retard</div>
           </button>
 
           <button 
             onClick={() => { setShowCompleted(true); setFilter("tous"); }}
-            className={`p-3 md:p-4 rounded-xl text-center transition-all ${
+            className={`p-4 rounded-xl text-center transition-all ${
               showCompleted
-                ? "bg-emerald-500 text-white"
+                ? "bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg"
                 : "bg-background border hover-elevate"
             }`}
             data-testid="stat-completed"
           >
-            <div className="text-2xl md:text-3xl font-bold">{stats.completed}</div>
-            <div className="text-[10px] md:text-xs mt-1 opacity-80">Terminés</div>
+            <div className={`w-10 h-10 rounded-full ${showCompleted ? "bg-white/20" : "bg-emerald-500/10"} flex items-center justify-center mx-auto mb-2`}>
+              <CheckCircle2 className={`w-5 h-5 ${showCompleted ? "text-white" : "text-emerald-500"}`} />
+            </div>
+            <div className="text-2xl font-bold">{stats.completed}</div>
+            <div className="text-[11px] mt-0.5 opacity-80">Terminés</div>
           </button>
         </div>
 
@@ -203,122 +215,102 @@ export default function AuditeurHomePage() {
               <Skeleton key={i} className="h-36 w-full rounded-xl" />
             ))
           ) : filteredAudits && filteredAudits.length > 0 ? (
-            filteredAudits.map((audit) => (
-              <Link 
-                key={audit.id} 
-                href={`/auditeur/audit/${audit.id}`}
-                className="block"
-              >
-                <Card 
-                  className={`overflow-hidden hover-elevate active-elevate-2 transition-all cursor-pointer ${
-                    audit.dateExecution 
-                      ? "border-emerald-200 dark:border-emerald-900/50" 
-                      : isLate(audit.dateAudit) 
-                        ? "border-red-200 dark:border-red-900/50"
-                        : isToday(audit.dateAudit)
-                          ? "border-amber-200 dark:border-amber-900/50"
-                          : ""
-                  }`}
-                  data-testid={`card-audit-${audit.id}`}
+            filteredAudits.map((audit) => {
+              const statusColor = audit.dateExecution 
+                ? "emerald" 
+                : isLate(audit.dateAudit) 
+                  ? "red"
+                  : isToday(audit.dateAudit)
+                    ? "amber"
+                    : "primary";
+              
+              return (
+                <Link 
+                  key={audit.id} 
+                  href={`/auditeur/audit/${audit.id}`}
+                  className="block"
                 >
-                  {/* Status Bar */}
-                  <div className={`h-1 ${
-                    audit.dateExecution 
-                      ? "bg-emerald-500" 
-                      : isLate(audit.dateAudit) 
-                        ? "bg-red-500"
-                        : isToday(audit.dateAudit)
-                          ? "bg-amber-500"
-                          : "bg-primary/30"
-                  }`} />
-                  
-                  <CardContent className="p-4">
-                    {/* Header Row */}
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-2">
-                          {getStatusBadge(audit.statutAudit)}
-                          {audit.dateExecution ? (
-                            <Badge variant="outline" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs">
-                              <CheckCircle2 className="w-3 h-3 mr-1" />
-                              Terminé
-                            </Badge>
-                          ) : isLate(audit.dateAudit) ? (
-                            <Badge variant="outline" className="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-800 text-xs">
-                              <AlertCircle className="w-3 h-3 mr-1" />
-                              En retard
-                            </Badge>
-                          ) : isToday(audit.dateAudit) && (
-                            <Badge variant="outline" className="bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 border-amber-200 dark:border-amber-800 text-xs">
-                              <Clock className="w-3 h-3 mr-1" />
-                              Aujourd'hui
-                            </Badge>
-                          )}
-                        </div>
+                  <Card 
+                    className="overflow-hidden hover-elevate active-elevate-2 transition-all cursor-pointer group"
+                    data-testid={`card-audit-${audit.id}`}
+                  >
+                    <CardContent className="p-0">
+                      <div className="flex">
+                        {/* Color Strip */}
+                        <div className={`w-1.5 shrink-0 ${
+                          statusColor === "emerald" ? "bg-emerald-500" :
+                          statusColor === "red" ? "bg-red-500" :
+                          statusColor === "amber" ? "bg-amber-500" :
+                          "bg-primary/40"
+                        }`} />
                         
-                        {/* Audit Code */}
-                        <p className="font-mono text-xs text-muted-foreground mb-1">
-                          {audit.code}
-                        </p>
-                      </div>
-                      
-                      <Button 
-                        variant="ghost"
-                        size="icon"
-                        className="shrink-0 text-muted-foreground"
-                        data-testid={`button-view-audit-${audit.id}`}
-                      >
-                        <ArrowRight className="w-4 h-4" />
-                      </Button>
-                    </div>
+                        <div className="flex-1 p-4">
+                          {/* Header Row */}
+                          <div className="flex items-start justify-between gap-3 mb-3">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap mb-2">
+                                {getStatusBadge(audit.statutAudit)}
+                                {audit.dateExecution ? (
+                                  <Badge variant="outline" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs">
+                                    <CheckCircle2 className="w-3 h-3 mr-1" />
+                                    Terminé
+                                  </Badge>
+                                ) : isLate(audit.dateAudit) ? (
+                                  <Badge variant="outline" className="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-800 text-xs">
+                                    <AlertCircle className="w-3 h-3 mr-1" />
+                                    En retard
+                                  </Badge>
+                                ) : isToday(audit.dateAudit) && (
+                                  <Badge variant="outline" className="bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 border-amber-200 dark:border-amber-800 text-xs">
+                                    <Clock className="w-3 h-3 mr-1" />
+                                    Aujourd'hui
+                                  </Badge>
+                                )}
+                              </div>
+                              
+                              {/* Audit Code */}
+                              <p className="font-mono text-xs text-muted-foreground">
+                                {audit.code}
+                              </p>
+                            </div>
+                            
+                            <div className="w-9 h-9 rounded-lg bg-muted/50 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
+                              <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                            </div>
+                          </div>
 
-                    {/* Main Content */}
-                    <div className="space-y-2">
-                      {/* Operator */}
-                      {audit.operateur && (
-                        <div className="flex items-center gap-2">
-                          <Building2 className="w-4 h-4 text-muted-foreground shrink-0" />
-                          <span className="text-sm font-medium truncate">
-                            {audit.operateur.raisonSociale}
-                          </span>
-                          <span className="text-xs text-muted-foreground font-mono">
-                            ({audit.operateur.codeOperateur})
-                          </span>
+                          {/* Operator Name - Prominent */}
+                          {audit.operateur && (
+                            <p className="font-semibold text-sm mb-2 truncate">
+                              {audit.operateur.raisonSociale}
+                            </p>
+                          )}
+
+                          {/* Info Grid */}
+                          <div className="grid grid-cols-2 gap-2">
+                            {audit.site && (
+                              <div className="flex items-center gap-1.5 text-muted-foreground">
+                                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                <span className="text-xs truncate">
+                                  {audit.site.nomSite}
+                                </span>
+                              </div>
+                            )}
+                            
+                            <div className="flex items-center gap-1.5 text-muted-foreground">
+                              <Calendar className="w-3.5 h-3.5 shrink-0" />
+                              <span className="text-xs">
+                                {format(new Date(audit.dateAudit), "d MMM 'à' HH:mm", { locale: fr })}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      )}
-
-                      {/* Site */}
-                      {audit.site && (
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                          <MapPin className="w-4 h-4 shrink-0" />
-                          <span className="text-sm truncate">
-                            {audit.site.nomSite}
-                            {audit.site.ville && `, ${audit.site.ville}`}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Date */}
-                      <div className="flex items-center gap-2 text-muted-foreground">
-                        <Calendar className="w-4 h-4 shrink-0" />
-                        <span className="text-sm">
-                          {format(new Date(audit.dateAudit), "EEE d MMM yyyy 'à' HH:mm", { locale: fr })}
-                        </span>
                       </div>
-                    </div>
-
-                    {/* Observations Preview */}
-                    {audit.observations && (
-                      <div className="mt-3 pt-3 border-t">
-                        <p className="text-xs text-muted-foreground line-clamp-2">
-                          {audit.observations}
-                        </p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </Link>
-            ))
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })
           ) : (
             <Card className="border-dashed">
               <CardContent className="p-8 md:p-12 text-center">
