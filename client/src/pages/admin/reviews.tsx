@@ -46,7 +46,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format, differenceInDays, isPast } from "date-fns";
+import { format, differenceInDays, differenceInHours, isPast } from "date-fns";
+import { Progress } from "@/components/ui/progress";
 import { fr } from "date-fns/locale";
 import type { Review, Audit, Auditeur, Operateur } from "@shared/schema";
 
@@ -447,37 +448,174 @@ export default function ReviewsPage() {
       </Card>
 
       <Dialog open={isReviewDialogOpen} onOpenChange={setIsReviewDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Soumettre une review</DialogTitle>
             <DialogDescription>
               Entrez votre commentaire de review pour cet audit.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <Textarea
-              placeholder="Votre commentaire de review..."
-              value={reviewComment}
-              onChange={(e) => setReviewComment(e.target.value)}
-              className="min-h-[150px]"
-              data-testid="textarea-review-comment"
-            />
-          </div>
+          
+          {(() => {
+            const selectedReview = reviews?.find(r => r.id === selectedReviewId);
+            if (!selectedReview) return null;
+            
+            const now = new Date();
+            const startDate = selectedReview.dateDeclarationRapport 
+              ? new Date(selectedReview.dateDeclarationRapport) 
+              : null;
+            const deadline = selectedReview.dateLimiteReview 
+              ? new Date(selectedReview.dateLimiteReview) 
+              : null;
+            const totalDays = selectedReview.delaiReviewerJours || 30;
+            
+            const hasValidDates = startDate && deadline && !isNaN(startDate.getTime()) && !isNaN(deadline.getTime());
+            const daysRemaining = hasValidDates ? differenceInDays(deadline, now) : 0;
+            const hoursRemaining = hasValidDates ? Math.abs(differenceInHours(deadline, now) % 24) : 0;
+            const daysPassed = hasValidDates ? differenceInDays(now, startDate) : 0;
+            const progressPercent = totalDays > 0 ? Math.min(100, Math.max(0, (daysPassed / totalDays) * 100)) : 100;
+            const isOverdue = hasValidDates && now > deadline;
+            const isUrgent = daysRemaining <= 2 && daysRemaining >= 0 && !isOverdue;
+            const isAlreadyReviewed = !!selectedReview.commentaireReviewer;
+
+            return (
+              <div className="space-y-4 py-4">
+                {/* Informations de contexte */}
+                <div className="grid grid-cols-2 gap-3 p-3 bg-muted/50 rounded-lg">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Audit</p>
+                    <p className="font-mono text-sm font-medium">{selectedReview.audit?.code || "-"}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Opérateur</p>
+                    <p className="text-sm font-medium truncate">{selectedReview.operateur?.nomOperateur || "-"}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Auditeur</p>
+                    <p className="text-sm font-medium">
+                      {selectedReview.auditeur ? `${selectedReview.auditeur.prenom} ${selectedReview.auditeur.nom}` : "-"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Type observation</p>
+                    <div className="mt-0.5">{getTypeObservationBadge(selectedReview.typeObservation)}</div>
+                  </div>
+                </div>
+
+                {/* Timer visuel pour le reviewer */}
+                {!isAlreadyReviewed && hasValidDates && (
+                  <div className={`p-4 rounded-lg border-2 ${
+                    isOverdue 
+                      ? "bg-red-50 border-red-200 dark:bg-red-950 dark:border-red-800" 
+                      : isUrgent
+                        ? "bg-amber-50 border-amber-200 dark:bg-amber-950 dark:border-amber-800"
+                        : "bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800"
+                  }`}>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <Timer className={`w-5 h-5 ${
+                          isOverdue ? "text-red-600" : isUrgent ? "text-amber-600" : "text-blue-600"
+                        }`} />
+                        <span className="font-semibold text-sm">
+                          {isOverdue ? "Délai dépassé" : "Temps restant pour la review"}
+                        </span>
+                      </div>
+                      <div className={`text-right ${
+                        isOverdue ? "text-red-700 dark:text-red-400" : isUrgent ? "text-amber-700 dark:text-amber-400" : "text-blue-700 dark:text-blue-400"
+                      }`}>
+                        {isOverdue ? (
+                          <span className="text-lg font-bold">Expiré</span>
+                        ) : (
+                          <>
+                            <span className="text-2xl font-bold">{daysRemaining}</span>
+                            <span className="text-sm ml-1">j</span>
+                            {daysRemaining < 3 && (
+                              <>
+                                <span className="text-lg font-bold ml-2">{hoursRemaining}</span>
+                                <span className="text-sm ml-1">h</span>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <Progress 
+                      value={progressPercent} 
+                      className={`h-2 ${
+                        isOverdue 
+                          ? "[&>div]:bg-red-500" 
+                          : isUrgent
+                            ? "[&>div]:bg-amber-500"
+                            : "[&>div]:bg-blue-500"
+                      }`}
+                    />
+                    
+                    <div className="flex justify-between mt-2 text-xs text-muted-foreground">
+                      <span>Rapport déclaré: {startDate ? format(startDate, "d MMM", { locale: fr }) : "-"}</span>
+                      <span>Limite: {deadline ? format(deadline, "d MMM", { locale: fr }) : "-"}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Message si review déjà effectuée */}
+                {isAlreadyReviewed && (
+                  <div className="p-4 bg-emerald-50 dark:bg-emerald-950 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                      <div>
+                        <p className="font-medium text-emerald-800 dark:text-emerald-200">
+                          Review déjà effectuée
+                        </p>
+                        <p className="text-sm text-emerald-600 dark:text-emerald-400">
+                          {selectedReview.statutDelaiReviewer === "a_temps" ? "Soumise dans les délais" : "Soumise hors délai"}
+                          {selectedReview.dateRealisationReview && (
+                            <> le {format(new Date(selectedReview.dateRealisationReview), "d MMMM yyyy", { locale: fr })}</>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Champ de saisie de la review */}
+                <div>
+                  <label className="text-sm font-medium mb-2 block">
+                    Commentaire de review {!isAlreadyReviewed && <span className="text-red-500">*</span>}
+                  </label>
+                  <Textarea
+                    placeholder="Votre commentaire de review..."
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    className="min-h-[120px]"
+                    disabled={isAlreadyReviewed}
+                    data-testid="textarea-review-comment"
+                  />
+                </div>
+              </div>
+            );
+          })()}
+          
           <DialogFooter>
             <Button 
               variant="outline" 
-              onClick={() => setIsReviewDialogOpen(false)}
+              onClick={() => {
+                setIsReviewDialogOpen(false);
+                setReviewComment("");
+              }}
               data-testid="button-cancel-review"
             >
-              Annuler
+              {reviews?.find(r => r.id === selectedReviewId)?.commentaireReviewer ? "Fermer" : "Annuler"}
             </Button>
-            <Button
-              onClick={handleSubmitReview}
-              disabled={!reviewComment.trim() || submitReviewMutation.isPending}
-              data-testid="button-confirm-review"
-            >
-              {submitReviewMutation.isPending ? "Envoi..." : "Soumettre"}
-            </Button>
+            {!reviews?.find(r => r.id === selectedReviewId)?.commentaireReviewer && (
+              <Button
+                onClick={handleSubmitReview}
+                disabled={!reviewComment.trim() || submitReviewMutation.isPending}
+                data-testid="button-confirm-review"
+              >
+                {submitReviewMutation.isPending ? "Envoi..." : "Soumettre la review"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
