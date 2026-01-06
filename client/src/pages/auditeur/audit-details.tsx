@@ -36,7 +36,8 @@ import {
   Shield,
   Briefcase,
   Timer,
-  AlertTriangle
+  AlertTriangle,
+  X
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { differenceInDays, differenceInHours } from "date-fns";
@@ -900,24 +901,46 @@ export default function AuditDetailsPage() {
                         />
                       )}
 
-                      {/* Bouton de déclaration */}
+                      {/* Choix OUI/NON pour la déclaration du rapport */}
                       {review.rapportDeclare !== "oui" && (
-                        <Button
-                          onClick={() => declareReportMutation.mutate()}
-                          disabled={declareReportMutation.isPending}
-                          className="w-full"
-                          size="lg"
-                          data-testid="button-declare-report"
-                        >
-                          {declareReportMutation.isPending ? (
-                            "Déclaration en cours..."
-                          ) : (
-                            <>
-                              <CheckCircle2 className="w-5 h-5 mr-2" />
-                              Rapport inséré dans la base externe : OUI
-                            </>
-                          )}
-                        </Button>
+                        <div className="space-y-4">
+                          <div className="p-4 bg-muted/30 rounded-lg border">
+                            <p className="text-sm font-medium text-center mb-4">
+                              Rapport inséré dans la base externe ?
+                            </p>
+                            <div className="flex gap-3">
+                              <Button
+                                onClick={() => declareReportMutation.mutate()}
+                                disabled={declareReportMutation.isPending}
+                                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                size="lg"
+                                data-testid="button-declare-report-oui"
+                              >
+                                {declareReportMutation.isPending ? (
+                                  "Enregistrement..."
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="w-5 h-5 mr-2" />
+                                    OUI
+                                  </>
+                                )}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                disabled={true}
+                                className="flex-1 opacity-50 cursor-not-allowed"
+                                size="lg"
+                                data-testid="button-declare-report-non"
+                              >
+                                <X className="w-5 h-5 mr-2" />
+                                NON
+                              </Button>
+                            </div>
+                            <p className="text-xs text-muted-foreground text-center mt-3">
+                              Cliquez sur OUI une fois le rapport inséré dans la base externe
+                            </p>
+                          </div>
+                        </div>
                       )}
 
                       {/* Message de succès après déclaration */}
