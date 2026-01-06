@@ -106,10 +106,24 @@ const getStatusBadge = (status: string | null | undefined, type: "auditeur" | "r
       label: "Hors délai", 
       className: "bg-red-500/10 text-red-600 hover:bg-red-500/20" 
     },
+    non_soumis: { 
+      label: "Non soumis", 
+      className: "bg-orange-500/10 text-orange-600 hover:bg-orange-500/20" 
+    },
   };
 
   const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.en_attente;
   return <Badge className={config.className}>{config.label}</Badge>;
+};
+
+const getReportStatusBadge = (review: { rapportDeclare: string | null; statutDelaiAuditeur: string | null }) => {
+  if (review.rapportDeclare === "non") {
+    return getStatusBadge("non_soumis", "auditeur");
+  }
+  if (review.rapportDeclare === "oui") {
+    return getStatusBadge(review.statutDelaiAuditeur, "auditeur");
+  }
+  return getStatusBadge(review.statutDelaiAuditeur, "auditeur");
 };
 
 const getRemainingDays = (limitDate: Date | string | null | undefined) => {
@@ -778,7 +792,7 @@ export default function ReviewsPage() {
                           )}
                         </TableCell>
                         <TableCell>
-                          {getStatusBadge(review.statutDelaiAuditeur, "auditeur")}
+                          {getReportStatusBadge(review)}
                         </TableCell>
                         <TableCell>
                           {review.statutDelaiReviewer === "en_cours" && reviewerRemaining ? (
