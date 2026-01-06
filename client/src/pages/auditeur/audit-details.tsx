@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useRoute, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { 
@@ -23,7 +23,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Play,
-  Map,
   ClipboardList,
   FlaskConical,
   TestTube,
@@ -34,17 +33,17 @@ import {
   ChevronRight,
   Navigation,
   Shield,
-  Briefcase,
   Timer,
   AlertTriangle,
-  X
+  X,
+  ArrowLeft,
+  Check
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { differenceInDays, differenceInHours } from "date-fns";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
-import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 import type { Audit, Operateur, SiteAudit, TypeAudit, Auditeur, Review } from "@shared/schema";
 
 type AuditWithDetails = Audit & {
@@ -59,7 +58,7 @@ const translateRiskLevel = (level: string) => {
     "low": "Faible",
     "medium": "Moyen",
     "high": "Élevé",
-    "pas encore affecté": "Pas encore affecté",
+    "pas encore affecté": "N/A",
   };
   return translations[level.toLowerCase()] || level;
 };
@@ -215,51 +214,38 @@ export default function AuditDetailsPage() {
   };
 
   const getStatusConfig = (statut: string) => {
-    const configs: Record<string, { label: string; className: string; bgClass: string }> = {
-      "new operator": { label: "Nouvel Opérateur", className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200", bgClass: "from-blue-500 to-blue-600" },
-      "variation": { label: "Variation", className: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200", bgClass: "from-amber-500 to-amber-600" },
-      "phase de surveillance": { label: "Surveillance", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200", bgClass: "from-emerald-500 to-emerald-600" },
-      "investigation": { label: "Investigation", className: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200", bgClass: "from-purple-500 to-purple-600" },
-      "planifie": { label: "Planifié", className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200", bgClass: "from-blue-500 to-blue-600" },
-      "en_cours": { label: "En cours", className: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200", bgClass: "from-amber-500 to-amber-600" },
-      "realise": { label: "Réalisé", className: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200", bgClass: "from-green-500 to-green-600" },
-      "valide": { label: "Validé", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200", bgClass: "from-emerald-500 to-emerald-600" },
+    const configs: Record<string, { label: string; className: string }> = {
+      "new operator": { label: "Nouvel Op.", className: "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300" },
+      "variation": { label: "Variation", className: "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300" },
+      "phase de surveillance": { label: "Surveillance", className: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300" },
+      "investigation": { label: "Investigation", className: "bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300" },
     };
-    return configs[statut] || { label: statut, className: "bg-gray-100 text-gray-800", bgClass: "from-gray-500 to-gray-600" };
+    return configs[statut] || { label: statut, className: "bg-gray-100 text-gray-700" };
   };
 
   const getRiskConfig = (level: string) => {
-    const configs: Record<string, { className: string; icon: string }> = {
-      "low": { className: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200", icon: "text-green-500" },
-      "medium": { className: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200", icon: "text-amber-500" },
-      "high": { className: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200", icon: "text-red-500" },
-      "pas encore affecté": { className: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200", icon: "text-gray-500" },
+    const configs: Record<string, { className: string; bgClass: string }> = {
+      "low": { className: "text-emerald-600", bgClass: "bg-emerald-100 dark:bg-emerald-900/30" },
+      "medium": { className: "text-amber-600", bgClass: "bg-amber-100 dark:bg-amber-900/30" },
+      "high": { className: "text-red-600", bgClass: "bg-red-100 dark:bg-red-900/30" },
+      "pas encore affecté": { className: "text-gray-500", bgClass: "bg-gray-100 dark:bg-gray-800" },
     };
     return configs[level.toLowerCase()] || configs["pas encore affecté"];
   };
 
-  const InfoItem = ({ icon: Icon, label, value, mono = false, testId }: { icon: any; label: string; value: React.ReactNode; mono?: boolean; testId?: string }) => (
-    <div className="flex items-start gap-3 py-2">
-      <div className="w-8 h-8 rounded-lg bg-muted/50 flex items-center justify-center shrink-0">
-        <Icon className="w-4 h-4 text-muted-foreground" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
-        <div className={`text-sm font-medium ${mono ? "font-mono" : ""}`} data-testid={testId}>
-          {value || <span className="text-muted-foreground italic font-normal">Non renseigné</span>}
-        </div>
-      </div>
-    </div>
-  );
-
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-muted/30 pb-28">
-        <AuditeurHeader title="Chargement..." backHref="/auditeur" />
-        <div className="container mx-auto px-4 py-4 md:py-6 max-w-2xl space-y-4">
-          <Skeleton className="h-40 w-full rounded-2xl" />
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-64 w-full rounded-xl" />
+      <div className="min-h-screen bg-background pb-20">
+        <div className="border-b bg-background sticky top-0 z-10">
+          <div className="flex items-center gap-3 p-4">
+            <Skeleton className="h-8 w-8 rounded" />
+            <Skeleton className="h-6 w-32" />
+          </div>
+        </div>
+        <div className="p-4 space-y-3">
+          <Skeleton className="h-24 w-full rounded-lg" />
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <Skeleton className="h-48 w-full rounded-lg" />
         </div>
         <MobileNav />
       </div>
@@ -268,550 +254,437 @@ export default function AuditDetailsPage() {
 
   if (error || !auditDetails) {
     return (
-      <div className="min-h-screen bg-muted/30 pb-28">
-        <AuditeurHeader title="Erreur" backHref="/auditeur" />
-        <div className="container mx-auto px-4 py-8 max-w-2xl flex items-center justify-center">
-          <Card className="max-w-sm w-full">
-            <CardContent className="p-8 text-center">
-              <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
-                <AlertCircle className="w-8 h-8 text-destructive" />
-              </div>
-              <h3 className="text-lg font-semibold mb-2">Audit non trouvé</h3>
-              <p className="text-sm text-muted-foreground mb-6">
-                {error instanceof Error ? error.message : "Cet audit n'existe pas ou vous n'y avez pas accès."}
-              </p>
-              <Link href="/auditeur">
-                <Button className="w-full" data-testid="button-back-home">
-                  Retour à l'accueil
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="min-h-screen bg-background pb-20 flex items-center justify-center">
+        <Card className="max-w-sm mx-4">
+          <CardContent className="p-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-3">
+              <AlertCircle className="w-6 h-6 text-destructive" />
+            </div>
+            <h3 className="font-semibold mb-2">Audit non trouvé</h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              Cet audit n'existe pas ou vous n'y avez pas accès.
+            </p>
+            <Link href="/auditeur">
+              <Button size="sm" data-testid="button-back-home">Retour</Button>
+            </Link>
+          </CardContent>
+        </Card>
         <MobileNav />
       </div>
     );
   }
 
   const statusConfig = getStatusConfig(auditDetails.statutAudit);
-  const hasSamplingData = auditDetails.echantillonnage || auditDetails.nombreEchantillons || auditDetails.produit || auditDetails.laboratoire;
+  const riskConfig = getRiskConfig(auditDetails.operateur?.riskLevel || "pas encore affecté");
+  const isCompleted = !!auditDetails.dateExecution;
+
+  const getDeadlineInfo = () => {
+    if (!review || !review.dateLimiteDeclarationRapport) return null;
+    
+    const now = new Date();
+    const deadline = new Date(review.dateLimiteDeclarationRapport);
+    const daysLeft = differenceInDays(deadline, now);
+    const hoursLeft = differenceInHours(deadline, now);
+    
+    if (review.rapportDeclare === "oui") {
+      return { status: "done", text: "Déclaré", color: "text-emerald-600" };
+    }
+    if (daysLeft < 0) {
+      return { status: "late", text: "En retard", color: "text-red-600" };
+    }
+    if (daysLeft === 0) {
+      return { status: "urgent", text: `${hoursLeft}h restantes`, color: "text-orange-600" };
+    }
+    return { status: "pending", text: `${daysLeft}j restants`, color: "text-amber-600" };
+  };
+
+  const deadlineInfo = getDeadlineInfo();
 
   return (
-    <div className="min-h-screen bg-muted/30 pb-36">
-      <AuditeurHeader
-        title={`Audit ${auditDetails.code}`}
-        backHref="/auditeur"
-      />
-
-      <div className="container mx-auto px-4 py-4 md:py-6 max-w-2xl">
-
-        {/* Hero Card with Gradient */}
-        <Card className={`mb-5 overflow-hidden border-0 shadow-lg bg-gradient-to-br ${statusConfig.bgClass}`} data-testid="card-audit-hero">
-          <CardContent className="p-5 md:p-6">
-            <div className="flex items-start justify-between gap-4 mb-4">
-              <div>
-                <Badge className="bg-white/20 text-white border-0 mb-2 dark:bg-white/30" data-testid="badge-audit-status">
+    <div className="min-h-screen bg-background pb-20">
+      {/* Compact Header */}
+      <div className="border-b bg-background sticky top-0 z-10">
+        <div className="flex items-center justify-between p-3">
+          <div className="flex items-center gap-2">
+            <Link href="/auditeur">
+              <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="button-back">
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+            </Link>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-sm" data-testid="text-audit-code">{auditDetails.code}</span>
+                <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${statusConfig.className}`}>
                   {statusConfig.label}
                 </Badge>
-                <h2 className="text-xl md:text-2xl font-bold text-white dark:text-white mb-1" data-testid="text-hero-operateur">
-                  {auditDetails.operateur?.nomOperateur || "Opérateur"}
-                </h2>
-                {auditDetails.site && (
-                  <p className="text-white/80 dark:text-white/90 text-sm flex items-center gap-1.5" data-testid="text-hero-site">
-                    <MapPin className="w-3.5 h-3.5" />
-                    {auditDetails.site.nomSite}
-                    {auditDetails.site.province && `, ${auditDetails.site.province}`}
-                  </p>
-                )}
               </div>
-              {auditDetails.operateur && (
-                <div className={`w-12 h-12 rounded-xl ${getRiskConfig(auditDetails.operateur.riskLevel).icon} bg-white/20 dark:bg-white/30 flex items-center justify-center`} data-testid="icon-risk-level">
-                  <Shield className="w-6 h-6 text-white" />
-                </div>
-              )}
+              <p className="text-xs text-muted-foreground" data-testid="text-operateur-name">
+                {auditDetails.operateur?.nomOperateur || "Opérateur"}
+              </p>
             </div>
-
-            <div className="flex items-center gap-4 text-white/90 dark:text-white text-sm">
-              <div className="flex items-center gap-1.5" data-testid="text-hero-date">
-                <Calendar className="w-4 h-4" />
-                {format(new Date(auditDetails.dateAudit), "d MMM yyyy", { locale: fr })}
-              </div>
-              {auditDetails.typeAudit && (
-                <div className="flex items-center gap-1.5" data-testid="text-hero-type">
-                  <FileText className="w-4 h-4" />
-                  {auditDetails.typeAudit.typeAudit}
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Quick Stats Row */}
-        <div className="grid grid-cols-3 gap-3 mb-5">
-          <Card className="p-3 text-center" data-testid="stat-type-visite">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center mx-auto mb-1.5">
-              <ClipboardList className="w-4 h-4 text-primary" />
-            </div>
-            <p className="text-xs text-muted-foreground">Type visite</p>
-            <p className="text-sm font-medium" data-testid="text-stat-type-visite">
-              {auditDetails.typeVisite === "A" ? "Annoncée" : auditDetails.typeVisite === "NA" ? "Non annoncée" : "-"}
-            </p>
-          </Card>
+          </div>
           
-          <Card className="p-3 text-center" data-testid="stat-echantillons">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center mx-auto mb-1.5">
-              <TestTube className="w-4 h-4 text-amber-600" />
-            </div>
-            <p className="text-xs text-muted-foreground">Échantillons</p>
-            <p className="text-sm font-medium" data-testid="text-stat-echantillons">{auditDetails.nombreEchantillons || "0"}</p>
-          </Card>
-          
-          <Card className="p-3 text-center" data-testid="stat-gps">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center mx-auto mb-1.5">
-              <Navigation className="w-4 h-4 text-emerald-600" />
-            </div>
-            <p className="text-xs text-muted-foreground">GPS</p>
-            <p className="text-sm font-medium" data-testid="text-stat-gps">
-              {auditDetails.latitude ? "Capturé" : "En attente"}
+          {!isCompleted && (
+            <Link href={`/auditeur/audit/${auditId}/execution`}>
+              <Button size="sm" className="h-8 bg-primary" data-testid="button-execute">
+                <Play className="w-3 h-3 mr-1" />
+                Exécuter
+              </Button>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="p-3 space-y-3">
+        {/* Summary Row */}
+        <div className="grid grid-cols-4 gap-2">
+          <div className="bg-muted/50 rounded-lg p-2 text-center">
+            <Calendar className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
+            <p className="text-[10px] text-muted-foreground">Date</p>
+            <p className="text-xs font-medium" data-testid="text-date-audit">
+              {format(new Date(auditDetails.dateAudit), "dd/MM/yy", { locale: fr })}
             </p>
-          </Card>
+          </div>
+          <div className="bg-muted/50 rounded-lg p-2 text-center">
+            <ClipboardList className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
+            <p className="text-[10px] text-muted-foreground">Visite</p>
+            <p className="text-xs font-medium" data-testid="text-type-visite">
+              {auditDetails.typeVisite === "A" ? "Annoncée" : "Non ann."}
+            </p>
+          </div>
+          <div className="bg-muted/50 rounded-lg p-2 text-center">
+            <TestTube className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
+            <p className="text-[10px] text-muted-foreground">Échant.</p>
+            <p className="text-xs font-medium" data-testid="text-echantillons">
+              {auditDetails.nombreEchantillons || 0}
+            </p>
+          </div>
+          <div className={`rounded-lg p-2 text-center ${riskConfig.bgClass}`}>
+            <Shield className={`w-4 h-4 mx-auto mb-1 ${riskConfig.className}`} />
+            <p className="text-[10px] text-muted-foreground">Risque</p>
+            <p className={`text-xs font-medium ${riskConfig.className}`} data-testid="text-risk">
+              {translateRiskLevel(auditDetails.operateur?.riskLevel || "N/A")}
+            </p>
+          </div>
         </div>
 
-        {/* SECTION DÉCLARATION DU RAPPORT - Visible uniquement après exécution de l'audit */}
-        {auditDetails.dateExecution && (
-          <Card className={`mb-5 overflow-hidden border-2 ${
-          review?.rapportDeclare === "oui" 
-            ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/50" 
-            : review?.statutDelaiAuditeur === "hors_delai"
-              ? "border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-950/50"
-              : "border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/50"
-        }`} data-testid="card-declaration-rapport">
-          <CardContent className="p-5">
-            {/* Header de la carte */}
-            <div className="flex items-center gap-3 mb-4">
-              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                review?.rapportDeclare === "oui" 
-                  ? "bg-emerald-500/20" 
-                  : review?.statutDelaiAuditeur === "hors_delai"
-                    ? "bg-red-500/20"
-                    : "bg-orange-500/20"
-              }`}>
-                {review?.rapportDeclare === "oui" ? (
-                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-                ) : review?.statutDelaiAuditeur === "hors_delai" ? (
-                  <AlertTriangle className="w-6 h-6 text-red-600" />
-                ) : (
-                  <Timer className="w-6 h-6 text-orange-600" />
-                )}
-              </div>
+        {/* Declaration Banner - Compact inline version */}
+        {isCompleted && review && (
+          <div className={`rounded-lg p-3 flex items-center justify-between gap-3 ${
+            review.rapportDeclare === "oui"
+              ? "bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800"
+              : deadlineInfo?.status === "late"
+                ? "bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800"
+                : "bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800"
+          }`} data-testid="banner-declaration">
+            <div className="flex items-center gap-2">
+              {review.rapportDeclare === "oui" ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+              ) : deadlineInfo?.status === "late" ? (
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+              ) : (
+                <Timer className="w-5 h-5 text-amber-600" />
+              )}
               <div>
-                <h3 className="font-bold text-lg">Déclaration du rapport</h3>
-                <p className="text-sm text-muted-foreground">
-                  {review?.rapportDeclare === "oui" 
-                    ? "Rapport déclaré avec succès" 
-                    : review?.statutDelaiAuditeur === "hors_delai"
-                      ? "Délai dépassé - Action requise"
-                      : review 
-                        ? `${review.delaiAuditeurJours || 30} jours pour déclarer` 
-                        : "Rapport inséré dans la base externe ?"
-                  }
+                <p className="text-sm font-medium">Rapport externe</p>
+                <p className={`text-xs ${deadlineInfo?.color || "text-muted-foreground"}`}>
+                  {deadlineInfo?.text}
                 </p>
               </div>
             </div>
-
-            {/* Afficher les boutons OUI/NON même si pas de review */}
-            {review?.rapportDeclare !== "oui" && (
-              <div className="p-4 bg-white dark:bg-background rounded-xl border-2 border-dashed border-muted-foreground/30 mb-4">
-                <p className="text-center font-semibold mb-4 text-lg">
-                  Rapport inséré dans la base externe ?
-                </p>
-                <div className="flex gap-4">
-                  <Button
-                    onClick={() => declareReportMutation.mutate()}
-                    disabled={declareReportMutation.isPending}
-                    className="flex-1 h-14 text-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
-                    data-testid="button-declare-oui"
-                  >
-                    {declareReportMutation.isPending ? (
-                      "Enregistrement..."
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-6 h-6 mr-2" />
-                        OUI
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled
-                    className="flex-1 h-14 text-lg opacity-40 cursor-not-allowed"
-                    data-testid="button-declare-non"
-                  >
-                    <X className="w-6 h-6 mr-2" />
-                    NON
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground text-center mt-3">
-                  Cliquez sur OUI une fois le rapport inséré dans la base externe
-                </p>
-              </div>
+            
+            {review.rapportDeclare !== "oui" && (
+              <Button
+                size="sm"
+                onClick={() => declareReportMutation.mutate()}
+                disabled={declareReportMutation.isPending}
+                className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white"
+                data-testid="button-declare-inline"
+              >
+                {declareReportMutation.isPending ? (
+                  "..."
+                ) : (
+                  <>
+                    <Check className="w-3 h-3 mr-1" />
+                    Déclarer
+                  </>
+                )}
+              </Button>
             )}
-
-            {/* Message de succès si déclaré */}
-            {review?.rapportDeclare === "oui" && (
-              <div className="p-4 bg-emerald-100 dark:bg-emerald-900/50 rounded-xl border border-emerald-300 dark:border-emerald-700 mb-4">
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                  <div>
-                    <p className="font-bold text-emerald-800 dark:text-emerald-200">
-                      Rapport déclaré avec succès
-                    </p>
-                    <p className="text-sm text-emerald-600 dark:text-emerald-400">
-                      {review.statutDelaiAuditeur === "a_temps" 
-                        ? "Déclaré dans les délais" 
-                        : "Déclaré hors délai"
-                      }
-                      {review.dateDeclarationRapport && (
-                        <> le {format(new Date(review.dateDeclarationRapport), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</>
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Timer visuel et détails supplémentaires si review existe */}
-            {review && auditDetails.dateExecution && (
-                <div className="space-y-4">
-                  {/* Timer visuel - seulement si pas encore déclaré */}
-                  {review.rapportDeclare !== "oui" && (() => {
-                    const now = new Date();
-                    const startDate = review.dateFinAudit 
-                      ? new Date(review.dateFinAudit) 
-                      : auditDetails.dateExecution 
-                        ? new Date(auditDetails.dateExecution)
-                        : null;
-                    
-                    const getDelaiFromType = (type: string | null | undefined): number => {
-                      if (!type) return 30;
-                      const t = type.toLowerCase();
-                      if (t === "nc") return 30;
-                      if (t === "inobservation") return 20;
-                      if (t === "irregularite" || t === "infraction") return 4;
-                      return 30;
-                    };
-                    
-                    const totalDays = review.delaiAuditeurJours || getDelaiFromType(review.typeObservation);
-                    let deadline: Date | null = null;
-                    if (review.dateLimiteDeclarationRapport) {
-                      deadline = new Date(review.dateLimiteDeclarationRapport);
-                    } else if (startDate) {
-                      deadline = new Date(startDate);
-                      deadline.setDate(deadline.getDate() + totalDays);
-                    }
-                    
-                    if (!startDate || !deadline || isNaN(startDate.getTime()) || isNaN(deadline.getTime())) {
-                      return null;
-                    }
-                    
-                    const daysRemaining = differenceInDays(deadline, now);
-                    const hoursRemaining = Math.abs(differenceInHours(deadline, now) % 24);
-                    const daysPassed = differenceInDays(now, startDate);
-                    const progressPercent = totalDays > 0 ? Math.min(100, Math.max(0, (daysPassed / totalDays) * 100)) : 100;
-                    const isOverdue = now > deadline;
-                    const isUrgent = daysRemaining <= 2 && daysRemaining >= 0 && !isOverdue;
-                    const daysOverdue = isOverdue ? Math.abs(differenceInDays(now, deadline)) : 0;
-                    const hoursOverdue = isOverdue ? Math.abs(differenceInHours(now, deadline) % 24) : 0;
-
-                    return (
-                      <div className={`p-4 rounded-xl border-2 ${
-                        isOverdue 
-                          ? "bg-red-100 border-red-300 dark:bg-red-900/50 dark:border-red-700" 
-                          : isUrgent
-                            ? "bg-amber-100 border-amber-300 dark:bg-amber-900/50 dark:border-amber-700"
-                            : "bg-blue-100 border-blue-300 dark:bg-blue-900/50 dark:border-blue-700"
-                      }`}>
-                        <div className="flex items-center justify-between mb-3">
-                          <div className="flex items-center gap-2">
-                            <Timer className={`w-5 h-5 ${
-                              isOverdue ? "text-red-600" : isUrgent ? "text-amber-600" : "text-blue-600"
-                            }`} />
-                            <span className="font-bold">
-                              {isOverdue ? "EN RETARD" : "Temps restant"}
-                            </span>
-                          </div>
-                          <div className={`text-right ${
-                            isOverdue ? "text-red-700 dark:text-red-300" : isUrgent ? "text-amber-700 dark:text-amber-300" : "text-blue-700 dark:text-blue-300"
-                          }`}>
-                            {isOverdue ? (
-                              <div data-testid="text-days-overdue-main">
-                                <span className="text-3xl font-bold">+{daysOverdue}</span>
-                                <span className="text-sm ml-1">j</span>
-                                {daysOverdue < 3 && (
-                                  <>
-                                    <span className="text-xl font-bold ml-2">{hoursOverdue}</span>
-                                    <span className="text-sm ml-1">h</span>
-                                  </>
-                                )}
-                                <span className="block text-xs font-medium">de retard</span>
-                              </div>
-                            ) : (
-                              <div data-testid="text-days-remaining-main">
-                                <span className="text-3xl font-bold">{daysRemaining}</span>
-                                <span className="text-sm ml-1">j</span>
-                                {daysRemaining < 5 && (
-                                  <>
-                                    <span className="text-xl font-bold ml-2">{hoursRemaining}</span>
-                                    <span className="text-sm ml-1">h</span>
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        
-                        <Progress 
-                          value={isOverdue ? 100 : progressPercent} 
-                          className={`h-3 ${
-                            isOverdue 
-                              ? "[&>div]:bg-red-500" 
-                              : isUrgent
-                                ? "[&>div]:bg-amber-500"
-                                : "[&>div]:bg-blue-500"
-                          }`}
-                        />
-                        
-                        <div className="flex justify-between mt-2 text-sm">
-                          <span className="text-muted-foreground">
-                            Audit terminé: {startDate ? format(startDate, "d MMM yyyy", { locale: fr }) : "-"}
-                          </span>
-                          <span className={isOverdue ? "text-red-600 font-semibold" : "text-muted-foreground"}>
-                            Limite: {format(deadline, "d MMM yyyy", { locale: fr })}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Statut */}
-                  <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                    <span className="text-sm font-medium">Statut auditeur</span>
-                    <Badge 
-                      className={
-                        review.statutDelaiAuditeur === "a_temps" 
-                          ? "bg-emerald-500 text-white" 
-                          : review.statutDelaiAuditeur === "hors_delai"
-                            ? "bg-red-500 text-white"
-                            : "bg-blue-500 text-white"
-                      }
-                      data-testid="badge-statut-auditeur-main"
-                    >
-                      {review.statutDelaiAuditeur === "a_temps" 
-                        ? "À temps" 
-                        : review.statutDelaiAuditeur === "hors_delai"
-                          ? "Hors délai"
-                          : "En cours"
-                      }
-                    </Badge>
-                  </div>
-                </div>
-            )}
-          </CardContent>
-        </Card>
+          </div>
         )}
 
-        {/* Accordion Sections */}
-        <Accordion type="multiple" defaultValue={["audit-info"]} className="space-y-3">
-          
-          {/* Audit Information */}
-          <AccordionItem value="audit-info" className="border rounded-xl overflow-hidden bg-background">
-            <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/50" data-testid="accordion-audit-info">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <FileText className="w-4.5 h-4.5 text-primary" />
+        {/* Execution Button for pending audits */}
+        {!isCompleted && (
+          <Link href={`/auditeur/audit/${auditId}/execution`}>
+            <Button className="w-full h-12 bg-primary text-base" data-testid="button-execute-main">
+              <Play className="w-5 h-5 mr-2" />
+              Exécuter l'audit
+              <ChevronRight className="w-4 h-4 ml-auto" />
+            </Button>
+          </Link>
+        )}
+
+        {/* Tabbed Content */}
+        <Tabs defaultValue="details" className="w-full">
+          <TabsList className="w-full grid grid-cols-3 h-9">
+            <TabsTrigger value="details" className="text-xs" data-testid="tab-details">Détails</TabsTrigger>
+            <TabsTrigger value="operateur" className="text-xs" data-testid="tab-operateur">Opérateur</TabsTrigger>
+            <TabsTrigger value="echantillons" className="text-xs" data-testid="tab-echantillons">Échantillons</TabsTrigger>
+          </TabsList>
+
+          {/* Details Tab */}
+          <TabsContent value="details" className="mt-3 space-y-3">
+            <Card>
+              <CardContent className="p-3 space-y-2">
+                <div className="flex justify-between items-center py-1.5 border-b">
+                  <span className="text-xs text-muted-foreground">Type d'audit</span>
+                  <span className="text-sm font-medium" data-testid="text-type-audit">
+                    {auditDetails.typeAudit?.typeAudit || "-"}
+                  </span>
                 </div>
-                <div className="text-left">
-                  <p className="font-semibold text-sm">Informations de l'audit</p>
-                  <p className="text-xs text-muted-foreground font-normal">Dates, type et assignations</p>
+                <div className="flex justify-between items-center py-1.5 border-b">
+                  <span className="text-xs text-muted-foreground">Date prévue</span>
+                  <span className="text-sm font-medium">
+                    {format(new Date(auditDetails.dateAudit), "d MMMM yyyy", { locale: fr })}
+                  </span>
                 </div>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-4 pb-4">
-              <div className="space-y-1 pt-2">
-                <InfoItem
-                  icon={Calendar}
-                  label="Date de l'audit"
-                  value={format(new Date(auditDetails.dateAudit), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}
-                  testId="text-audit-date"
-                />
-                
                 {auditDetails.dateExecution && (
-                  <InfoItem
-                    icon={CheckCircle2}
-                    label="Date d'exécution"
-                    value={format(new Date(auditDetails.dateExecution), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}
-                  />
-                )}
-
-                {auditDetails.typeAudit && (
-                  <InfoItem
-                    icon={FileText}
-                    label="Type d'audit"
-                    value={auditDetails.typeAudit.typeAudit}
-                    testId="text-audit-type"
-                  />
-                )}
-
-                <InfoItem
-                  icon={ClipboardList}
-                  label="Type de visite"
-                  value={auditDetails.typeVisite === "A" ? "Annoncée" : auditDetails.typeVisite === "NA" ? "Non annoncée" : auditDetails.typeVisite}
-                  testId="text-type-visite"
-                />
-
-                {auditDetails.latitude && auditDetails.longitude && (
-                  <InfoItem
-                    icon={MapPin}
-                    label="Coordonnées GPS capturées"
-                    value={`${parseFloat(auditDetails.latitude).toFixed(6)}, ${parseFloat(auditDetails.longitude).toFixed(6)}`}
-                    mono
-                    testId="text-coordinates"
-                  />
-                )}
-
-                {auditDetails.auditeurs && auditDetails.auditeurs.length > 0 && (
-                  <div className="pt-3 border-t mt-3">
-                    <p className="text-xs text-muted-foreground mb-2">Auditeurs assignés</p>
-                    <div className="flex flex-wrap gap-2">
-                      {auditDetails.auditeurs.map((auditeur) => (
-                        <Badge key={auditeur.id} variant="secondary" className="font-normal" data-testid={`badge-auditeur-${auditeur.id}`}>
-                          <User className="w-3 h-3 mr-1.5" />
-                          {auditeur.prenom} {auditeur.nom}
-                        </Badge>
-                      ))}
-                    </div>
+                  <div className="flex justify-between items-center py-1.5 border-b">
+                    <span className="text-xs text-muted-foreground">Date exécution</span>
+                    <span className="text-sm font-medium text-emerald-600">
+                      {format(new Date(auditDetails.dateExecution), "d MMMM yyyy", { locale: fr })}
+                    </span>
                   </div>
                 )}
-
+                <div className="flex justify-between items-center py-1.5 border-b">
+                  <span className="text-xs text-muted-foreground">Type visite</span>
+                  <span className="text-sm font-medium">
+                    {auditDetails.typeVisite === "A" ? "Annoncée" : "Non annoncée"}
+                  </span>
+                </div>
                 {auditDetails.observations && (
-                  <div className="pt-3 border-t mt-3">
-                    <p className="text-xs text-muted-foreground mb-2">Observations</p>
-                    <p className="text-sm bg-muted/50 rounded-lg p-3" data-testid="text-observations">
-                      {auditDetails.observations}
-                    </p>
+                  <div className="py-1.5">
+                    <span className="text-xs text-muted-foreground block mb-1">Observations</span>
+                    <p className="text-sm" data-testid="text-observations">{auditDetails.observations}</p>
                   </div>
                 )}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
+                {review?.typeObservation && (
+                  <div className="flex justify-between items-center py-1.5">
+                    <span className="text-xs text-muted-foreground">Type observation</span>
+                    <Badge variant="outline" className="text-xs">
+                      {review.typeObservation}
+                    </Badge>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-          {/* Sampling Section */}
-          <AccordionItem value="sampling" className="border rounded-xl overflow-hidden bg-background">
-            <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/50" data-testid="accordion-sampling">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-amber-500/10 flex items-center justify-center">
-                  <TestTube className="w-4.5 h-4.5 text-amber-600" />
-                </div>
-                <div className="text-left">
-                  <p className="font-semibold text-sm">Échantillonnage</p>
-                  <p className="text-xs text-muted-foreground font-normal">
-                    {hasSamplingData ? "Données saisies" : "À compléter"}
-                  </p>
-                </div>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-4 pb-4">
-              <div className="pt-2">
-                {!isEditingSampling && (
+            {/* Site info */}
+            {auditDetails.site && (
+              <Card>
+                <CardHeader className="p-3 pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <MapPin className="w-4 h-4" />
+                    Site d'audit
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 space-y-2">
+                  <div className="flex justify-between items-center py-1.5 border-b">
+                    <span className="text-xs text-muted-foreground">Nom</span>
+                    <span className="text-sm font-medium" data-testid="text-site-nom">
+                      {auditDetails.site.nomSite}
+                    </span>
+                  </div>
+                  {auditDetails.site.province && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Province</span>
+                      <span className="text-sm font-medium">{auditDetails.site.province}</span>
+                    </div>
+                  )}
+                  {auditDetails.site.adresse && (
+                    <div className="flex justify-between items-center py-1.5">
+                      <span className="text-xs text-muted-foreground">Adresse</span>
+                      <span className="text-sm font-medium">{auditDetails.site.adresse}</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Operator Tab */}
+          <TabsContent value="operateur" className="mt-3 space-y-3">
+            {auditDetails.operateur && (
+              <Card>
+                <CardHeader className="p-3 pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Building2 className="w-4 h-4" />
+                    {auditDetails.operateur.nomOperateur}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 space-y-2">
+                  <div className="flex justify-between items-center py-1.5 border-b">
+                    <span className="text-xs text-muted-foreground">Code</span>
+                    <span className="text-sm font-mono" data-testid="text-code-operateur">
+                      {auditDetails.operateur.code}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-1.5 border-b">
+                    <span className="text-xs text-muted-foreground">Niveau risque</span>
+                    <Badge variant="outline" className={`text-xs ${riskConfig.className}`}>
+                      {translateRiskLevel(auditDetails.operateur.riskLevel)}
+                    </Badge>
+                  </div>
+                  {auditDetails.operateur.activite && (
+                    <div className="py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground block mb-1">Activité</span>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {auditDetails.operateur.activite} - {getActivityLabel(auditDetails.operateur.activite)}
+                      </Badge>
+                    </div>
+                  )}
+                  {auditDetails.operateur.certificateProgramme && (
+                    <div className="py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground block mb-1">Certification</span>
+                      <Badge variant="outline" className="text-[10px]">
+                        {auditDetails.operateur.certificateProgramme}
+                      </Badge>
+                    </div>
+                  )}
+                  {auditDetails.operateur.telephone && (
+                    <div className="flex justify-between items-center py-1.5 border-t">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> Téléphone
+                      </span>
+                      <a href={`tel:${auditDetails.operateur.telephone}`} className="text-sm font-medium text-primary">
+                        {auditDetails.operateur.telephone}
+                      </a>
+                    </div>
+                  )}
+                  {auditDetails.operateur.courriel && (
+                    <div className="flex justify-between items-center py-1.5">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Mail className="w-3 h-3" /> Email
+                      </span>
+                      <a href={`mailto:${auditDetails.operateur.courriel}`} className="text-sm font-medium text-primary truncate max-w-[180px]">
+                        {auditDetails.operateur.courriel}
+                      </a>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Samples Tab */}
+          <TabsContent value="echantillons" className="mt-3">
+            <Card>
+              <CardHeader className="p-3 pb-2 flex flex-row items-center justify-between">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <FlaskConical className="w-4 h-4" />
+                  Échantillonnage
+                </CardTitle>
+                {!isEditingSampling ? (
                   <Button 
-                    variant="outline" 
+                    variant="ghost" 
                     size="sm" 
+                    className="h-7 text-xs"
                     onClick={initSamplingForm}
-                    className="mb-4 w-full"
                     data-testid="button-edit-sampling"
                   >
-                    <Edit2 className="w-4 h-4 mr-2" />
-                    {hasSamplingData ? "Modifier les données" : "Saisir les données d'échantillonnage"}
+                    <Edit2 className="w-3 h-3 mr-1" />
+                    Modifier
                   </Button>
+                ) : (
+                  <div className="flex gap-1">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="h-7 text-xs"
+                      onClick={handleCancelSampling}
+                    >
+                      Annuler
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      className="h-7 text-xs"
+                      onClick={handleSaveSampling}
+                      disabled={saveSamplingMutation.isPending}
+                      data-testid="button-save-sampling"
+                    >
+                      <Save className="w-3 h-3 mr-1" />
+                      Sauver
+                    </Button>
+                  </div>
                 )}
-
+              </CardHeader>
+              <CardContent className="p-3 pt-0">
                 {isEditingSampling ? (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="echantillon" className="text-xs">Nom de l'échantillon</Label>
-                        <Input
-                          id="echantillon"
-                          placeholder="Ex: Tomates bio lot A"
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-xs">Type</Label>
+                        <Select
                           value={samplingData.echantillonnage}
-                          onChange={(e) => setSamplingData({ ...samplingData, echantillonnage: e.target.value })}
-                          data-testid="input-sampling-echantillon"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="nombreEchantillons" className="text-xs">Nombre d'échantillons</Label>
-                        <Input
-                          id="nombreEchantillons"
-                          type="number"
-                          min="0"
-                          placeholder="0"
-                          value={samplingData.nombreEchantillons}
-                          onChange={(e) => setSamplingData({ ...samplingData, nombreEchantillons: e.target.value })}
-                          data-testid="input-sampling-nombre"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="produit" className="text-xs">Produit analysé</Label>
-                        <Input
-                          id="produit"
-                          placeholder="Type de produit"
-                          value={samplingData.produit}
-                          onChange={(e) => setSamplingData({ ...samplingData, produit: e.target.value })}
-                          data-testid="input-sampling-produit"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="laboratoire" className="text-xs">Laboratoire</Label>
-                        <Select 
-                          value={samplingData.laboratoire} 
-                          onValueChange={(value) => setSamplingData({ ...samplingData, laboratoire: value })}
+                          onValueChange={(v) => setSamplingData({ ...samplingData, echantillonnage: v })}
                         >
-                          <SelectTrigger data-testid="select-sampling-laboratoire">
-                            <SelectValue placeholder="Sélectionner un laboratoire" />
+                          <SelectTrigger className="h-9 text-sm">
+                            <SelectValue placeholder="Type" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="AGQ Maroc">AGQ Maroc</SelectItem>
-                            <SelectItem value="LC2A">LC2A</SelectItem>
-                            <SelectItem value="CLIC LAB">CLIC LAB</SelectItem>
-                            <SelectItem value="AGQ Maroc - LC2A - CLIC LAB">AGQ Maroc - LC2A - CLIC LAB</SelectItem>
+                            <SelectItem value="PPCA">PPCA</SelectItem>
+                            <SelectItem value="Audit">Audit</SelectItem>
+                            <SelectItem value="Investigation">Investigation</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
+                      <div>
+                        <Label className="text-xs">Nombre</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          className="h-9 text-sm"
+                          value={samplingData.nombreEchantillons}
+                          onChange={(e) => setSamplingData({ ...samplingData, nombreEchantillons: e.target.value })}
+                        />
+                      </div>
                     </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="substanceRecherche" className="text-xs">Substance à rechercher</Label>
+                    <div>
+                      <Label className="text-xs">Produit</Label>
                       <Input
-                        id="substanceRecherche"
-                        placeholder="Substances ou résidus recherchés"
-                        value={samplingData.substanceRecherche}
-                        onChange={(e) => setSamplingData({ ...samplingData, substanceRecherche: e.target.value })}
-                        data-testid="input-sampling-substance"
+                        className="h-9 text-sm"
+                        value={samplingData.produit}
+                        onChange={(e) => setSamplingData({ ...samplingData, produit: e.target.value })}
                       />
                     </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="multiresidue" className="text-xs">Multirésidu</Label>
-                        <Select 
-                          value={samplingData.multiresidue} 
-                          onValueChange={(value) => setSamplingData({ ...samplingData, multiresidue: value })}
+                    <div>
+                      <Label className="text-xs">Laboratoire</Label>
+                      <Select
+                        value={samplingData.laboratoire}
+                        onValueChange={(v) => setSamplingData({ ...samplingData, laboratoire: v })}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="Laboratoire" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="AGQ Maroc">AGQ Maroc</SelectItem>
+                          <SelectItem value="LC2A">LC2A</SelectItem>
+                          <SelectItem value="CLIC LAB">CLIC LAB</SelectItem>
+                          <SelectItem value="AGQ Maroc - LC2A - CLIC LAB">Tous</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-xs">Multirésidu</Label>
+                        <Select
+                          value={samplingData.multiresidue}
+                          onValueChange={(v) => setSamplingData({ ...samplingData, multiresidue: v })}
                         >
-                          <SelectTrigger data-testid="select-sampling-multiresidue">
-                            <SelectValue placeholder="Sélectionner" />
+                          <SelectTrigger className="h-9 text-sm">
+                            <SelectValue placeholder="Multi." />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="oui">Oui</SelectItem>
@@ -819,414 +692,67 @@ export default function AuditDetailsPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="dateEchantillonnage" className="text-xs">Date d'échantillonnage</Label>
+                      <div>
+                        <Label className="text-xs">Date</Label>
                         <Input
-                          id="dateEchantillonnage"
                           type="date"
+                          className="h-9 text-sm"
                           value={samplingData.dateEchantillonnage}
                           onChange={(e) => setSamplingData({ ...samplingData, dateEchantillonnage: e.target.value })}
-                          data-testid="input-sampling-date"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="typeEchantillon" className="text-xs">Type d'échantillon</Label>
-                        <Select 
-                          value={samplingData.typeEchantillon} 
-                          onValueChange={(value) => setSamplingData({ ...samplingData, typeEchantillon: value })}
-                        >
-                          <SelectTrigger data-testid="select-sampling-type">
-                            <SelectValue placeholder="Sélectionner" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="ppca">PPCA</SelectItem>
-                            <SelectItem value="auditeur">Auditeur</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
                     </div>
-
-                    <div className="flex gap-2 pt-2">
-                      <Button 
-                        onClick={handleSaveSampling} 
-                        disabled={saveSamplingMutation.isPending}
-                        className="flex-1"
-                        data-testid="button-save-sampling"
-                      >
-                        <Save className="w-4 h-4 mr-2" />
-                        {saveSamplingMutation.isPending ? "Enregistrement..." : "Enregistrer"}
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        onClick={handleCancelSampling}
-                        disabled={saveSamplingMutation.isPending}
-                        data-testid="button-cancel-sampling"
-                      >
-                        Annuler
-                      </Button>
+                    <div>
+                      <Label className="text-xs">Substance recherchée</Label>
+                      <Input
+                        className="h-9 text-sm"
+                        value={samplingData.substanceRecherche}
+                        onChange={(e) => setSamplingData({ ...samplingData, substanceRecherche: e.target.value })}
+                      />
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-1">
-                    <InfoItem icon={TestTube} label="Échantillon" value={auditDetails.echantillonnage} testId="text-echantillon" />
-                    <InfoItem icon={Hash} label="Nombre d'échantillons" value={auditDetails.nombreEchantillons?.toString()} testId="text-nombre-echantillons" />
-                    <InfoItem icon={Package} label="Produit" value={auditDetails.produit} testId="text-produit" />
-                    <InfoItem icon={FlaskConical} label="Laboratoire" value={auditDetails.laboratoire} testId="text-echantillon-laboratoire" />
-                    <InfoItem icon={FlaskConical} label="Substance à rechercher" value={auditDetails.substanceRecherche} testId="text-substance-recherche" />
-                    <InfoItem 
-                      icon={CheckCircle2} 
-                      label="Multirésidu" 
-                      value={auditDetails.multiresidue ? (
-                        <Badge variant={auditDetails.multiresidue === "oui" ? "default" : "secondary"}>
-                          {auditDetails.multiresidue === "oui" ? "Oui" : "Non"}
-                        </Badge>
-                      ) : null}
-                      testId="badge-multiresidue"
-                    />
-                    <InfoItem 
-                      icon={Calendar} 
-                      label="Date d'échantillonnage" 
-                      value={auditDetails.dateEchantillonnage ? format(new Date(auditDetails.dateEchantillonnage), "d MMMM yyyy", { locale: fr }) : null}
-                      testId="text-date-echantillonnage"
-                    />
-                    <InfoItem 
-                      icon={ClipboardList} 
-                      label="Type d'échantillon" 
-                      value={auditDetails.typeEchantillon ? (
-                        <Badge variant="outline">
-                          {auditDetails.typeEchantillon === "ppca" ? "PPCA" : "Auditeur"}
-                        </Badge>
-                      ) : null}
-                      testId="badge-type-echantillon"
-                    />
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Type</span>
+                      <span className="text-sm font-medium">{auditDetails.echantillonnage || "-"}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Nombre</span>
+                      <span className="text-sm font-medium">{auditDetails.nombreEchantillons || 0}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Produit</span>
+                      <span className="text-sm font-medium">{auditDetails.produit || "-"}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Laboratoire</span>
+                      <span className="text-sm font-medium">{auditDetails.laboratoire || "-"}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Multirésidu</span>
+                      <span className="text-sm font-medium">{auditDetails.multiresidue === "oui" ? "Oui" : auditDetails.multiresidue === "non" ? "Non" : "-"}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Date</span>
+                      <span className="text-sm font-medium">
+                        {auditDetails.dateEchantillonnage 
+                          ? format(new Date(auditDetails.dateEchantillonnage), "dd/MM/yyyy") 
+                          : "-"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center py-1.5">
+                      <span className="text-xs text-muted-foreground">Substance</span>
+                      <span className="text-sm font-medium">{auditDetails.substanceRecherche || "-"}</span>
+                    </div>
                   </div>
                 )}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-
-          {/* Suivi Détails Section - Show if audit is completed and review exists */}
-          {auditDetails.dateExecution && review && (
-            <AccordionItem value="suivi-details" className="border rounded-xl overflow-hidden bg-background">
-              <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/50" data-testid="accordion-suivi-details">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-purple-500/10 flex items-center justify-center">
-                    <FileText className="w-4.5 h-4.5 text-purple-600" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-sm">Suivi détails</p>
-                    <p className="text-xs text-muted-foreground font-normal">
-                      Toutes les informations de suivi
-                    </p>
-                  </div>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="px-4 pb-4">
-                <div className="pt-2 space-y-3">
-                  {/* Type d'observation */}
-                  {review.typeObservation && (
-                    <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                      <span className="text-sm text-muted-foreground">Type d'observation</span>
-                      <Badge 
-                        className={
-                          review.typeObservation.toUpperCase() === "NC" 
-                            ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                            : review.typeObservation.toLowerCase() === "inobservation"
-                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
-                              : "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
-                        }
-                        data-testid="badge-type-observation-details"
-                      >
-                        {review.typeObservation.toLowerCase() === "irregularite" ? "Irrégularité" : 
-                         review.typeObservation.toLowerCase() === "infraction" ? "Infraction" : 
-                         review.typeObservation.toLowerCase() === "inobservation" ? "Inobservation" :
-                         review.typeObservation.toUpperCase() === "NC" ? "NC" :
-                         review.typeObservation}
-                      </Badge>
-                    </div>
-                  )}
-
-                  {/* Date Limite Déclaration Rapport */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Date limite déclaration rapport</span>
-                    <span className="text-sm font-medium">
-                      {review.dateLimiteDeclarationRapport 
-                        ? format(new Date(review.dateLimiteDeclarationRapport), "dd/MM/yyyy", { locale: fr })
-                        : "-"
-                      }
-                    </span>
-                  </div>
-
-                  {/* Rapport Déclaré Base Externe */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Rapport déclaré base externe</span>
-                    <Badge 
-                      className={review.rapportDeclare === "oui" 
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                        : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                      }
-                    >
-                      {review.rapportDeclare === "oui" ? "Oui" : "Non"}
-                    </Badge>
-                  </div>
-
-                  {/* Date Déclaration Rapport */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Date déclaration rapport</span>
-                    <span className="text-sm font-medium">
-                      {review.dateDeclarationRapport 
-                        ? format(new Date(review.dateDeclarationRapport), "dd/MM/yyyy HH:mm", { locale: fr })
-                        : "-"
-                      }
-                    </span>
-                  </div>
-
-                  {/* Statut Délai Auditeur */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Statut délai auditeur</span>
-                    <Badge 
-                      className={
-                        review.statutDelaiAuditeur === "a_temps" 
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                          : review.statutDelaiAuditeur === "hors_delai"
-                            ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                            : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                      }
-                    >
-                      {review.statutDelaiAuditeur === "a_temps" 
-                        ? "À temps" 
-                        : review.statutDelaiAuditeur === "hors_delai"
-                          ? "Hors délai"
-                          : "En cours"
-                      }
-                    </Badge>
-                  </div>
-
-                  {/* Délai Reviewer Jours */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Délai reviewer (jours)</span>
-                    <span className="text-sm font-medium font-mono">
-                      {review.delaiReviewerJours != null ? `${review.delaiReviewerJours}j` : "-"}
-                    </span>
-                  </div>
-
-                  {/* Date Début Timer Reviewer */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Date début timer reviewer</span>
-                    <span className="text-sm font-medium">
-                      {review.dateDebutTimerReviewer 
-                        ? format(new Date(review.dateDebutTimerReviewer), "dd/MM/yyyy HH:mm", { locale: fr })
-                        : "-"
-                      }
-                    </span>
-                  </div>
-
-                  {/* Date Limite Review */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Date limite review</span>
-                    <span className="text-sm font-medium">
-                      {review.dateLimiteReview 
-                        ? format(new Date(review.dateLimiteReview), "dd/MM/yyyy", { locale: fr })
-                        : "-"
-                      }
-                    </span>
-                  </div>
-
-                  {/* Date Réalisation Review */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Date réalisation review</span>
-                    <span className="text-sm font-medium">
-                      {review.dateRealisationReview 
-                        ? format(new Date(review.dateRealisationReview), "dd/MM/yyyy HH:mm", { locale: fr })
-                        : "-"
-                      }
-                    </span>
-                  </div>
-
-                  {/* Commentaire Reviewer */}
-                  <div className="p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground block mb-2">Commentaire reviewer</span>
-                    <p className="text-sm">
-                      {review.commentaireReviewer || "-"}
-                    </p>
-                  </div>
-
-                  {/* Statut Délai Reviewer */}
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                    <span className="text-sm text-muted-foreground">Statut délai reviewer</span>
-                    <Badge 
-                      className={
-                        review.statutDelaiReviewer === "a_temps" 
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                          : review.statutDelaiReviewer === "hors_delai"
-                            ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                            : review.statutDelaiReviewer === "en_cours"
-                              ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                              : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                      }
-                    >
-                      {review.statutDelaiReviewer === "a_temps" 
-                        ? "À temps" 
-                        : review.statutDelaiReviewer === "hors_delai"
-                          ? "Hors délai"
-                          : review.statutDelaiReviewer === "en_cours"
-                            ? "En cours"
-                            : "En attente"
-                      }
-                    </Badge>
-                  </div>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          )}
-
-          {/* Operator Section */}
-          {auditDetails.operateur && (
-            <AccordionItem value="operator" className="border rounded-xl overflow-hidden bg-background">
-              <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/50" data-testid="accordion-operator">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                    <Building2 className="w-4.5 h-4.5 text-blue-600" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-sm">Opérateur</p>
-                    <p className="text-xs text-muted-foreground font-normal">{auditDetails.operateur.nomOperateur}</p>
-                  </div>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="px-4 pb-4">
-                <div className="space-y-1 pt-2">
-                  <div className="flex items-center justify-between pb-3 border-b mb-3">
-                    <div>
-                      <p className="font-semibold" data-testid="text-operateur-nom">{auditDetails.operateur.nomOperateur}</p>
-                      <p className="text-sm font-mono text-muted-foreground" data-testid="text-operateur-code">
-                        {auditDetails.operateur.code}
-                      </p>
-                    </div>
-                    <Badge className={getRiskConfig(auditDetails.operateur.riskLevel).className}>
-                      {translateRiskLevel(auditDetails.operateur.riskLevel)}
-                    </Badge>
-                  </div>
-
-                  <InfoItem 
-                    icon={MapPin} 
-                    label="Adresse" 
-                    value={
-                      <div>
-                        <p data-testid="text-operateur-adresse">{auditDetails.operateur.adresse}</p>
-                        <p className="text-muted-foreground">
-                          {auditDetails.operateur.zipCode && `${auditDetails.operateur.zipCode} `}
-                          {auditDetails.operateur.city}
-                          {auditDetails.operateur.governorate && `, ${auditDetails.operateur.governorate}`}
-                        </p>
-                      </div>
-                    }
-                  />
-                  
-                  <InfoItem 
-                    icon={Phone} 
-                    label="Téléphone" 
-                    value={auditDetails.operateur.telephone}
-                    testId="text-operateur-telephone"
-                  />
-                  
-                  <InfoItem 
-                    icon={Mail} 
-                    label="Email" 
-                    value={auditDetails.operateur.courriel}
-                    testId="text-operateur-email"
-                  />
-                  
-                  <InfoItem 
-                    icon={FileText} 
-                    label="Programme de certification" 
-                    value={auditDetails.operateur.certificateProgramme}
-                    testId="text-operateur-programme"
-                  />
-                  
-                  <InfoItem 
-                    icon={Briefcase} 
-                    label="Activité" 
-                    value={
-                      <span>
-                        <span className="font-mono font-semibold">{auditDetails.operateur.activite}</span>
-                        {" - "}
-                        {getActivityLabel(auditDetails.operateur.activite)}
-                      </span>
-                    }
-                    testId="text-operateur-activite"
-                  />
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          )}
-
-          {/* Site Section */}
-          {auditDetails.site && (
-            <AccordionItem value="site" className="border rounded-xl overflow-hidden bg-background">
-              <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/50" data-testid="accordion-site">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-                    <Map className="w-4.5 h-4.5 text-emerald-600" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-sm">Site d'audit</p>
-                    <p className="text-xs text-muted-foreground font-normal">{auditDetails.site.nomSite}</p>
-                  </div>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="px-4 pb-4">
-                <div className="space-y-1 pt-2">
-                  <div className="pb-3 border-b mb-3">
-                    <p className="font-semibold" data-testid="text-site-nom">{auditDetails.site.nomSite}</p>
-                  </div>
-
-                  {auditDetails.site.adresse && (
-                    <InfoItem 
-                      icon={MapPin} 
-                      label="Adresse" 
-                      value={
-                        <span data-testid="text-site-adresse">
-                          {auditDetails.site.adresse}
-                          {auditDetails.site.province && `, ${auditDetails.site.province}`}
-                        </span>
-                      }
-                    />
-                  )}
-                  
-                  {auditDetails.site.latitude && auditDetails.site.longitude && (
-                    <InfoItem 
-                      icon={Navigation} 
-                      label="Coordonnées GPS du site" 
-                      value={`${parseFloat(auditDetails.site.latitude).toFixed(6)}, ${parseFloat(auditDetails.site.longitude).toFixed(6)}`}
-                      mono
-                      testId="text-site-coordinates"
-                    />
-                  )}
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          )}
-        </Accordion>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
-      
-      {/* Floating Action Button */}
-      <div className="fixed bottom-20 left-0 right-0 px-4 pb-4 z-40">
-        <div className="container mx-auto max-w-2xl">
-          <Link href={`/auditeur/audit/${auditDetails.id}/execution`}>
-            <Button 
-              size="lg" 
-              className="w-full shadow-xl bg-primary hover:bg-primary/90 h-14 text-base font-semibold rounded-xl"
-              data-testid="button-execute-audit"
-            >
-              <Play className="w-5 h-5 mr-2" />
-              Exécuter l'audit
-              <ChevronRight className="w-5 h-5 ml-2" />
-            </Button>
-          </Link>
-        </div>
-      </div>
-      
+
       <MobileNav />
     </div>
   );

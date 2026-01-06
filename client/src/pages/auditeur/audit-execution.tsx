@@ -299,7 +299,7 @@ export default function AuditExecutionPage() {
                 className="w-full h-auto py-3 md:py-4 bg-green-600 hover:bg-green-700"
                 size="lg"
                 onClick={() => completeAuditMutation.mutate()}
-                disabled={completeAuditMutation.isPending || !typeObservation}
+                disabled={completeAuditMutation.isPending || !typeObservation || !rapportDeclare}
                 data-testid="button-complete-audit"
               >
                 <Check className="w-5 h-5 mr-2" />
