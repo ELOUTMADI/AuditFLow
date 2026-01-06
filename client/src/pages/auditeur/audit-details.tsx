@@ -307,34 +307,25 @@ export default function AuditDetailsPage() {
         <div className="border-b bg-background sticky top-0 z-10">
           <div className="flex items-center justify-between p-3">
           <div className="flex items-center gap-2">
-            <Link href="/auditeur">
-              <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="button-back">
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm" data-testid="text-audit-code">{auditDetails.code}</span>
-                <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${statusConfig.className}`}>
-                  {statusConfig.label}
-                </Badge>
+              <Link href="/auditeur">
+                <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="button-back">
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </Link>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-sm" data-testid="text-audit-code">{auditDetails.code}</span>
+                  <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${statusConfig.className}`}>
+                    {statusConfig.label}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground" data-testid="text-operateur-name">
+                  {auditDetails.operateur?.nomOperateur || "Opérateur"}
+                </p>
               </div>
-              <p className="text-xs text-muted-foreground" data-testid="text-operateur-name">
-                {auditDetails.operateur?.nomOperateur || "Opérateur"}
-              </p>
             </div>
           </div>
-          
-          {!isCompleted && (
-            <Link href={`/auditeur/audit/${auditId}/execution`}>
-              <Button size="sm" className="h-8 bg-primary" data-testid="button-execute">
-                <Play className="w-3 h-3 mr-1" />
-                Exécuter
-              </Button>
-            </Link>
-          )}
         </div>
-      </div>
 
       {/* Main Content */}
       <div className="p-3 space-y-3">
@@ -416,24 +407,45 @@ export default function AuditDetailsPage() {
           </div>
         )}
 
-        {/* Execution Button for pending audits */}
-        {!isCompleted && (
-          <Link href={`/auditeur/audit/${auditId}/execution`}>
-            <Button className="w-full h-12 bg-primary text-base" data-testid="button-execute-main">
-              <Play className="w-5 h-5 mr-2" />
-              Exécuter l'audit
-              <ChevronRight className="w-4 h-4 ml-auto" />
-            </Button>
-          </Link>
-        )}
-
         {/* Tabbed Content */}
-        <Tabs defaultValue="details" className="w-full">
-          <TabsList className="w-full grid grid-cols-3 h-9">
+        <Tabs defaultValue={isCompleted ? "details" : "execution"} className="w-full">
+          <TabsList className={`w-full grid h-9 ${isCompleted ? "grid-cols-3" : "grid-cols-4"}`}>
+            {!isCompleted && (
+              <TabsTrigger value="execution" className="text-xs" data-testid="tab-execution">
+                <Play className="w-3 h-3 mr-1" />
+                Exécution
+              </TabsTrigger>
+            )}
             <TabsTrigger value="details" className="text-xs" data-testid="tab-details">Détails</TabsTrigger>
             <TabsTrigger value="operateur" className="text-xs" data-testid="tab-operateur">Opérateur</TabsTrigger>
             <TabsTrigger value="echantillons" className="text-xs" data-testid="tab-echantillons">Échantillons</TabsTrigger>
           </TabsList>
+
+          {/* Execution Tab */}
+          {!isCompleted && (
+            <TabsContent value="execution" className="mt-3">
+              <Card>
+                <CardContent className="p-4 space-y-4">
+                  <div className="text-center space-y-2">
+                    <div className="w-12 h-12 mx-auto bg-primary/10 rounded-full flex items-center justify-center">
+                      <Play className="w-6 h-6 text-primary" />
+                    </div>
+                    <h3 className="font-medium">Prêt à exécuter</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Cliquez sur le bouton ci-dessous pour démarrer l'exécution de cet audit.
+                    </p>
+                  </div>
+                  <Link href={`/auditeur/audit/${auditId}/execution`}>
+                    <Button className="w-full h-12 bg-primary text-base" data-testid="button-execute-main">
+                      <Play className="w-5 h-5 mr-2" />
+                      Commencer l'exécution
+                      <ChevronRight className="w-4 h-4 ml-auto" />
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
 
           {/* Details Tab */}
           <TabsContent value="details" className="mt-3 space-y-3">
