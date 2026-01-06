@@ -48,6 +48,7 @@ import { differenceInDays, differenceInHours } from "date-fns";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
+import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 import type { Audit, Operateur, SiteAudit, TypeAudit, Auditeur, Review } from "@shared/schema";
 
 type AuditWithDetails = Audit & {
@@ -406,29 +407,16 @@ export default function AuditDetailsPage() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <div className="max-w-2xl mx-auto">
-        {/* Compact Header */}
-        <div className="border-b bg-background sticky top-0 z-10">
-          <div className="flex items-center justify-between p-3">
-          <div className="flex items-center gap-2">
-              <Link href="/auditeur">
-                <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="button-back">
-                  <ArrowLeft className="h-4 w-4" />
-                </Button>
-              </Link>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm" data-testid="text-audit-code">{auditDetails.code}</span>
-                  <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${statusConfig.className}`}>
-                    {statusConfig.label}
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground" data-testid="text-operateur-name">
-                  {auditDetails.operateur?.nomOperateur || "Opérateur"}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+        <AuditeurHeader
+          title={auditDetails.code || "Audit"}
+          subtitle={auditDetails.operateur?.nomOperateur || "Opérateur"}
+          backHref="/auditeur"
+          rightSlot={
+            <Badge variant="outline" className={`text-xs ${statusConfig.className}`}>
+              {statusConfig.label}
+            </Badge>
+          }
+        />
 
       {/* Main Content */}
       <div className="p-3 space-y-3">
