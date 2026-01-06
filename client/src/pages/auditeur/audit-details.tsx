@@ -377,8 +377,255 @@ export default function AuditDetailsPage() {
           </Card>
         </div>
 
+        {/* SECTION DÉCLARATION DU RAPPORT - Visible directement si audit terminé */}
+        {auditDetails.dateExecution && (
+          <Card className={`mb-5 overflow-hidden border-2 ${
+            review?.rapportDeclare === "oui" 
+              ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/50" 
+              : review?.statutDelaiAuditeur === "hors_delai"
+                ? "border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-950/50"
+                : "border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/50"
+          }`} data-testid="card-declaration-rapport">
+            <CardContent className="p-5">
+              {/* Header de la carte */}
+              <div className="flex items-center gap-3 mb-4">
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                  review?.rapportDeclare === "oui" 
+                    ? "bg-emerald-500/20" 
+                    : review?.statutDelaiAuditeur === "hors_delai"
+                      ? "bg-red-500/20"
+                      : "bg-orange-500/20"
+                }`}>
+                  {review?.rapportDeclare === "oui" ? (
+                    <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                  ) : review?.statutDelaiAuditeur === "hors_delai" ? (
+                    <AlertTriangle className="w-6 h-6 text-red-600" />
+                  ) : (
+                    <Timer className="w-6 h-6 text-orange-600" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg">Déclaration du rapport</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {review?.rapportDeclare === "oui" 
+                      ? "Rapport déclaré avec succès" 
+                      : review?.statutDelaiAuditeur === "hors_delai"
+                        ? "Délai dépassé - Action requise"
+                        : review 
+                          ? `${review.delaiAuditeurJours || 30} jours pour déclarer` 
+                          : "En attente d'initialisation"
+                    }
+                  </p>
+                </div>
+              </div>
+
+              {review ? (
+                <div className="space-y-4">
+                  {/* Timer visuel - seulement si pas encore déclaré */}
+                  {review.rapportDeclare !== "oui" && (() => {
+                    const now = new Date();
+                    const startDate = review.dateFinAudit 
+                      ? new Date(review.dateFinAudit) 
+                      : auditDetails.dateExecution 
+                        ? new Date(auditDetails.dateExecution)
+                        : null;
+                    
+                    const getDelaiFromType = (type: string | null | undefined): number => {
+                      if (!type) return 30;
+                      const t = type.toLowerCase();
+                      if (t === "nc") return 30;
+                      if (t === "inobservation") return 20;
+                      if (t === "irregularite" || t === "infraction") return 4;
+                      return 30;
+                    };
+                    
+                    const totalDays = review.delaiAuditeurJours || getDelaiFromType(review.typeObservation);
+                    let deadline: Date | null = null;
+                    if (review.dateLimiteDeclarationRapport) {
+                      deadline = new Date(review.dateLimiteDeclarationRapport);
+                    } else if (startDate) {
+                      deadline = new Date(startDate);
+                      deadline.setDate(deadline.getDate() + totalDays);
+                    }
+                    
+                    if (!startDate || !deadline || isNaN(startDate.getTime()) || isNaN(deadline.getTime())) {
+                      return null;
+                    }
+                    
+                    const daysRemaining = differenceInDays(deadline, now);
+                    const hoursRemaining = Math.abs(differenceInHours(deadline, now) % 24);
+                    const daysPassed = differenceInDays(now, startDate);
+                    const progressPercent = totalDays > 0 ? Math.min(100, Math.max(0, (daysPassed / totalDays) * 100)) : 100;
+                    const isOverdue = now > deadline;
+                    const isUrgent = daysRemaining <= 2 && daysRemaining >= 0 && !isOverdue;
+                    const daysOverdue = isOverdue ? Math.abs(differenceInDays(now, deadline)) : 0;
+                    const hoursOverdue = isOverdue ? Math.abs(differenceInHours(now, deadline) % 24) : 0;
+
+                    return (
+                      <div className={`p-4 rounded-xl border-2 ${
+                        isOverdue 
+                          ? "bg-red-100 border-red-300 dark:bg-red-900/50 dark:border-red-700" 
+                          : isUrgent
+                            ? "bg-amber-100 border-amber-300 dark:bg-amber-900/50 dark:border-amber-700"
+                            : "bg-blue-100 border-blue-300 dark:bg-blue-900/50 dark:border-blue-700"
+                      }`}>
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-center gap-2">
+                            <Timer className={`w-5 h-5 ${
+                              isOverdue ? "text-red-600" : isUrgent ? "text-amber-600" : "text-blue-600"
+                            }`} />
+                            <span className="font-bold">
+                              {isOverdue ? "EN RETARD" : "Temps restant"}
+                            </span>
+                          </div>
+                          <div className={`text-right ${
+                            isOverdue ? "text-red-700 dark:text-red-300" : isUrgent ? "text-amber-700 dark:text-amber-300" : "text-blue-700 dark:text-blue-300"
+                          }`}>
+                            {isOverdue ? (
+                              <div data-testid="text-days-overdue-main">
+                                <span className="text-3xl font-bold">+{daysOverdue}</span>
+                                <span className="text-sm ml-1">j</span>
+                                {daysOverdue < 3 && (
+                                  <>
+                                    <span className="text-xl font-bold ml-2">{hoursOverdue}</span>
+                                    <span className="text-sm ml-1">h</span>
+                                  </>
+                                )}
+                                <span className="block text-xs font-medium">de retard</span>
+                              </div>
+                            ) : (
+                              <div data-testid="text-days-remaining-main">
+                                <span className="text-3xl font-bold">{daysRemaining}</span>
+                                <span className="text-sm ml-1">j</span>
+                                {daysRemaining < 5 && (
+                                  <>
+                                    <span className="text-xl font-bold ml-2">{hoursRemaining}</span>
+                                    <span className="text-sm ml-1">h</span>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <Progress 
+                          value={isOverdue ? 100 : progressPercent} 
+                          className={`h-3 ${
+                            isOverdue 
+                              ? "[&>div]:bg-red-500" 
+                              : isUrgent
+                                ? "[&>div]:bg-amber-500"
+                                : "[&>div]:bg-blue-500"
+                          }`}
+                        />
+                        
+                        <div className="flex justify-between mt-2 text-sm">
+                          <span className="text-muted-foreground">
+                            Audit terminé: {startDate ? format(startDate, "d MMM yyyy", { locale: fr }) : "-"}
+                          </span>
+                          <span className={isOverdue ? "text-red-600 font-semibold" : "text-muted-foreground"}>
+                            Limite: {format(deadline, "d MMM yyyy", { locale: fr })}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* BOUTONS OUI / NON - bien visibles */}
+                  {review.rapportDeclare !== "oui" && (
+                    <div className="p-4 bg-white dark:bg-background rounded-xl border-2 border-dashed border-muted-foreground/30">
+                      <p className="text-center font-semibold mb-4 text-lg">
+                        Rapport inséré dans la base externe ?
+                      </p>
+                      <div className="flex gap-4">
+                        <Button
+                          onClick={() => declareReportMutation.mutate()}
+                          disabled={declareReportMutation.isPending}
+                          className="flex-1 h-14 text-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
+                          data-testid="button-declare-oui"
+                        >
+                          {declareReportMutation.isPending ? (
+                            "Enregistrement..."
+                          ) : (
+                            <>
+                              <CheckCircle2 className="w-6 h-6 mr-2" />
+                              OUI
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled
+                          className="flex-1 h-14 text-lg opacity-40 cursor-not-allowed"
+                          data-testid="button-declare-non"
+                        >
+                          <X className="w-6 h-6 mr-2" />
+                          NON
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground text-center mt-3">
+                        Cliquez sur OUI une fois le rapport inséré dans la base externe
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Message de succès si déclaré */}
+                  {review.rapportDeclare === "oui" && (
+                    <div className="p-4 bg-emerald-100 dark:bg-emerald-900/50 rounded-xl border border-emerald-300 dark:border-emerald-700">
+                      <div className="flex items-center gap-3">
+                        <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+                        <div>
+                          <p className="font-bold text-emerald-800 dark:text-emerald-200">
+                            Rapport déclaré avec succès
+                          </p>
+                          <p className="text-sm text-emerald-600 dark:text-emerald-400">
+                            {review.statutDelaiAuditeur === "a_temps" 
+                              ? "Déclaré dans les délais" 
+                              : "Déclaré hors délai"
+                            }
+                            {review.dateDeclarationRapport && (
+                              <> le {format(new Date(review.dateDeclarationRapport), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Statut */}
+                  <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                    <span className="text-sm font-medium">Statut auditeur</span>
+                    <Badge 
+                      className={
+                        review.statutDelaiAuditeur === "a_temps" 
+                          ? "bg-emerald-500 text-white" 
+                          : review.statutDelaiAuditeur === "hors_delai"
+                            ? "bg-red-500 text-white"
+                            : "bg-blue-500 text-white"
+                      }
+                      data-testid="badge-statut-auditeur-main"
+                    >
+                      {review.statutDelaiAuditeur === "a_temps" 
+                        ? "À temps" 
+                        : review.statutDelaiAuditeur === "hors_delai"
+                          ? "Hors délai"
+                          : "En cours"
+                      }
+                    </Badge>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-4 text-muted-foreground">
+                  <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">Le suivi du rapport sera disponible après l'initialisation.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         {/* Accordion Sections */}
-        <Accordion type="multiple" defaultValue={["audit-info", "sampling"]} className="space-y-3">
+        <Accordion type="multiple" defaultValue={["audit-info"]} className="space-y-3">
           
           {/* Audit Information */}
           <AccordionItem value="audit-info" className="border rounded-xl overflow-hidden bg-background">
@@ -662,452 +909,176 @@ export default function AuditDetailsPage() {
             </AccordionContent>
           </AccordionItem>
 
-          {/* Report Declaration Section - Only show if audit is completed */}
-          {auditDetails.dateExecution && (
-            <AccordionItem value="report" className="border rounded-xl overflow-hidden bg-background">
-              <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/50" data-testid="accordion-report">
+          {/* Suivi Détails Section - Show if audit is completed and review exists */}
+          {auditDetails.dateExecution && review && (
+            <AccordionItem value="suivi-details" className="border rounded-xl overflow-hidden bg-background">
+              <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/50" data-testid="accordion-suivi-details">
                 <div className="flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-                    review?.rapportDeclare === "oui" 
-                      ? "bg-emerald-500/10" 
-                      : review?.statutDelaiAuditeur === "hors_delai"
-                        ? "bg-red-500/10"
-                        : "bg-orange-500/10"
-                  }`}>
-                    {review?.rapportDeclare === "oui" ? (
-                      <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600" />
-                    ) : review?.statutDelaiAuditeur === "hors_delai" ? (
-                      <AlertTriangle className="w-4.5 h-4.5 text-red-600" />
-                    ) : (
-                      <Timer className="w-4.5 h-4.5 text-orange-600" />
-                    )}
+                  <div className="w-9 h-9 rounded-lg bg-purple-500/10 flex items-center justify-center">
+                    <FileText className="w-4.5 h-4.5 text-purple-600" />
                   </div>
                   <div className="text-left">
-                    <p className="font-semibold text-sm">Déclaration du rapport</p>
+                    <p className="font-semibold text-sm">Suivi détails</p>
                     <p className="text-xs text-muted-foreground font-normal">
-                      {review?.rapportDeclare === "oui" 
-                        ? "Rapport déclaré" 
-                        : review?.statutDelaiAuditeur === "hors_delai"
-                          ? "Délai dépassé"
-                          : review 
-                            ? `${review.delaiAuditeurJours}j pour déclarer` 
-                            : "Suivi non initialisé"
-                      }
+                      Toutes les informations de suivi
                     </p>
                   </div>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="px-4 pb-4">
-                <div className="pt-2 space-y-4">
-                  {review ? (
-                    <>
-                      {/* Type d'observation */}
-                      {review.typeObservation && (
-                        <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
-                          <div className="flex items-center gap-2">
-                            <AlertCircle className="w-4 h-4 text-muted-foreground" />
-                            <span className="text-sm font-medium">Type d'observation</span>
-                          </div>
-                          <Badge 
-                            className={
-                              review.typeObservation.toUpperCase() === "NC" 
-                                ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                                : review.typeObservation.toLowerCase() === "inobservation"
-                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
-                                  : "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
-                            }
-                            data-testid="badge-type-observation"
-                          >
-                            {review.typeObservation.toLowerCase() === "irregularite" ? "Irrégularité" : 
-                             review.typeObservation.toLowerCase() === "infraction" ? "Infraction" : 
-                             review.typeObservation.toLowerCase() === "inobservation" ? "Inobservation" :
-                             review.typeObservation.toUpperCase() === "NC" ? "NC" :
-                             review.typeObservation}
-                          </Badge>
-                        </div>
-                      )}
-
-                      {/* Timer visuel avec barre de progression */}
-                      {review.rapportDeclare !== "oui" && (() => {
-                        const now = new Date();
-                        
-                        // Fallback: utiliser dateExecution de l'audit si dateFinAudit manque
-                        const startDate = review.dateFinAudit 
-                          ? new Date(review.dateFinAudit) 
-                          : auditDetails.dateExecution 
-                            ? new Date(auditDetails.dateExecution)
-                            : null;
-                        
-                        // Calcul du délai selon le type d'observation
-                        const getDelaiFromType = (type: string | null | undefined): number => {
-                          if (!type) return 30;
-                          const t = type.toLowerCase();
-                          if (t === "nc") return 30;
-                          if (t === "inobservation") return 20;
-                          if (t === "irregularite" || t === "infraction") return 4;
-                          return 30;
-                        };
-                        
-                        const totalDays = review.delaiAuditeurJours || getDelaiFromType(review.typeObservation);
-                        
-                        // Calcul de la deadline: utiliser dateLimiteDeclarationRapport ou calculer
-                        let deadline: Date | null = null;
-                        if (review.dateLimiteDeclarationRapport) {
-                          deadline = new Date(review.dateLimiteDeclarationRapport);
-                        } else if (startDate) {
-                          deadline = new Date(startDate);
-                          deadline.setDate(deadline.getDate() + totalDays);
+                <div className="pt-2 space-y-3">
+                  {/* Type d'observation */}
+                  {review.typeObservation && (
+                    <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                      <span className="text-sm text-muted-foreground">Type d'observation</span>
+                      <Badge 
+                        className={
+                          review.typeObservation.toUpperCase() === "NC" 
+                            ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                            : review.typeObservation.toLowerCase() === "inobservation"
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
+                              : "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
                         }
-                        
-                        // Vérifier que les données sont valides
-                        if (!startDate || !deadline || isNaN(startDate.getTime()) || isNaN(deadline.getTime())) {
-                          return (
-                            <div className="p-4 rounded-lg bg-muted/50 border border-dashed">
-                              <div className="flex items-center gap-2 text-muted-foreground">
-                                <AlertCircle className="w-5 h-5" />
-                                <span className="text-sm">Données du timer incomplètes. Veuillez contacter l'administrateur.</span>
-                              </div>
-                            </div>
-                          );
-                        }
-                        
-                        const daysRemaining = differenceInDays(deadline, now);
-                        const hoursRemaining = Math.abs(differenceInHours(deadline, now) % 24);
-                        const daysPassed = differenceInDays(now, startDate);
-                        const progressPercent = totalDays > 0 ? Math.min(100, Math.max(0, (daysPassed / totalDays) * 100)) : 100;
-                        const isOverdue = now > deadline;
-                        const isUrgent = daysRemaining <= 2 && daysRemaining >= 0 && !isOverdue;
-                        
-                        // Calcul de la durée de retard
-                        const daysOverdue = isOverdue ? Math.abs(differenceInDays(now, deadline)) : 0;
-                        const hoursOverdue = isOverdue ? Math.abs(differenceInHours(now, deadline) % 24) : 0;
-
-                        return (
-                          <div className={`p-4 rounded-lg border-2 ${
-                            isOverdue 
-                              ? "bg-red-50 border-red-200 dark:bg-red-950 dark:border-red-800" 
-                              : isUrgent
-                                ? "bg-amber-50 border-amber-200 dark:bg-amber-950 dark:border-amber-800"
-                                : "bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800"
-                          }`}>
-                            <div className="flex items-center justify-between mb-3">
-                              <div className="flex items-center gap-2">
-                                <Timer className={`w-5 h-5 ${
-                                  isOverdue ? "text-red-600" : isUrgent ? "text-amber-600" : "text-blue-600"
-                                }`} />
-                                <span className="font-semibold text-sm">
-                                  {isOverdue ? "En retard" : "Temps restant"}
-                                </span>
-                              </div>
-                              <div className={`text-right ${
-                                isOverdue ? "text-red-700 dark:text-red-400" : isUrgent ? "text-amber-700 dark:text-amber-400" : "text-blue-700 dark:text-blue-400"
-                              }`}>
-                                {isOverdue ? (
-                                  <div data-testid="text-days-overdue">
-                                    <span className="text-2xl font-bold">+{daysOverdue}</span>
-                                    <span className="text-sm ml-1">j</span>
-                                    {daysOverdue < 3 && (
-                                      <>
-                                        <span className="text-lg font-bold ml-2">{hoursOverdue}</span>
-                                        <span className="text-sm ml-1">h</span>
-                                      </>
-                                    )}
-                                    <span className="block text-xs mt-1">de retard</span>
-                                  </div>
-                                ) : (
-                                  <>
-                                    <span className="text-2xl font-bold" data-testid="text-days-remaining">{daysRemaining}</span>
-                                    <span className="text-sm ml-1">j</span>
-                                    {daysRemaining < 3 && (
-                                      <>
-                                        <span className="text-lg font-bold ml-2">{hoursRemaining}</span>
-                                        <span className="text-sm ml-1">h</span>
-                                      </>
-                                    )}
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                            
-                            <Progress 
-                              value={isOverdue ? 100 : progressPercent} 
-                              className={`h-2 ${
-                                isOverdue 
-                                  ? "[&>div]:bg-red-500" 
-                                  : isUrgent
-                                    ? "[&>div]:bg-amber-500"
-                                    : "[&>div]:bg-blue-500"
-                              }`}
-                            />
-                            
-                            <div className="flex justify-between mt-2 text-xs text-muted-foreground">
-                              <span>Audit terminé: {startDate ? format(startDate, "d MMM", { locale: fr }) : "-"}</span>
-                              <span className={isOverdue ? "text-red-600 font-medium" : ""}>
-                                Limite: {format(deadline, "d MMM yyyy", { locale: fr })}
-                              </span>
-                            </div>
-                            
-                            {isOverdue && (
-                              <p className="text-xs text-red-600 dark:text-red-400 mt-2 text-center font-medium">
-                                Veuillez déclarer votre rapport immédiatement
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })()}
-
-                      {/* Statut et dates */}
-                      <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                        <div>
-                          <p className="text-sm font-medium">Statut du rapport</p>
-                          <p className="text-xs text-muted-foreground">
-                            {review.rapportDeclare === "oui" ? "Déclaré dans la base externe" : "En attente de déclaration"}
-                          </p>
-                        </div>
-                        <Badge 
-                          className={
-                            review.statutDelaiAuditeur === "a_temps" 
-                              ? "bg-emerald-500/10 text-emerald-600" 
-                              : review.statutDelaiAuditeur === "hors_delai"
-                                ? "bg-red-500/10 text-red-600"
-                                : "bg-blue-500/10 text-blue-600"
-                          }
-                          data-testid="badge-statut-rapport"
-                        >
-                          {review.statutDelaiAuditeur === "a_temps" 
-                            ? "À temps" 
-                            : review.statutDelaiAuditeur === "hors_delai"
-                              ? "Hors délai"
-                              : "En cours"
-                          }
-                        </Badge>
-                      </div>
-
-                      {review.dateLimiteDeclarationRapport && (
-                        <InfoItem
-                          icon={Clock}
-                          label="Date limite de déclaration"
-                          value={format(new Date(review.dateLimiteDeclarationRapport), "EEEE d MMMM yyyy", { locale: fr })}
-                          testId="text-date-limite-rapport"
-                        />
-                      )}
-
-                      {review.dateDeclarationRapport && (
-                        <InfoItem
-                          icon={CheckCircle2}
-                          label="Rapport déclaré le"
-                          value={format(new Date(review.dateDeclarationRapport), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}
-                          testId="text-date-declaration-rapport"
-                        />
-                      )}
-
-                      {/* Choix OUI/NON pour la déclaration du rapport */}
-                      {review.rapportDeclare !== "oui" && (
-                        <div className="space-y-4">
-                          <div className="p-4 bg-muted/30 rounded-lg border">
-                            <p className="text-sm font-medium text-center mb-4">
-                              Rapport inséré dans la base externe ?
-                            </p>
-                            <div className="flex gap-3">
-                              <Button
-                                onClick={() => declareReportMutation.mutate()}
-                                disabled={declareReportMutation.isPending}
-                                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
-                                size="lg"
-                                data-testid="button-declare-report-oui"
-                              >
-                                {declareReportMutation.isPending ? (
-                                  "Enregistrement..."
-                                ) : (
-                                  <>
-                                    <CheckCircle2 className="w-5 h-5 mr-2" />
-                                    OUI
-                                  </>
-                                )}
-                              </Button>
-                              <Button
-                                variant="outline"
-                                disabled={true}
-                                className="flex-1 opacity-50 cursor-not-allowed"
-                                size="lg"
-                                data-testid="button-declare-report-non"
-                              >
-                                <X className="w-5 h-5 mr-2" />
-                                NON
-                              </Button>
-                            </div>
-                            <p className="text-xs text-muted-foreground text-center mt-3">
-                              Cliquez sur OUI une fois le rapport inséré dans la base externe
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Message de succès après déclaration */}
-                      {review.rapportDeclare === "oui" && (
-                        <div className="p-4 bg-emerald-50 dark:bg-emerald-950 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                          <div className="flex items-center gap-3">
-                            <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-                            <div>
-                              <p className="font-medium text-emerald-800 dark:text-emerald-200">
-                                Rapport déclaré avec succès
-                              </p>
-                              <p className="text-sm text-emerald-600 dark:text-emerald-400">
-                                Votre déclaration a été enregistrée {review.statutDelaiAuditeur === "a_temps" ? "dans les délais" : "hors délai"}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Section Suivi Détails - tous les champs */}
-                      <div className="mt-6 pt-4 border-t">
-                        <h4 className="text-sm font-semibold mb-4 flex items-center gap-2">
-                          <FileText className="w-4 h-4" />
-                          Suivi détails
-                        </h4>
-                        
-                        <div className="space-y-3">
-                          {/* Date Limite Déclaration Rapport */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-limite">
-                            <span className="text-sm text-muted-foreground">Date limite déclaration rapport</span>
-                            <span className="text-sm font-medium" data-testid="text-suivi-date-limite">
-                              {review.dateLimiteDeclarationRapport 
-                                ? format(new Date(review.dateLimiteDeclarationRapport), "dd/MM/yyyy", { locale: fr })
-                                : "-"
-                              }
-                            </span>
-                          </div>
-
-                          {/* Rapport Déclaré Base Externe */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-rapport-declare">
-                            <span className="text-sm text-muted-foreground">Rapport déclaré base externe</span>
-                            <Badge 
-                              className={review.rapportDeclare === "oui" 
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                                : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                              }
-                              data-testid="badge-rapport-declare"
-                            >
-                              {review.rapportDeclare === "oui" ? "Oui" : "Non"}
-                            </Badge>
-                          </div>
-
-                          {/* Date Déclaration Rapport */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-declaration">
-                            <span className="text-sm text-muted-foreground">Date déclaration rapport</span>
-                            <span className="text-sm font-medium" data-testid="text-suivi-date-declaration">
-                              {review.dateDeclarationRapport 
-                                ? format(new Date(review.dateDeclarationRapport), "dd/MM/yyyy HH:mm", { locale: fr })
-                                : "-"
-                              }
-                            </span>
-                          </div>
-
-                          {/* Statut Délai Auditeur */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-statut-auditeur">
-                            <span className="text-sm text-muted-foreground">Statut délai auditeur</span>
-                            <Badge 
-                              className={
-                                review.statutDelaiAuditeur === "a_temps" 
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                                  : review.statutDelaiAuditeur === "hors_delai"
-                                    ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                                    : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                              }
-                              data-testid="badge-statut-auditeur"
-                            >
-                              {review.statutDelaiAuditeur === "a_temps" 
-                                ? "À temps" 
-                                : review.statutDelaiAuditeur === "hors_delai"
-                                  ? "Hors délai"
-                                  : "En cours"
-                              }
-                            </Badge>
-                          </div>
-
-                          {/* Délai Reviewer Jours */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-delai-reviewer">
-                            <span className="text-sm text-muted-foreground">Délai reviewer (jours)</span>
-                            <span className="text-sm font-medium font-mono" data-testid="text-delai-reviewer">
-                              {review.delaiReviewerJours != null ? `${review.delaiReviewerJours}j` : "-"}
-                            </span>
-                          </div>
-
-                          {/* Date Début Timer Reviewer */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-debut-reviewer">
-                            <span className="text-sm text-muted-foreground">Date début timer reviewer</span>
-                            <span className="text-sm font-medium" data-testid="text-date-debut-reviewer">
-                              {review.dateDebutTimerReviewer 
-                                ? format(new Date(review.dateDebutTimerReviewer), "dd/MM/yyyy HH:mm", { locale: fr })
-                                : "-"
-                              }
-                            </span>
-                          </div>
-
-                          {/* Date Limite Review */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-limite-review">
-                            <span className="text-sm text-muted-foreground">Date limite review</span>
-                            <span className="text-sm font-medium" data-testid="text-date-limite-review">
-                              {review.dateLimiteReview 
-                                ? format(new Date(review.dateLimiteReview), "dd/MM/yyyy", { locale: fr })
-                                : "-"
-                              }
-                            </span>
-                          </div>
-
-                          {/* Date Réalisation Review */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-date-realisation-review">
-                            <span className="text-sm text-muted-foreground">Date réalisation review</span>
-                            <span className="text-sm font-medium" data-testid="text-date-realisation-review">
-                              {review.dateRealisationReview 
-                                ? format(new Date(review.dateRealisationReview), "dd/MM/yyyy HH:mm", { locale: fr })
-                                : "-"
-                              }
-                            </span>
-                          </div>
-
-                          {/* Commentaire Reviewer */}
-                          <div className="p-3 bg-muted/30 rounded-lg border" data-testid="suivi-commentaire-reviewer">
-                            <span className="text-sm text-muted-foreground block mb-2">Commentaire reviewer</span>
-                            <p className="text-sm" data-testid="text-commentaire-reviewer">
-                              {review.commentaireReviewer || "-"}
-                            </p>
-                          </div>
-
-                          {/* Statut Délai Reviewer */}
-                          <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid="suivi-statut-reviewer">
-                            <span className="text-sm text-muted-foreground">Statut délai reviewer</span>
-                            <Badge 
-                              className={
-                                review.statutDelaiReviewer === "a_temps" 
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                                  : review.statutDelaiReviewer === "hors_delai"
-                                    ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                                    : review.statutDelaiReviewer === "en_cours"
-                                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                                      : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                              }
-                              data-testid="badge-statut-reviewer"
-                            >
-                              {review.statutDelaiReviewer === "a_temps" 
-                                ? "À temps" 
-                                : review.statutDelaiReviewer === "hors_delai"
-                                  ? "Hors délai"
-                                  : review.statutDelaiReviewer === "en_cours"
-                                    ? "En cours"
-                                    : "En attente"
-                              }
-                            </Badge>
-                          </div>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">
-                      Le suivi du rapport sera disponible après la création de la fiche de suivi.
-                    </p>
+                        data-testid="badge-type-observation-details"
+                      >
+                        {review.typeObservation.toLowerCase() === "irregularite" ? "Irrégularité" : 
+                         review.typeObservation.toLowerCase() === "infraction" ? "Infraction" : 
+                         review.typeObservation.toLowerCase() === "inobservation" ? "Inobservation" :
+                         review.typeObservation.toUpperCase() === "NC" ? "NC" :
+                         review.typeObservation}
+                      </Badge>
+                    </div>
                   )}
+
+                  {/* Date Limite Déclaration Rapport */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Date limite déclaration rapport</span>
+                    <span className="text-sm font-medium">
+                      {review.dateLimiteDeclarationRapport 
+                        ? format(new Date(review.dateLimiteDeclarationRapport), "dd/MM/yyyy", { locale: fr })
+                        : "-"
+                      }
+                    </span>
+                  </div>
+
+                  {/* Rapport Déclaré Base Externe */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Rapport déclaré base externe</span>
+                    <Badge 
+                      className={review.rapportDeclare === "oui" 
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                        : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                      }
+                    >
+                      {review.rapportDeclare === "oui" ? "Oui" : "Non"}
+                    </Badge>
+                  </div>
+
+                  {/* Date Déclaration Rapport */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Date déclaration rapport</span>
+                    <span className="text-sm font-medium">
+                      {review.dateDeclarationRapport 
+                        ? format(new Date(review.dateDeclarationRapport), "dd/MM/yyyy HH:mm", { locale: fr })
+                        : "-"
+                      }
+                    </span>
+                  </div>
+
+                  {/* Statut Délai Auditeur */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Statut délai auditeur</span>
+                    <Badge 
+                      className={
+                        review.statutDelaiAuditeur === "a_temps" 
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                          : review.statutDelaiAuditeur === "hors_delai"
+                            ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                            : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                      }
+                    >
+                      {review.statutDelaiAuditeur === "a_temps" 
+                        ? "À temps" 
+                        : review.statutDelaiAuditeur === "hors_delai"
+                          ? "Hors délai"
+                          : "En cours"
+                      }
+                    </Badge>
+                  </div>
+
+                  {/* Délai Reviewer Jours */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Délai reviewer (jours)</span>
+                    <span className="text-sm font-medium font-mono">
+                      {review.delaiReviewerJours != null ? `${review.delaiReviewerJours}j` : "-"}
+                    </span>
+                  </div>
+
+                  {/* Date Début Timer Reviewer */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Date début timer reviewer</span>
+                    <span className="text-sm font-medium">
+                      {review.dateDebutTimerReviewer 
+                        ? format(new Date(review.dateDebutTimerReviewer), "dd/MM/yyyy HH:mm", { locale: fr })
+                        : "-"
+                      }
+                    </span>
+                  </div>
+
+                  {/* Date Limite Review */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Date limite review</span>
+                    <span className="text-sm font-medium">
+                      {review.dateLimiteReview 
+                        ? format(new Date(review.dateLimiteReview), "dd/MM/yyyy", { locale: fr })
+                        : "-"
+                      }
+                    </span>
+                  </div>
+
+                  {/* Date Réalisation Review */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Date réalisation review</span>
+                    <span className="text-sm font-medium">
+                      {review.dateRealisationReview 
+                        ? format(new Date(review.dateRealisationReview), "dd/MM/yyyy HH:mm", { locale: fr })
+                        : "-"
+                      }
+                    </span>
+                  </div>
+
+                  {/* Commentaire Reviewer */}
+                  <div className="p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground block mb-2">Commentaire reviewer</span>
+                    <p className="text-sm">
+                      {review.commentaireReviewer || "-"}
+                    </p>
+                  </div>
+
+                  {/* Statut Délai Reviewer */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+                    <span className="text-sm text-muted-foreground">Statut délai reviewer</span>
+                    <Badge 
+                      className={
+                        review.statutDelaiReviewer === "a_temps" 
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                          : review.statutDelaiReviewer === "hors_delai"
+                            ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                            : review.statutDelaiReviewer === "en_cours"
+                              ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                              : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                      }
+                    >
+                      {review.statutDelaiReviewer === "a_temps" 
+                        ? "À temps" 
+                        : review.statutDelaiReviewer === "hors_delai"
+                          ? "Hors délai"
+                          : review.statutDelaiReviewer === "en_cours"
+                            ? "En cours"
+                            : "En attente"
+                      }
+                    </Badge>
+                  </div>
                 </div>
               </AccordionContent>
             </AccordionItem>
