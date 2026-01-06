@@ -122,20 +122,20 @@ export default function AuditDetailsPage() {
   }, [auditDetails]);
 
   const declareReportMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}/declare-report`, {});
+    mutationFn: async (status: "oui" | "non") => {
+      return await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}/declare-report`, { rapportDeclare: status });
     },
-    onSuccess: () => {
+    onSuccess: (_, status) => {
       queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId, "review"] });
       toast({
         title: "Succès",
-        description: "Le rapport a été déclaré comme inséré",
+        description: status === "oui" ? "Le rapport a été déclaré comme inséré" : "La déclaration du rapport a été annulée",
       });
     },
     onError: () => {
       toast({
         title: "Erreur",
-        description: "Impossible de déclarer le rapport",
+        description: "Impossible de modifier la déclaration du rapport",
         variant: "destructive",
       });
     },
@@ -477,10 +477,21 @@ export default function AuditDetailsPage() {
               </div>
             </div>
             
-            {review.rapportDeclare !== "oui" && (
+            {review.rapportDeclare === "oui" ? (
               <Button
                 size="sm"
-                onClick={() => declareReportMutation.mutate()}
+                variant="outline"
+                onClick={() => declareReportMutation.mutate("non")}
+                disabled={declareReportMutation.isPending}
+                className="h-8"
+                data-testid="button-undeclare-inline"
+              >
+                {declareReportMutation.isPending ? "..." : "Modifier"}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => declareReportMutation.mutate("oui")}
                 disabled={declareReportMutation.isPending}
                 className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white"
                 data-testid="button-declare-inline"

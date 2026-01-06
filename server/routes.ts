@@ -1258,10 +1258,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Route pour déclarer le rapport inséré (pour auditeur)
+  // Route pour modifier la déclaration du rapport (pour auditeur)
   app.patch("/api/auditeurs/me/audits/:id/declare-report", isAuthenticated, async (req: any, res) => {
     try {
       const auditId = req.params.id;
+      const { rapportDeclare: newStatus } = req.body; // "oui" ou "non"
       const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
       if (!auditeur) {
         return res.status(403).json({ error: "Profil auditeur non trouvé" });
@@ -1279,36 +1280,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Accès non autorisé à cette review" });
       }
 
-      // Déclarer le rapport
       const now = new Date();
       const dateLimite = review.dateLimiteDeclarationRapport ? new Date(review.dateLimiteDeclarationRapport) : null;
-      const statutDelaiAuditeur = dateLimite && now > dateLimite ? "hors_delai" : "a_temps";
-
-      // Calculer le délai reviewer selon le type d'observation
-      // Aucun NC → 30 jours, NC → 20 jours, Irrégularité/Infraction → 3 jours
-      let delaiReviewerJours = 30; // Par défaut (aucun NC)
       
-      if (review.typeObservation) {
-        if (review.typeObservation === "NC" || review.typeObservation === "Inobservation") {
-          delaiReviewerJours = 20;
-        } else if (review.typeObservation === "Irregularite" || review.typeObservation === "Infraction") {
-          delaiReviewerJours = 3;
+      // Si on déclare "oui" (soumettre le rapport)
+      if (newStatus === "oui" || newStatus === undefined) {
+        const statutDelaiAuditeur = dateLimite && now > dateLimite ? "hors_delai" : "a_temps";
+
+        // Calculer le délai reviewer selon le type d'observation
+        let delaiReviewerJours = 30;
+        if (review.typeObservation) {
+          if (review.typeObservation === "NC" || review.typeObservation === "Inobservation") {
+            delaiReviewerJours = 20;
+          } else if (review.typeObservation === "Irregularite" || review.typeObservation === "Infraction") {
+            delaiReviewerJours = 3;
+          }
         }
+
+        const dateLimiteReview = new Date(now);
+        dateLimiteReview.setDate(dateLimiteReview.getDate() + delaiReviewerJours);
+
+        const updatedReview = await storage.updateReview(review.id, {
+          rapportDeclare: "oui",
+          dateDeclarationRapport: now,
+          statutDelaiAuditeur,
+          delaiReviewerJours,
+          dateLimiteReview,
+          statutDelaiReviewer: "en_cours",
+        }, organisationId);
+
+        res.json(updatedReview);
+      } else {
+        // Si on déclare "non" (retirer la soumission)
+        const updatedReview = await storage.updateReview(review.id, {
+          rapportDeclare: "non",
+          dateDeclarationRapport: null,
+          statutDelaiAuditeur: "en_cours",
+          delaiReviewerJours: null,
+          dateLimiteReview: null,
+          statutDelaiReviewer: "en_attente",
+        }, organisationId);
+
+        res.json(updatedReview);
       }
-
-      const dateLimiteReview = new Date(now);
-      dateLimiteReview.setDate(dateLimiteReview.getDate() + delaiReviewerJours);
-
-      const updatedReview = await storage.updateReview(review.id, {
-        rapportDeclare: "oui",
-        dateDeclarationRapport: now,
-        statutDelaiAuditeur,
-        delaiReviewerJours,
-        dateLimiteReview,
-        statutDelaiReviewer: "en_cours",
-      }, organisationId);
-
-      res.json(updatedReview);
     } catch (error) {
       console.error("Error declaring report:", error);
       res.status(500).json({ error: "Internal server error" });
