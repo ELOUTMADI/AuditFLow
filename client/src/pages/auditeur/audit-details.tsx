@@ -377,49 +377,110 @@ export default function AuditDetailsPage() {
           </Card>
         </div>
 
-        {/* SECTION DÉCLARATION DU RAPPORT - Visible directement si audit terminé */}
-        {auditDetails.dateExecution && (
-          <Card className={`mb-5 overflow-hidden border-2 ${
-            review?.rapportDeclare === "oui" 
-              ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/50" 
-              : review?.statutDelaiAuditeur === "hors_delai"
-                ? "border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-950/50"
-                : "border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/50"
-          }`} data-testid="card-declaration-rapport">
-            <CardContent className="p-5">
-              {/* Header de la carte */}
-              <div className="flex items-center gap-3 mb-4">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                  review?.rapportDeclare === "oui" 
-                    ? "bg-emerald-500/20" 
+        {/* SECTION DÉCLARATION DU RAPPORT - Toujours visible pour TOUS les audits */}
+        <Card className={`mb-5 overflow-hidden border-2 ${
+          review?.rapportDeclare === "oui" 
+            ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/50" 
+            : review?.statutDelaiAuditeur === "hors_delai"
+              ? "border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-950/50"
+              : "border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/50"
+        }`} data-testid="card-declaration-rapport">
+          <CardContent className="p-5">
+            {/* Header de la carte */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                review?.rapportDeclare === "oui" 
+                  ? "bg-emerald-500/20" 
+                  : review?.statutDelaiAuditeur === "hors_delai"
+                    ? "bg-red-500/20"
+                    : "bg-orange-500/20"
+              }`}>
+                {review?.rapportDeclare === "oui" ? (
+                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                ) : review?.statutDelaiAuditeur === "hors_delai" ? (
+                  <AlertTriangle className="w-6 h-6 text-red-600" />
+                ) : (
+                  <Timer className="w-6 h-6 text-orange-600" />
+                )}
+              </div>
+              <div>
+                <h3 className="font-bold text-lg">Déclaration du rapport</h3>
+                <p className="text-sm text-muted-foreground">
+                  {review?.rapportDeclare === "oui" 
+                    ? "Rapport déclaré avec succès" 
                     : review?.statutDelaiAuditeur === "hors_delai"
-                      ? "bg-red-500/20"
-                      : "bg-orange-500/20"
-                }`}>
-                  {review?.rapportDeclare === "oui" ? (
-                    <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-                  ) : review?.statutDelaiAuditeur === "hors_delai" ? (
-                    <AlertTriangle className="w-6 h-6 text-red-600" />
-                  ) : (
-                    <Timer className="w-6 h-6 text-orange-600" />
-                  )}
+                      ? "Délai dépassé - Action requise"
+                      : review 
+                        ? `${review.delaiAuditeurJours || 30} jours pour déclarer` 
+                        : "Rapport inséré dans la base externe ?"
+                  }
+                </p>
+              </div>
+            </div>
+
+            {/* Afficher les boutons OUI/NON même si pas de review */}
+            {review?.rapportDeclare !== "oui" && (
+              <div className="p-4 bg-white dark:bg-background rounded-xl border-2 border-dashed border-muted-foreground/30 mb-4">
+                <p className="text-center font-semibold mb-4 text-lg">
+                  Rapport inséré dans la base externe ?
+                </p>
+                <div className="flex gap-4">
+                  <Button
+                    onClick={() => declareReportMutation.mutate()}
+                    disabled={declareReportMutation.isPending}
+                    className="flex-1 h-14 text-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
+                    data-testid="button-declare-oui"
+                  >
+                    {declareReportMutation.isPending ? (
+                      "Enregistrement..."
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-6 h-6 mr-2" />
+                        OUI
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled
+                    className="flex-1 h-14 text-lg opacity-40 cursor-not-allowed"
+                    data-testid="button-declare-non"
+                  >
+                    <X className="w-6 h-6 mr-2" />
+                    NON
+                  </Button>
                 </div>
-                <div>
-                  <h3 className="font-bold text-lg">Déclaration du rapport</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {review?.rapportDeclare === "oui" 
-                      ? "Rapport déclaré avec succès" 
-                      : review?.statutDelaiAuditeur === "hors_delai"
-                        ? "Délai dépassé - Action requise"
-                        : review 
-                          ? `${review.delaiAuditeurJours || 30} jours pour déclarer` 
-                          : "En attente d'initialisation"
-                    }
-                  </p>
+                <p className="text-xs text-muted-foreground text-center mt-3">
+                  Cliquez sur OUI une fois le rapport inséré dans la base externe
+                </p>
+              </div>
+            )}
+
+            {/* Message de succès si déclaré */}
+            {review?.rapportDeclare === "oui" && (
+              <div className="p-4 bg-emerald-100 dark:bg-emerald-900/50 rounded-xl border border-emerald-300 dark:border-emerald-700 mb-4">
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+                  <div>
+                    <p className="font-bold text-emerald-800 dark:text-emerald-200">
+                      Rapport déclaré avec succès
+                    </p>
+                    <p className="text-sm text-emerald-600 dark:text-emerald-400">
+                      {review.statutDelaiAuditeur === "a_temps" 
+                        ? "Déclaré dans les délais" 
+                        : "Déclaré hors délai"
+                      }
+                      {review.dateDeclarationRapport && (
+                        <> le {format(new Date(review.dateDeclarationRapport), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</>
+                      )}
+                    </p>
+                  </div>
                 </div>
               </div>
+            )}
 
-              {review ? (
+            {/* Timer visuel et détails supplémentaires si review existe */}
+            {review && auditDetails.dateExecution && (
                 <div className="space-y-4">
                   {/* Timer visuel - seulement si pas encore déclaré */}
                   {review.rapportDeclare !== "oui" && (() => {
@@ -531,67 +592,6 @@ export default function AuditDetailsPage() {
                     );
                   })()}
 
-                  {/* BOUTONS OUI / NON - bien visibles */}
-                  {review.rapportDeclare !== "oui" && (
-                    <div className="p-4 bg-white dark:bg-background rounded-xl border-2 border-dashed border-muted-foreground/30">
-                      <p className="text-center font-semibold mb-4 text-lg">
-                        Rapport inséré dans la base externe ?
-                      </p>
-                      <div className="flex gap-4">
-                        <Button
-                          onClick={() => declareReportMutation.mutate()}
-                          disabled={declareReportMutation.isPending}
-                          className="flex-1 h-14 text-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
-                          data-testid="button-declare-oui"
-                        >
-                          {declareReportMutation.isPending ? (
-                            "Enregistrement..."
-                          ) : (
-                            <>
-                              <CheckCircle2 className="w-6 h-6 mr-2" />
-                              OUI
-                            </>
-                          )}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          disabled
-                          className="flex-1 h-14 text-lg opacity-40 cursor-not-allowed"
-                          data-testid="button-declare-non"
-                        >
-                          <X className="w-6 h-6 mr-2" />
-                          NON
-                        </Button>
-                      </div>
-                      <p className="text-xs text-muted-foreground text-center mt-3">
-                        Cliquez sur OUI une fois le rapport inséré dans la base externe
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Message de succès si déclaré */}
-                  {review.rapportDeclare === "oui" && (
-                    <div className="p-4 bg-emerald-100 dark:bg-emerald-900/50 rounded-xl border border-emerald-300 dark:border-emerald-700">
-                      <div className="flex items-center gap-3">
-                        <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                        <div>
-                          <p className="font-bold text-emerald-800 dark:text-emerald-200">
-                            Rapport déclaré avec succès
-                          </p>
-                          <p className="text-sm text-emerald-600 dark:text-emerald-400">
-                            {review.statutDelaiAuditeur === "a_temps" 
-                              ? "Déclaré dans les délais" 
-                              : "Déclaré hors délai"
-                            }
-                            {review.dateDeclarationRapport && (
-                              <> le {format(new Date(review.dateDeclarationRapport), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Statut */}
                   <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                     <span className="text-sm font-medium">Statut auditeur</span>
@@ -614,15 +614,9 @@ export default function AuditDetailsPage() {
                     </Badge>
                   </div>
                 </div>
-              ) : (
-                <div className="text-center py-4 text-muted-foreground">
-                  <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">Le suivi du rapport sera disponible après l'initialisation.</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
+            )}
+          </CardContent>
+        </Card>
 
         {/* Accordion Sections */}
         <Accordion type="multiple" defaultValue={["audit-info"]} className="space-y-3">
