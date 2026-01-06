@@ -302,9 +302,10 @@ export default function AuditDetailsPage() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      {/* Compact Header */}
-      <div className="border-b bg-background sticky top-0 z-10">
-        <div className="flex items-center justify-between p-3">
+      <div className="max-w-2xl mx-auto">
+        {/* Compact Header */}
+        <div className="border-b bg-background sticky top-0 z-10">
+          <div className="flex items-center justify-between p-3">
           <div className="flex items-center gap-2">
             <Link href="/auditeur">
               <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="button-back">
@@ -751,6 +752,7 @@ export default function AuditDetailsPage() {
             </Card>
           </TabsContent>
         </Tabs>
+        </div>
       </div>
 
       <MobileNav />
