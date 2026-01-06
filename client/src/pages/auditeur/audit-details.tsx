@@ -776,6 +776,10 @@ export default function AuditDetailsPage() {
                         const progressPercent = totalDays > 0 ? Math.min(100, Math.max(0, (daysPassed / totalDays) * 100)) : 100;
                         const isOverdue = now > deadline;
                         const isUrgent = daysRemaining <= 2 && daysRemaining >= 0 && !isOverdue;
+                        
+                        // Calcul de la durée de retard
+                        const daysOverdue = isOverdue ? Math.abs(differenceInDays(now, deadline)) : 0;
+                        const hoursOverdue = isOverdue ? Math.abs(differenceInHours(now, deadline) % 24) : 0;
 
                         return (
                           <div className={`p-4 rounded-lg border-2 ${
@@ -791,14 +795,24 @@ export default function AuditDetailsPage() {
                                   isOverdue ? "text-red-600" : isUrgent ? "text-amber-600" : "text-blue-600"
                                 }`} />
                                 <span className="font-semibold text-sm">
-                                  {isOverdue ? "Délai dépassé" : "Temps restant"}
+                                  {isOverdue ? "En retard" : "Temps restant"}
                                 </span>
                               </div>
                               <div className={`text-right ${
                                 isOverdue ? "text-red-700 dark:text-red-400" : isUrgent ? "text-amber-700 dark:text-amber-400" : "text-blue-700 dark:text-blue-400"
                               }`}>
                                 {isOverdue ? (
-                                  <span className="text-lg font-bold">Expiré</span>
+                                  <div data-testid="text-days-overdue">
+                                    <span className="text-2xl font-bold">+{daysOverdue}</span>
+                                    <span className="text-sm ml-1">j</span>
+                                    {daysOverdue < 3 && (
+                                      <>
+                                        <span className="text-lg font-bold ml-2">{hoursOverdue}</span>
+                                        <span className="text-sm ml-1">h</span>
+                                      </>
+                                    )}
+                                    <span className="block text-xs mt-1">de retard</span>
+                                  </div>
                                 ) : (
                                   <>
                                     <span className="text-2xl font-bold" data-testid="text-days-remaining">{daysRemaining}</span>
@@ -815,7 +829,7 @@ export default function AuditDetailsPage() {
                             </div>
                             
                             <Progress 
-                              value={progressPercent} 
+                              value={isOverdue ? 100 : progressPercent} 
                               className={`h-2 ${
                                 isOverdue 
                                   ? "[&>div]:bg-red-500" 
@@ -826,9 +840,17 @@ export default function AuditDetailsPage() {
                             />
                             
                             <div className="flex justify-between mt-2 text-xs text-muted-foreground">
-                              <span>Audit terminé</span>
-                              <span>Limite: {format(deadline, "d MMM", { locale: fr })}</span>
+                              <span>Audit terminé: {startDate ? format(startDate, "d MMM", { locale: fr }) : "-"}</span>
+                              <span className={isOverdue ? "text-red-600 font-medium" : ""}>
+                                Limite: {format(deadline, "d MMM yyyy", { locale: fr })}
+                              </span>
                             </div>
+                            
+                            {isOverdue && (
+                              <p className="text-xs text-red-600 dark:text-red-400 mt-2 text-center font-medium">
+                                Veuillez déclarer votre rapport immédiatement
+                              </p>
+                            )}
                           </div>
                         );
                       })()}
