@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useRoute, Link } from "wouter";
+import { useState, useEffect } from "react";
+import { useRoute, Link, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,10 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { ObjectUploader } from "@/components/ObjectUploader";
+import { useGPSStore } from "@/stores/gps-store";
 import { 
   Calendar, 
   MapPin, 
@@ -37,7 +40,8 @@ import {
   AlertTriangle,
   X,
   ArrowLeft,
-  Check
+  Check,
+  Camera
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { differenceInDays, differenceInHours } from "date-fns";
@@ -77,8 +81,10 @@ const getActivityLabel = (code: string) => {
 
 export default function AuditDetailsPage() {
   const [, params] = useRoute("/auditeur/audit/:id");
+  const [, navigate] = useLocation();
   const auditId = params?.id;
   const { toast } = useToast();
+  const { currentPosition } = useGPSStore();
 
   const [isEditingSampling, setIsEditingSampling] = useState(false);
   const [samplingData, setSamplingData] = useState({
@@ -92,6 +98,11 @@ export default function AuditDetailsPage() {
     typeEchantillon: "",
   });
 
+  // Execution states
+  const [observations, setObservations] = useState("");
+  const [typeObservation, setTypeObservation] = useState<string>("");
+  const [rapportDeclare, setRapportDeclare] = useState<"oui" | "non" | null>(null);
+
   const { data: auditDetails, isLoading, error } = useQuery<AuditWithDetails>({
     queryKey: ["/api/auditeurs/me/audits", auditId],
     enabled: !!auditId,
@@ -101,6 +112,13 @@ export default function AuditDetailsPage() {
     queryKey: ["/api/auditeurs/me/audits", auditId, "review"],
     enabled: !!auditId && !!auditDetails?.dateExecution,
   });
+
+  // Initialize observations from audit data
+  useEffect(() => {
+    if (auditDetails?.observations) {
+      setObservations(auditDetails.observations);
+    }
+  }, [auditDetails]);
 
   const declareReportMutation = useMutation({
     mutationFn: async () => {
@@ -121,6 +139,91 @@ export default function AuditDetailsPage() {
       });
     },
   });
+
+  const updateObservationsMutation = useMutation({
+    mutationFn: async (obs: string) => {
+      await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
+        observations: obs,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId] });
+      toast({
+        title: "Observations enregistrées",
+      });
+    },
+  });
+
+  const completeAuditMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
+        dateExecution: new Date().toISOString(),
+        typeObservation: typeObservation || null,
+        rapportDeclare: rapportDeclare || null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits"] });
+      toast({
+        title: "Audit terminé",
+        description: "L'audit a été marqué comme réalisé",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erreur",
+        description: error instanceof Error ? error.message : "Impossible de terminer l'audit",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const getCurrentPosition = (): Promise<{ latitude: number; longitude: number; accuracy: number; timestamp: number }> => {
+    return new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          resolve({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+            timestamp: position.timestamp,
+          });
+        },
+        reject,
+        { enableHighAccuracy: true }
+      );
+    });
+  };
+
+  const handleGetUploadParams = async (file: any) => {
+    const response = await apiRequest("POST", "/api/objects/upload") as unknown as { uploadURL: string };
+    return {
+      method: "PUT" as const,
+      url: response.uploadURL,
+      fields: {},
+      headers: {
+        "Content-Type": file.type || "image/jpeg",
+      },
+    };
+  };
+
+  const handleUploadComplete = async (result: any) => {
+    const uploadedFiles = result.successful;
+    for (const file of uploadedFiles) {
+      const position = currentPosition || (await getCurrentPosition());
+      await apiRequest("POST", `/api/audits/${auditId}/photos`, {
+        lienPhoto: file.uploadURL,
+        description: file.name,
+        latitude: position.latitude.toString(),
+        longitude: position.longitude.toString(),
+      });
+    }
+    toast({
+      title: "Photos ajoutées",
+      description: `${uploadedFiles.length} photo(s) téléchargée(s)`,
+    });
+  };
 
   const saveSamplingMutation = useMutation({
     mutationFn: async (data: typeof samplingData) => {
@@ -423,25 +526,118 @@ export default function AuditDetailsPage() {
 
           {/* Execution Tab */}
           {!isCompleted && (
-            <TabsContent value="execution" className="mt-3">
+            <TabsContent value="execution" className="mt-3 space-y-3">
+              {/* Photo Upload */}
               <Card>
-                <CardContent className="p-4 space-y-4">
-                  <div className="text-center space-y-2">
-                    <div className="w-12 h-12 mx-auto bg-primary/10 rounded-full flex items-center justify-center">
-                      <Play className="w-6 h-6 text-primary" />
-                    </div>
-                    <h3 className="font-medium">Prêt à exécuter</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Cliquez sur le bouton ci-dessous pour démarrer l'exécution de cet audit.
-                    </p>
+                <CardHeader className="p-3 pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Camera className="w-4 h-4" />
+                    Photos (1-10 JPEG)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 pt-0">
+                  <ObjectUploader
+                    maxNumberOfFiles={10}
+                    onGetUploadParameters={handleGetUploadParams}
+                    onComplete={handleUploadComplete}
+                    variant="outline"
+                    buttonClassName="w-full h-10"
+                  >
+                    <Camera className="w-4 h-4 mr-2" />
+                    <span className="text-sm">Ajouter des photos</span>
+                  </ObjectUploader>
+                </CardContent>
+              </Card>
+
+              {/* Observations */}
+              <Card>
+                <CardHeader className="p-3 pb-2">
+                  <CardTitle className="text-sm">Observations</CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 space-y-2">
+                  <Textarea
+                    placeholder="Notez vos observations sur l'audit..."
+                    value={observations}
+                    onChange={(e) => setObservations(e.target.value)}
+                    rows={3}
+                    className="resize-none text-sm"
+                    data-testid="input-observations"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={() => updateObservationsMutation.mutate(observations)}
+                    disabled={updateObservationsMutation.isPending}
+                    data-testid="button-save-observations"
+                  >
+                    <Save className="w-3 h-3 mr-1" />
+                    Enregistrer
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Complete Audit */}
+              <Card className="border-green-200 dark:border-green-900 bg-green-50/50 dark:bg-green-950/20">
+                <CardContent className="p-3 space-y-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="typeObservation" className="text-xs font-medium">
+                      Type d'observation *
+                    </Label>
+                    <Select value={typeObservation} onValueChange={setTypeObservation}>
+                      <SelectTrigger id="typeObservation" className="h-9" data-testid="select-type-observation">
+                        <SelectValue placeholder="Sélectionner le type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="NC">NC (Non-conformité) - 30j</SelectItem>
+                        <SelectItem value="Inobservation">Inobservation - 20j</SelectItem>
+                        <SelectItem value="Irregularite">Irrégularité - 4j</SelectItem>
+                        <SelectItem value="Infraction">Infraction - 4j</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <Link href={`/auditeur/audit/${auditId}/execution`}>
-                    <Button className="w-full h-12 bg-primary text-base" data-testid="button-execute-main">
-                      <Play className="w-5 h-5 mr-2" />
-                      Commencer l'exécution
-                      <ChevronRight className="w-4 h-4 ml-auto" />
-                    </Button>
-                  </Link>
+
+                  <div className="space-y-2 pt-2 border-t">
+                    <Label className="text-xs font-medium">
+                      Rapport inséré dans la base externe ? *
+                    </Label>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={rapportDeclare === "oui" ? "default" : "outline"}
+                        className={`flex-1 ${
+                          rapportDeclare === "oui" ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""
+                        }`}
+                        onClick={() => setRapportDeclare("oui")}
+                        data-testid="button-rapport-oui"
+                      >
+                        <CheckCircle2 className="w-4 h-4 mr-1" />
+                        OUI
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={rapportDeclare === "non" ? "default" : "outline"}
+                        className={`flex-1 ${
+                          rapportDeclare === "non" ? "bg-red-600 hover:bg-red-700 text-white" : ""
+                        }`}
+                        onClick={() => setRapportDeclare("non")}
+                        data-testid="button-rapport-non"
+                      >
+                        <X className="w-4 h-4 mr-1" />
+                        NON
+                      </Button>
+                    </div>
+                  </div>
+
+                  <Button
+                    className="w-full h-10 bg-green-600 hover:bg-green-700"
+                    onClick={() => completeAuditMutation.mutate()}
+                    disabled={completeAuditMutation.isPending || !typeObservation || !rapportDeclare}
+                    data-testid="button-complete-audit"
+                  >
+                    <Check className="w-4 h-4 mr-2" />
+                    <span className="text-sm font-semibold">Terminer l'audit</span>
+                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
