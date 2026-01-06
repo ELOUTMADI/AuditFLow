@@ -42,30 +42,16 @@ interface AuditWithDetails extends Audit {
 export default function AuditeurHomePage() {
   const { user } = useAuth();
   const [filter, setFilter] = useState<string>("tous");
-  const [showCompleted, setShowCompleted] = useState(false);
 
   const { data: audits, isLoading, refetch, isRefetching } = useQuery<AuditWithDetails[]>({
     queryKey: ["/api/auditeurs/me/audits"],
   });
 
-  const pendingAudits = audits?.filter(a => !a.dateExecution) || [];
-  const completedAudits = audits?.filter(a => a.dateExecution) || [];
-
-  const filteredAudits = (showCompleted ? completedAudits : pendingAudits)?.filter((a) => {
+  // Filter all audits by type
+  const filteredAudits = audits?.filter((a) => {
     if (filter === "tous") return true;
     return a.statutAudit === filter;
-  });
-
-  const stats = {
-    total: pendingAudits.length,
-    completed: completedAudits.length,
-    late: pendingAudits.filter(a => isBefore(new Date(a.dateAudit), startOfDay(new Date()))).length,
-    today: pendingAudits.filter(a => {
-      const auditDate = startOfDay(new Date(a.dateAudit));
-      const today = startOfDay(new Date());
-      return auditDate.getTime() === today.getTime();
-    }).length,
-  };
+  }) || [];
 
   const getStatusBadge = (statut: string) => {
     const variants: Record<string, { label: string; className: string; icon: typeof Calendar }> = {
@@ -107,106 +93,35 @@ export default function AuditeurHomePage() {
           <GPSTracker />
         </div>
 
-        {/* Stats Overview - Enhanced Design */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-          <button 
-            onClick={() => { setShowCompleted(false); setFilter("tous"); }}
-            className={`p-4 rounded-xl text-center transition-all ${
-              !showCompleted && filter === "tous"
-                ? "bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg"
-                : "bg-background border hover-elevate"
-            }`}
-            data-testid="stat-pending"
-          >
-            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-2">
-              <ClipboardList className={`w-5 h-5 ${!showCompleted && filter === "tous" ? "text-white" : "text-primary"}`} />
-            </div>
-            <div className="text-2xl font-bold">{stats.total}</div>
-            <div className="text-[11px] mt-0.5 opacity-80">En attente</div>
-          </button>
-
-          <button 
-            onClick={() => { setShowCompleted(false); setFilter("tous"); }}
-            className={`p-4 rounded-xl text-center transition-all ${
-              stats.today > 0 
-                ? "bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-lg" 
-                : "bg-background border hover-elevate"
-            }`}
-            data-testid="stat-today"
-          >
-            <div className={`w-10 h-10 rounded-full ${stats.today > 0 ? "bg-white/20" : "bg-amber-500/10"} flex items-center justify-center mx-auto mb-2`}>
-              <Clock className={`w-5 h-5 ${stats.today > 0 ? "text-white" : "text-amber-500"}`} />
-            </div>
-            <div className="text-2xl font-bold">{stats.today}</div>
-            <div className="text-[11px] mt-0.5 opacity-80">Aujourd'hui</div>
-          </button>
-
-          <button 
-            onClick={() => { setShowCompleted(false); setFilter("tous"); }}
-            className={`p-4 rounded-xl text-center transition-all ${
-              stats.late > 0 
-                ? "bg-gradient-to-br from-red-500 to-red-600 text-white shadow-lg" 
-                : "bg-background border hover-elevate"
-            }`}
-            data-testid="stat-late"
-          >
-            <div className={`w-10 h-10 rounded-full ${stats.late > 0 ? "bg-white/20" : "bg-red-500/10"} flex items-center justify-center mx-auto mb-2`}>
-              <AlertCircle className={`w-5 h-5 ${stats.late > 0 ? "text-white" : "text-red-500"}`} />
-            </div>
-            <div className="text-2xl font-bold">{stats.late}</div>
-            <div className="text-[11px] mt-0.5 opacity-80">En retard</div>
-          </button>
-
-          <button 
-            onClick={() => { setShowCompleted(true); setFilter("tous"); }}
-            className={`p-4 rounded-xl text-center transition-all ${
-              showCompleted
-                ? "bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg"
-                : "bg-background border hover-elevate"
-            }`}
-            data-testid="stat-completed"
-          >
-            <div className={`w-10 h-10 rounded-full ${showCompleted ? "bg-white/20" : "bg-emerald-500/10"} flex items-center justify-center mx-auto mb-2`}>
-              <CheckCircle2 className={`w-5 h-5 ${showCompleted ? "text-white" : "text-emerald-500"}`} />
-            </div>
-            <div className="text-2xl font-bold">{stats.completed}</div>
-            <div className="text-[11px] mt-0.5 opacity-80">Terminés</div>
-          </button>
-        </div>
-
-        {/* Section Title with Tabs */}
+        {/* Section Title */}
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base md:text-lg font-semibold">
-            {showCompleted ? "Audits terminés" : "Audits à réaliser"}
-          </h2>
+          <h2 className="text-base md:text-lg font-semibold">Mes audits</h2>
           <span className="text-xs text-muted-foreground">
-            {filteredAudits?.length || 0} audit(s)
+            {filteredAudits.length} audit(s)
           </span>
         </div>
 
         {/* Filter Pills */}
-        {!showCompleted && (
-          <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide -mx-1 px-1">
-            {[
-              { value: "tous", label: "Tous" },
-              { value: "new operator", label: "Nouvel op." },
-              { value: "variation", label: "Variation" },
-              { value: "phase de surveillance", label: "Surveillance" },
-              { value: "investigation", label: "Investigation" },
-            ].map((tab) => (
-              <Button
-                key={tab.value}
-                variant={filter === tab.value ? "default" : "outline"}
-                size="sm"
-                className="whitespace-nowrap text-xs h-8"
-                onClick={() => setFilter(tab.value)}
-                data-testid={`filter-${tab.value}`}
-              >
-                {tab.label}
-              </Button>
-            ))}
-          </div>
-        )}
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide -mx-1 px-1">
+          {[
+            { value: "tous", label: "Tous" },
+            { value: "new operator", label: "Nouvel op." },
+            { value: "variation", label: "Variation" },
+            { value: "phase de surveillance", label: "Surveillance" },
+            { value: "investigation", label: "Investigation" },
+          ].map((tab) => (
+            <Button
+              key={tab.value}
+              variant={filter === tab.value ? "default" : "outline"}
+              size="sm"
+              className="whitespace-nowrap text-xs h-8"
+              onClick={() => setFilter(tab.value)}
+              data-testid={`filter-${tab.value}`}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </div>
 
         {/* Audits List */}
         <div className="space-y-3">
@@ -317,15 +232,11 @@ export default function AuditeurHomePage() {
                 <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
                   <FileCheck className="w-6 h-6 text-muted-foreground" />
                 </div>
-                <h3 className="text-base font-medium mb-1">
-                  {showCompleted ? "Aucun audit terminé" : "Aucun audit à réaliser"}
-                </h3>
+                <h3 className="text-base font-medium mb-1">Aucun audit</h3>
                 <p className="text-sm text-muted-foreground">
-                  {showCompleted 
-                    ? "Vos audits terminés apparaîtront ici" 
-                    : filter !== "tous" 
-                      ? `Aucun audit de type "${filter}" en attente`
-                      : "Vous n'avez pas d'audits assignés pour le moment"
+                  {filter !== "tous" 
+                    ? `Aucun audit de type "${filter}"`
+                    : "Vous n'avez pas d'audits assignés pour le moment"
                   }
                 </p>
               </CardContent>
