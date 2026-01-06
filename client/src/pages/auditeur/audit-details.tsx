@@ -377,8 +377,9 @@ export default function AuditDetailsPage() {
           </Card>
         </div>
 
-        {/* SECTION DÉCLARATION DU RAPPORT - Toujours visible pour TOUS les audits */}
-        <Card className={`mb-5 overflow-hidden border-2 ${
+        {/* SECTION DÉCLARATION DU RAPPORT - Visible uniquement après exécution de l'audit */}
+        {auditDetails.dateExecution && (
+          <Card className={`mb-5 overflow-hidden border-2 ${
           review?.rapportDeclare === "oui" 
             ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/50" 
             : review?.statutDelaiAuditeur === "hors_delai"
@@ -617,6 +618,7 @@ export default function AuditDetailsPage() {
             )}
           </CardContent>
         </Card>
+        )}
 
         {/* Accordion Sections */}
         <Accordion type="multiple" defaultValue={["audit-info"]} className="space-y-3">
