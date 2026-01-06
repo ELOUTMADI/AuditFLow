@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Audit } from "@shared/schema";
-import { Camera, Check, Save } from "lucide-react";
+import { Camera, Check, Save, CheckCircle2, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { ObjectUploader } from "@/components/ObjectUploader";
@@ -25,6 +25,7 @@ export default function AuditExecutionPage() {
   const auditId = params?.id;
   const [observations, setObservations] = useState("");
   const [typeObservation, setTypeObservation] = useState<string>("");
+  const [rapportDeclare, setRapportDeclare] = useState<"oui" | "non" | null>(null);
   const { toast } = useToast();
   const { currentPosition } = useGPSStore();
 
@@ -59,6 +60,7 @@ export default function AuditExecutionPage() {
       await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
         dateExecution: new Date().toISOString(),
         typeObservation: typeObservation || null,
+        rapportDeclare: rapportDeclare || null,
       });
     },
     onSuccess: () => {
@@ -252,6 +254,47 @@ export default function AuditExecutionPage() {
                   Délai pour déclarer le rapport dans la base externe
                 </p>
               </div>
+
+              {/* Section déclaration du rapport */}
+              <div className="space-y-3 pt-4 border-t">
+                <Label className="text-sm font-medium">
+                  Rapport inséré dans la base externe ? *
+                </Label>
+                <div className="flex gap-3">
+                  <Button
+                    type="button"
+                    variant={rapportDeclare === "oui" ? "default" : "outline"}
+                    className={`flex-1 h-12 text-base ${
+                      rapportDeclare === "oui" 
+                        ? "bg-emerald-600 hover:bg-emerald-700 text-white" 
+                        : ""
+                    }`}
+                    onClick={() => setRapportDeclare("oui")}
+                    data-testid="button-rapport-oui"
+                  >
+                    <CheckCircle2 className="w-5 h-5 mr-2" />
+                    OUI
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={rapportDeclare === "non" ? "default" : "outline"}
+                    className={`flex-1 h-12 text-base ${
+                      rapportDeclare === "non" 
+                        ? "bg-red-600 hover:bg-red-700 text-white" 
+                        : ""
+                    }`}
+                    onClick={() => setRapportDeclare("non")}
+                    data-testid="button-rapport-non"
+                  >
+                    <X className="w-5 h-5 mr-2" />
+                    NON
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Indiquez si vous avez déjà inséré le rapport dans la base externe
+                </p>
+              </div>
+
               <Button
                 className="w-full h-auto py-3 md:py-4 bg-green-600 hover:bg-green-700"
                 size="lg"

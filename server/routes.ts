@@ -1055,6 +1055,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dateExecution, 
         imageUrl,
         typeObservation,
+        rapportDeclare,
         // Champs d'échantillonnage
         echantillonnage,
         nombreEchantillons,
@@ -1174,7 +1175,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const dateLimiteDeclarationRapport = new Date(dateFinAudit);
             dateLimiteDeclarationRapport.setDate(dateLimiteDeclarationRapport.getDate() + delaiAuditeurJours);
             
-            await storage.createReview({
+            // Si l'auditeur a déclaré OUI immédiatement, calculer le statut et les délais reviewer
+            const isRapportDeclareOui = rapportDeclare === "oui";
+            const now = new Date();
+            
+            let reviewData: any = {
               idOrganisation: organisationId,
               idAudit: auditId,
               idAuditeur: auditeur.id,
@@ -1182,11 +1187,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
               typeObservation: typeObservation || null,
               delaiAuditeurJours,
               dateLimiteDeclarationRapport,
-              rapportDeclare: "non",
+              rapportDeclare: isRapportDeclareOui ? "oui" : "non",
               statutDelaiAuditeur: "en_cours",
               statutDelaiReviewer: "en_attente",
-            });
-            console.log(`Review créée automatiquement pour l'audit ${auditId} avec délai ${delaiAuditeurJours}j`);
+            };
+            
+            if (isRapportDeclareOui) {
+              // Calculer le statut auditeur
+              const statutDelaiAuditeur = now > dateLimiteDeclarationRapport ? "hors_delai" : "a_temps";
+              
+              // Calculer le délai reviewer selon le type d'observation
+              let delaiReviewerJours = 30; // Par défaut
+              if (typeObservation === "NC" || typeObservation === "Inobservation") {
+                delaiReviewerJours = 20;
+              } else if (typeObservation === "Irregularite" || typeObservation === "Infraction") {
+                delaiReviewerJours = 3;
+              }
+              
+              const dateLimiteReview = new Date(now);
+              dateLimiteReview.setDate(dateLimiteReview.getDate() + delaiReviewerJours);
+              
+              reviewData.dateDeclarationRapport = now;
+              reviewData.statutDelaiAuditeur = statutDelaiAuditeur;
+              reviewData.delaiReviewerJours = delaiReviewerJours;
+              reviewData.dateLimiteReview = dateLimiteReview;
+              reviewData.statutDelaiReviewer = "en_cours";
+            }
+            
+            await storage.createReview(reviewData);
+            console.log(`Review créée automatiquement pour l'audit ${auditId} avec délai ${delaiAuditeurJours}j, rapport déclaré: ${isRapportDeclareOui ? 'OUI' : 'NON'}`);
           }
         } catch (reviewError) {
           console.error("Erreur lors de la création de la review:", reviewError);
