@@ -587,7 +587,7 @@ export const reviews = pgTable("reviews", {
   dateFinAudit: timestamp("date_fin_audit").notNull(),
   
   typeObservation: varchar("type_observation", {
-    enum: ["NC", "Inobservation", "Irregularite", "Infraction"],
+    enum: ["AucunNC", "InobservationNCMineure", "IrregulariteInfraction"],
   }),
   
   delaiAuditeurJours: integer("delai_auditeur_jours").notNull().default(30),
@@ -644,7 +644,7 @@ export const insertReviewSchema = createInsertSchema(reviews).omit({
 }).extend({
   idOrganisation: z.string().optional(),
   dateFinAudit: z.coerce.date(),
-  typeObservation: z.enum(["NC", "Inobservation", "Irregularite", "Infraction"]).optional().nullable(),
+  typeObservation: z.enum(["AucunNC", "InobservationNCMineure", "IrregulariteInfraction"]).optional().nullable(),
   delaiAuditeurJours: z.number().int().positive().default(30),
   dateLimiteDeclarationRapport: z.coerce.date(),
   rapportDeclare: z.enum(["oui", "non"]).default("non"),
@@ -664,7 +664,7 @@ export type Review = typeof reviews.$inferSelect;
 
 export const updateReviewAuditeurSchema = z.object({
   rapportDeclare: z.enum(["oui", "non"]),
-  typeObservation: z.enum(["NC", "Inobservation", "Irregularite", "Infraction"]).optional().nullable(),
+  typeObservation: z.enum(["AucunNC", "InobservationNCMineure", "IrregulariteInfraction"]).optional().nullable(),
 });
 export type UpdateReviewAuditeur = z.infer<typeof updateReviewAuditeurSchema>;
 

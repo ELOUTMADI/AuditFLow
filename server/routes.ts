@@ -1148,10 +1148,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Si l'audit est terminé (dateExecution définie), créer automatiquement une review
       if (dateExecution !== undefined && !audit.dateExecution) {
         // Valider que typeObservation est fourni quand on termine l'audit
-        const validTypes = ["NC", "Inobservation", "Irregularite", "Infraction"];
+        const validTypes = ["AucunNC", "InobservationNCMineure", "IrregulariteInfraction"];
         if (!typeObservation || !validTypes.includes(typeObservation)) {
           return res.status(400).json({ 
-            error: "Le type d'observation est requis pour terminer l'audit (NC, Inobservation, Irregularite, ou Infraction)" 
+            error: "Le type d'observation est requis pour terminer l'audit (AucunNC, InobservationNCMineure, ou IrregulariteInfraction)" 
           });
         }
         
@@ -1162,13 +1162,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const dateFinAudit = new Date(dateExecution);
             
             // Calcul du délai auditeur selon le type d'observation
-            // NC → 30 jours, Inobservation → 20 jours, Irrégularité/Infraction → 4 jours
+            // AucunNC → 30 jours, InobservationNCMineure → 20 jours, IrregulariteInfraction → 4 jours
             let delaiAuditeurJours = 30; // Défaut si pas d'observation
-            if (typeObservation === "NC") {
+            if (typeObservation === "AucunNC") {
               delaiAuditeurJours = 30;
-            } else if (typeObservation === "Inobservation") {
+            } else if (typeObservation === "InobservationNCMineure") {
               delaiAuditeurJours = 20;
-            } else if (typeObservation === "Irregularite" || typeObservation === "Infraction") {
+            } else if (typeObservation === "IrregulariteInfraction") {
               delaiAuditeurJours = 4;
             }
             
@@ -1198,9 +1198,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               
               // Calculer le délai reviewer selon le type d'observation
               let delaiReviewerJours = 30; // Par défaut
-              if (typeObservation === "NC" || typeObservation === "Inobservation") {
+              if (typeObservation === "AucunNC" || typeObservation === "InobservationNCMineure") {
                 delaiReviewerJours = 20;
-              } else if (typeObservation === "Irregularite" || typeObservation === "Infraction") {
+              } else if (typeObservation === "IrregulariteInfraction") {
                 delaiReviewerJours = 3;
               }
               
@@ -1293,11 +1293,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Calculer le délai selon le type d'observation fourni ou par défaut
         let delaiAuditeurJours = 30;
         if (newTypeObservation) {
-          if (newTypeObservation === "NC") {
+          if (newTypeObservation === "AucunNC") {
             delaiAuditeurJours = 30;
-          } else if (newTypeObservation === "Inobservation") {
+          } else if (newTypeObservation === "InobservationNCMineure") {
             delaiAuditeurJours = 20;
-          } else if (newTypeObservation === "Irregularite" || newTypeObservation === "Infraction") {
+          } else if (newTypeObservation === "IrregulariteInfraction") {
             delaiAuditeurJours = 4;
           }
         }
@@ -1311,7 +1311,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           idAuditeur: auditeur.id,
           idOrganisation: organisationId,
           dateFinAudit: dateExecution,
-          typeObservation: newTypeObservation || "NC",
+          typeObservation: newTypeObservation || "AucunNC",
           rapportDeclare: "non",
           delaiAuditeurJours,
           dateLimiteDeclarationRapport: dateLimiteDeclaration,
@@ -1337,11 +1337,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Calculer les délais selon le type d'observation
       let delaiAuditeurJours = 30;
       if (effectiveTypeObservation) {
-        if (effectiveTypeObservation === "NC") {
+        if (effectiveTypeObservation === "AucunNC") {
           delaiAuditeurJours = 30;
-        } else if (effectiveTypeObservation === "Inobservation") {
+        } else if (effectiveTypeObservation === "InobservationNCMineure") {
           delaiAuditeurJours = 20;
-        } else if (effectiveTypeObservation === "Irregularite" || effectiveTypeObservation === "Infraction") {
+        } else if (effectiveTypeObservation === "IrregulariteInfraction") {
           delaiAuditeurJours = 4;
         }
       }
@@ -1373,9 +1373,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let delaiReviewerJours = 30;
         const typeObs = newTypeObservation || review.typeObservation;
         if (typeObs) {
-          if (typeObs === "NC" || typeObs === "Inobservation") {
+          if (typeObs === "AucunNC" || typeObs === "InobservationNCMineure") {
             delaiReviewerJours = 20;
-          } else if (typeObs === "Irregularite" || typeObs === "Infraction") {
+          } else if (typeObs === "IrregulariteInfraction") {
             delaiReviewerJours = 3;
           }
         }
@@ -1700,11 +1700,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Calculate reviewer deadline based on observation type
       if (data.typeObservation) {
         switch (data.typeObservation) {
-          case "NC":
+          case "AucunNC":
+          case "InobservationNCMineure":
             delaiReviewerJours = 20;
             break;
-          case "Irregularite":
-          case "Infraction":
+          case "IrregulariteInfraction":
             delaiReviewerJours = 3;
             break;
           default:

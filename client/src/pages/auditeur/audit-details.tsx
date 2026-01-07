@@ -606,10 +606,9 @@ export default function AuditDetailsPage() {
                         <SelectValue placeholder="Sélectionner le type" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="NC">NC (Non-conformité) - 30j</SelectItem>
-                        <SelectItem value="Inobservation">Inobservation - 20j</SelectItem>
-                        <SelectItem value="Irregularite">Irrégularité - 4j</SelectItem>
-                        <SelectItem value="Infraction">Infraction - 4j</SelectItem>
+                        <SelectItem value="AucunNC">Aucun Non-conformité (NC) - 30j</SelectItem>
+                        <SelectItem value="InobservationNCMineure">Inobservation ou NC mineure - 20j</SelectItem>
+                        <SelectItem value="IrregulariteInfraction">Irrégularité / Infraction - 4j</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -683,10 +682,9 @@ export default function AuditDetailsPage() {
                         <SelectValue placeholder="Sélectionner le type d'observation" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="NC">NC (Non-conformité) - 30 jours</SelectItem>
-                        <SelectItem value="Inobservation">Inobservation - 20 jours</SelectItem>
-                        <SelectItem value="Irregularite">Irrégularité - 4 jours</SelectItem>
-                        <SelectItem value="Infraction">Infraction - 4 jours</SelectItem>
+                        <SelectItem value="AucunNC">Aucun Non-conformité (NC) - 30 jours</SelectItem>
+                        <SelectItem value="InobservationNCMineure">Inobservation ou NC mineure - 20 jours</SelectItem>
+                        <SelectItem value="IrregulariteInfraction">Irrégularité / Infraction - 4 jours</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

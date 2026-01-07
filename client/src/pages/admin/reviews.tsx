@@ -140,10 +140,9 @@ const getRemainingDays = (limitDate: Date | string | null | undefined) => {
 
 const getTypeObservationBadge = (type: string | null | undefined) => {
   const typeConfig: Record<string, { label: string; className: string }> = {
-    NC: { label: "NC", className: "bg-red-500/10 text-red-600" },
-    Inobservation: { label: "Inobservation", className: "bg-orange-500/10 text-orange-600" },
-    Irregularite: { label: "Irrégularité", className: "bg-amber-500/10 text-amber-600" },
-    Infraction: { label: "Infraction", className: "bg-purple-500/10 text-purple-600" },
+    AucunNC: { label: "Aucun NC", className: "bg-green-500/10 text-green-600" },
+    InobservationNCMineure: { label: "Inobservation / NC mineure", className: "bg-orange-500/10 text-orange-600" },
+    IrregulariteInfraction: { label: "Irrégularité / Infraction", className: "bg-red-500/10 text-red-600" },
   };
   
   if (!type) return <span className="text-muted-foreground">-</span>;
