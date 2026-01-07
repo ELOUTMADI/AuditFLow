@@ -889,17 +889,15 @@ export default function ReviewsPage() {
                             ) : (
                               <span className="text-sm text-muted-foreground">-</span>
                             )}
-                            {review.rapportDeclare === "oui" && !review.commentaireReviewer && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                onClick={() => handleOpenAssignDialog(review.id, review.reviewerUserId)}
-                                data-testid={`button-assign-reviewer-${review.id}`}
-                                title="Assigner un reviewer"
-                              >
-                                <UserCheck className="w-4 h-4 text-muted-foreground" />
-                              </Button>
-                            )}
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleOpenAssignDialog(review.id, review.reviewerUserId)}
+                              data-testid={`button-assign-reviewer-${review.id}`}
+                              title={review.reviewerUserId ? "Changer le reviewer" : "Assigner un reviewer"}
+                            >
+                              <UserCheck className="w-4 h-4 text-muted-foreground" />
+                            </Button>
                           </div>
                         </TableCell>
                         <TableCell>
