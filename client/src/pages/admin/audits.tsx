@@ -31,7 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Audit, InsertAudit, CreateAuditWithAuditeurs, UpdateAuditWithAuditeurs, Auditeur, SiteAudit, TypeAudit, PhotoAudit, Operateur } from "@shared/schema";
+import type { Audit, InsertAudit, CreateAuditWithAuditeurs, UpdateAuditWithAuditeurs, Auditeur, SiteAudit, TypeAudit, PhotoAudit, Operateur, User } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -80,6 +80,8 @@ export default function AuditsPage() {
   const [filterCertificate, setFilterCertificate] = useState<string>("all");
   const [auditeurCodesInput, setAuditeurCodesInput] = useState("");
   const [editAuditeurCodesInput, setEditAuditeurCodesInput] = useState("");
+  const [selectedReviewerIds, setSelectedReviewerIds] = useState<string[]>([]);
+  const [editSelectedReviewerIds, setEditSelectedReviewerIds] = useState<string[]>([]);
   
   // Filtres de colonnes
   const [columnFilters, setColumnFilters] = useState({
@@ -113,6 +115,10 @@ export default function AuditsPage() {
 
   const { data: operateurs } = useQuery<Operateur[]>({
     queryKey: ["/api/operateurs"],
+  });
+
+  const { data: reviewers } = useQuery<User[]>({
+    queryKey: ["/api/reviewers"],
   });
 
   const { data: auditDetails, isLoading: isLoadingDetails, isError: isErrorDetails } = useQuery<AuditDetails>({
@@ -152,6 +158,7 @@ export default function AuditsPage() {
       typeVisite: null,
       statutAudit: "new operator",
       idAuditeurs: [],
+      reviewerUserIds: [],
       dateAudit: new Date(),
       observations: null,
       imageUrl: null,
@@ -175,6 +182,7 @@ export default function AuditsPage() {
       typeVisite: null,
       statutAudit: "new operator",
       idAuditeurs: [],
+      reviewerUserIds: [],
       dateAudit: new Date(),
       observations: null,
       imageUrl: null,
@@ -247,6 +255,7 @@ export default function AuditsPage() {
       latitude: data.latitude ?? null,
       longitude: data.longitude ?? null,
       idAuditeurs: data.idAuditeurs,
+      reviewerUserIds: data.reviewerUserIds ?? [],
     };
     updateAuditMutation.mutate(payload);
   };
@@ -265,6 +274,10 @@ export default function AuditsPage() {
     const existingCodes = auditDetails.auditeurs?.map(a => a.code).join(", ") || "";
     setEditAuditeurCodesInput(existingCodes);
     
+    // Initialize reviewer user IDs from audit
+    const existingReviewerIds = auditDetails.reviewerUserIds || [];
+    setEditSelectedReviewerIds(existingReviewerIds);
+    
     editForm.reset({
       code: auditDetails.code,
       idOperateur: auditDetails.idOperateur,
@@ -276,6 +289,7 @@ export default function AuditsPage() {
       typeVisite: auditDetails.typeVisite || undefined,
       statutAudit: statutToUse,
       idAuditeurs: auditDetails.auditeurs?.map(a => a.id) || [],
+      reviewerUserIds: existingReviewerIds,
       dateAudit: auditDetails.dateAudit,
       observations: auditDetails.observations || undefined,
       imageUrl: auditDetails.imageUrl || undefined,
@@ -756,6 +770,62 @@ export default function AuditsPage() {
 
               <FormField
                 control={form.control}
+                name="reviewerUserIds"
+                render={({ field }) => {
+                  const toggleReviewer = (reviewerId: string) => {
+                    const currentIds = field.value || [];
+                    const newIds = currentIds.includes(reviewerId)
+                      ? currentIds.filter(id => id !== reviewerId)
+                      : [...currentIds, reviewerId];
+                    field.onChange(newIds);
+                    setSelectedReviewerIds(newIds);
+                  };
+
+                  return (
+                    <FormItem>
+                      <FormLabel>Reviewers (optionnel)</FormLabel>
+                      <div className="border rounded-md p-3 space-y-2 max-h-32 overflow-y-auto">
+                        {reviewers && reviewers.length > 0 ? (
+                          reviewers.map((reviewer) => (
+                            <div key={reviewer.id} className="flex items-center gap-2">
+                              <Checkbox
+                                id={`reviewer-${reviewer.id}`}
+                                checked={(field.value || []).includes(reviewer.id)}
+                                onCheckedChange={() => toggleReviewer(reviewer.id)}
+                                data-testid={`checkbox-reviewer-${reviewer.id}`}
+                              />
+                              <label 
+                                htmlFor={`reviewer-${reviewer.id}`}
+                                className="text-sm cursor-pointer"
+                              >
+                                {reviewer.firstName} {reviewer.lastName}
+                              </label>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="text-sm text-muted-foreground">Aucun reviewer disponible</p>
+                        )}
+                      </div>
+                      {field.value && field.value.length > 0 && (
+                        <div className="flex gap-1 flex-wrap mt-2">
+                          {field.value.map((id) => {
+                            const reviewer = reviewers?.find((r) => r.id === id);
+                            return reviewer ? (
+                              <Badge key={id} variant="outline" className="text-xs">
+                                {reviewer.firstName} {reviewer.lastName}
+                              </Badge>
+                            ) : null;
+                          })}
+                        </div>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
+              />
+
+              <FormField
+                control={form.control}
                 name="imageUrl"
                 render={({ field }) => (
                   <FormItem>
@@ -1017,6 +1087,62 @@ export default function AuditsPage() {
                               return auditeur ? (
                                 <Badge key={id} variant="secondary" className="text-xs font-mono">
                                   {auditeur.code}
+                                </Badge>
+                              ) : null;
+                            })}
+                          </div>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }}
+                />
+
+                <FormField
+                  control={editForm.control}
+                  name="reviewerUserIds"
+                  render={({ field }) => {
+                    const toggleReviewer = (reviewerId: string) => {
+                      const currentIds = field.value || [];
+                      const newIds = currentIds.includes(reviewerId)
+                        ? currentIds.filter(id => id !== reviewerId)
+                        : [...currentIds, reviewerId];
+                      field.onChange(newIds);
+                      setEditSelectedReviewerIds(newIds);
+                    };
+
+                    return (
+                      <FormItem>
+                        <FormLabel>Reviewers (optionnel)</FormLabel>
+                        <div className="border rounded-md p-3 space-y-2 max-h-32 overflow-y-auto">
+                          {reviewers && reviewers.length > 0 ? (
+                            reviewers.map((reviewer) => (
+                              <div key={reviewer.id} className="flex items-center gap-2">
+                                <Checkbox
+                                  id={`edit-reviewer-${reviewer.id}`}
+                                  checked={(field.value || []).includes(reviewer.id)}
+                                  onCheckedChange={() => toggleReviewer(reviewer.id)}
+                                  data-testid={`checkbox-edit-reviewer-${reviewer.id}`}
+                                />
+                                <label 
+                                  htmlFor={`edit-reviewer-${reviewer.id}`}
+                                  className="text-sm cursor-pointer"
+                                >
+                                  {reviewer.firstName} {reviewer.lastName}
+                                </label>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-sm text-muted-foreground">Aucun reviewer disponible</p>
+                          )}
+                        </div>
+                        {field.value && field.value.length > 0 && (
+                          <div className="flex gap-1 flex-wrap mt-2">
+                            {field.value.map((id) => {
+                              const reviewer = reviewers?.find((r) => r.id === id);
+                              return reviewer ? (
+                                <Badge key={id} variant="outline" className="text-xs">
+                                  {reviewer.firstName} {reviewer.lastName}
                                 </Badge>
                               ) : null;
                             })}
