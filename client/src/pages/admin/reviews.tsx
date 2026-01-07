@@ -726,6 +726,7 @@ export default function ReviewsPage() {
                   <TableHead>Type</TableHead>
                   <TableHead>Fin audit</TableHead>
                   <TableHead>Délai rapport</TableHead>
+                  <TableHead>Date décl.</TableHead>
                   <TableHead>Statut rapport</TableHead>
                   <TableHead>Délai review</TableHead>
                   <TableHead>Statut review</TableHead>
@@ -736,7 +737,7 @@ export default function ReviewsPage() {
               <TableBody>
                 {filteredReviews?.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
                       Aucune review trouvée
                     </TableCell>
                   </TableRow>
@@ -790,6 +791,14 @@ export default function ReviewsPage() {
                               {review.delaiAuditeurJours}j
                             </span>
                           )}
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm text-muted-foreground">
+                            {review.dateDeclarationRapport 
+                              ? format(new Date(review.dateDeclarationRapport), "dd/MM/yyyy", { locale: fr })
+                              : "-"
+                            }
+                          </span>
                         </TableCell>
                         <TableCell>
                           {getReportStatusBadge(review)}
