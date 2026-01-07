@@ -399,7 +399,14 @@ export default function AuditDetailsPage() {
     const hoursLeft = differenceInHours(deadline, now);
     
     if (review.rapportDeclare === "oui") {
-      return { status: "done", text: "Déclaré", color: "text-emerald-600" };
+      const dateDeclaration = review.dateDeclarationRapport 
+        ? format(new Date(review.dateDeclarationRapport), "d MMM yyyy", { locale: fr })
+        : "";
+      return { 
+        status: "done", 
+        text: dateDeclaration ? `Déclaré le ${dateDeclaration}` : "Déclaré", 
+        color: "text-emerald-600" 
+      };
     }
     if (daysLeft < 0) {
       return { status: "late", text: "En retard", color: "text-red-600" };
