@@ -9,6 +9,7 @@ import {
   BookOpen,
   LogOut,
   Clock,
+  UserCheck,
 } from "lucide-react";
 import {
   Sidebar,
@@ -65,6 +66,11 @@ const adminMenuItems = [
     title: "Suivi Délais",
     url: "/admin/reviews",
     icon: Clock,
+  },
+  {
+    title: "Reviewers",
+    url: "/admin/reviewers",
+    icon: UserCheck,
   },
   {
     title: "Références",

@@ -19,6 +19,7 @@ import CartePage from "@/pages/admin/carte";
 import KilometragesPage from "@/pages/admin/kilometrages";
 import ReferencesPage from "@/pages/admin/references";
 import ReviewsPage from "@/pages/admin/reviews";
+import ReviewersPage from "@/pages/admin/reviewers";
 import AuditeurHomePage from "@/pages/auditeur/home";
 import AuditDetailsPage from "@/pages/auditeur/audit-details";
 import AuditExecutionPage from "@/pages/auditeur/audit-execution";
@@ -56,6 +57,7 @@ function AdminRoutes() {
           <Route path="/admin/carte" component={() => <AdminLayout><CartePage /></AdminLayout>} />
           <Route path="/admin/kilometrages" component={() => <AdminLayout><KilometragesPage /></AdminLayout>} />
           <Route path="/admin/reviews" component={() => <AdminLayout><ReviewsPage /></AdminLayout>} />
+          <Route path="/admin/reviewers" component={() => <AdminLayout><ReviewersPage /></AdminLayout>} />
           <Route path="/admin/references" component={() => <AdminLayout><ReferencesPage /></AdminLayout>} />
           <Route component={NotFound} />
         </Switch>

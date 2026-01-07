@@ -150,6 +150,15 @@ const getTypeObservationBadge = (type: string | null | undefined) => {
   return <Badge className={config.className}>{config.label}</Badge>;
 };
 
+type ReviewerUser = {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  role: string;
+  statut: string;
+};
+
 export default function ReviewsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterAuditeur, setFilterAuditeur] = useState<string>("all");
@@ -158,6 +167,8 @@ export default function ReviewsPage() {
   const [filterStatut, setFilterStatut] = useState<string>("all");
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
+  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+  const [selectedReviewerUserId, setSelectedReviewerUserId] = useState<string>("");
   const [reviewComment, setReviewComment] = useState("");
   const { toast } = useToast();
 
@@ -175,6 +186,10 @@ export default function ReviewsPage() {
 
   const { data: operateurs } = useQuery<Operateur[]>({
     queryKey: ["/api/operateurs"],
+  });
+
+  const { data: reviewerUsers } = useQuery<ReviewerUser[]>({
+    queryKey: ["/api/reviewers"],
   });
 
   const uniqueReviewers = reviews?.reduce((acc, r) => {
@@ -208,6 +223,46 @@ export default function ReviewsPage() {
       });
     },
   });
+
+  const assignReviewerMutation = useMutation({
+    mutationFn: async ({ reviewId, reviewerUserId }: { reviewId: string; reviewerUserId: string }) => {
+      return await apiRequest("PATCH", `/api/reviews/${reviewId}/assign-reviewer`, {
+        reviewerUserId,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/reviews"] });
+      setIsAssignDialogOpen(false);
+      setSelectedReviewId(null);
+      setSelectedReviewerUserId("");
+      toast({
+        title: "Reviewer assigné",
+        description: "Le reviewer a été assigné avec succès.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erreur",
+        description: "Impossible d'assigner le reviewer.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleOpenAssignDialog = (reviewId: string, currentReviewerUserId?: string | null) => {
+    setSelectedReviewId(reviewId);
+    setSelectedReviewerUserId(currentReviewerUserId || "");
+    setIsAssignDialogOpen(true);
+  };
+
+  const handleAssignReviewer = () => {
+    if (selectedReviewId && selectedReviewerUserId) {
+      assignReviewerMutation.mutate({
+        reviewId: selectedReviewId,
+        reviewerUserId: selectedReviewerUserId,
+      });
+    }
+  };
 
   const filteredReviews = reviews?.filter((review) => {
     const searchLower = searchTerm.toLowerCase();
@@ -820,19 +875,32 @@ export default function ReviewsPage() {
                           {getStatusBadge(review.statutDelaiReviewer, "reviewer")}
                         </TableCell>
                         <TableCell>
-                          {review.reviewerName ? (
-                            <span className="text-sm">{review.reviewerName}</span>
-                          ) : review.reviewer ? (
-                            <span className="text-sm">
-                              {review.reviewer.prenom} {review.reviewer.nom}
-                            </span>
-                          ) : review.commentaireReviewer ? (
-                            <span className="text-sm text-muted-foreground italic">
-                              Non identifié
-                            </span>
-                          ) : (
-                            <span className="text-sm text-muted-foreground">-</span>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {review.reviewerName ? (
+                              <span className="text-sm">{review.reviewerName}</span>
+                            ) : review.reviewer ? (
+                              <span className="text-sm">
+                                {review.reviewer.prenom} {review.reviewer.nom}
+                              </span>
+                            ) : review.commentaireReviewer ? (
+                              <span className="text-sm text-muted-foreground italic">
+                                Non identifié
+                              </span>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">-</span>
+                            )}
+                            {review.rapportDeclare === "oui" && !review.commentaireReviewer && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => handleOpenAssignDialog(review.id, review.reviewerUserId)}
+                                data-testid={`button-assign-reviewer-${review.id}`}
+                                title="Assigner un reviewer"
+                              >
+                                <UserCheck className="w-4 h-4 text-muted-foreground" />
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell>
                           {review.rapportDeclare === "oui" && review.statutDelaiReviewer === "en_cours" && (
@@ -1040,6 +1108,57 @@ export default function ReviewsPage() {
                 {submitReviewMutation.isPending ? "Envoi..." : "Soumettre la review"}
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Assigner un reviewer</DialogTitle>
+            <DialogDescription>
+              Sélectionnez un reviewer pour cet audit.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <Select value={selectedReviewerUserId} onValueChange={setSelectedReviewerUserId}>
+              <SelectTrigger data-testid="select-assign-reviewer">
+                <SelectValue placeholder="Sélectionner un reviewer" />
+              </SelectTrigger>
+              <SelectContent>
+                {reviewerUsers?.filter(r => r.statut === "actif").map((reviewer) => (
+                  <SelectItem key={reviewer.id} value={reviewer.id}>
+                    {reviewer.firstName} {reviewer.lastName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {(!reviewerUsers || reviewerUsers.filter(r => r.statut === "actif").length === 0) && (
+              <p className="text-sm text-muted-foreground mt-2">
+                Aucun reviewer actif disponible. Créez des comptes reviewers depuis le menu Reviewers.
+              </p>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setIsAssignDialogOpen(false);
+                setSelectedReviewerUserId("");
+              }}
+              data-testid="button-cancel-assign"
+            >
+              Annuler
+            </Button>
+            <Button
+              onClick={handleAssignReviewer}
+              disabled={!selectedReviewerUserId || assignReviewerMutation.isPending}
+              data-testid="button-confirm-assign"
+            >
+              {assignReviewerMutation.isPending ? "Assignation..." : "Assigner"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
