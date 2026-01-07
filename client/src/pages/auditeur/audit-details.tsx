@@ -88,6 +88,7 @@ export default function AuditDetailsPage() {
   const { currentPosition } = useGPSStore();
 
   const [isEditingSampling, setIsEditingSampling] = useState(false);
+  const [isEditingDetails, setIsEditingDetails] = useState(false);
   const [samplingData, setSamplingData] = useState({
     echantillonnage: "",
     nombreEchantillons: "",
@@ -103,6 +104,11 @@ export default function AuditDetailsPage() {
   const [observations, setObservations] = useState("");
   const [typeObservation, setTypeObservation] = useState<string>("");
   const [rapportDeclare, setRapportDeclare] = useState<"oui" | "non" | null>(null);
+  
+  // Edit details states for completed audits
+  const [editTypeObservation, setEditTypeObservation] = useState<string>("");
+  const [editRapportDeclare, setEditRapportDeclare] = useState<"oui" | "non" | null>(null);
+  const [editObservations, setEditObservations] = useState("");
 
   const { data: auditDetails, isLoading, error } = useQuery<AuditWithDetails>({
     queryKey: ["/api/auditeurs/me/audits", auditId],
@@ -122,20 +128,22 @@ export default function AuditDetailsPage() {
   }, [auditDetails]);
 
   const declareReportMutation = useMutation({
-    mutationFn: async (status: "oui" | "non") => {
-      return await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}/declare-report`, { rapportDeclare: status });
+    mutationFn: async (data: { rapportDeclare?: "oui" | "non"; typeObservation?: string }) => {
+      return await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}/declare-report`, data);
     },
-    onSuccess: (_, status) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId, "review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId] });
       toast({
         title: "Succès",
-        description: status === "oui" ? "Le rapport a été déclaré comme inséré" : "La déclaration du rapport a été annulée",
+        description: "Les informations ont été mises à jour",
       });
+      setIsEditingDetails(false);
     },
     onError: () => {
       toast({
         title: "Erreur",
-        description: "Impossible de modifier la déclaration du rapport",
+        description: "Impossible de modifier les informations",
         variant: "destructive",
       });
     },
@@ -481,17 +489,22 @@ export default function AuditDetailsPage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => declareReportMutation.mutate("non")}
+                onClick={() => {
+                  setEditTypeObservation(review.typeObservation || "");
+                  setEditRapportDeclare(review.rapportDeclare as "oui" | "non" || null);
+                  setEditObservations(auditDetails.observations || "");
+                  setIsEditingDetails(true);
+                }}
                 disabled={declareReportMutation.isPending}
                 className="h-8"
-                data-testid="button-undeclare-inline"
+                data-testid="button-edit-details"
               >
                 {declareReportMutation.isPending ? "..." : "Modifier"}
               </Button>
             ) : (
               <Button
                 size="sm"
-                onClick={() => declareReportMutation.mutate("oui")}
+                onClick={() => declareReportMutation.mutate({ rapportDeclare: "oui" })}
                 disabled={declareReportMutation.isPending}
                 className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white"
                 data-testid="button-declare-inline"
@@ -644,50 +657,176 @@ export default function AuditDetailsPage() {
 
           {/* Details Tab */}
           <TabsContent value="details" className="mt-3 space-y-3">
-            <Card>
-              <CardContent className="p-3 space-y-2">
-                <div className="flex justify-between items-center py-1.5 border-b">
-                  <span className="text-xs text-muted-foreground">Type d'audit</span>
-                  <span className="text-sm font-medium" data-testid="text-type-audit">
-                    {auditDetails.typeAudit?.typeAudit || "-"}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center py-1.5 border-b">
-                  <span className="text-xs text-muted-foreground">Date prévue</span>
-                  <span className="text-sm font-medium">
-                    {format(new Date(auditDetails.dateAudit), "d MMMM yyyy", { locale: fr })}
-                  </span>
-                </div>
-                {auditDetails.dateExecution && (
+            {isEditingDetails && isCompleted ? (
+              <Card className="border-blue-200 dark:border-blue-800">
+                <CardHeader className="p-3 pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Edit2 className="w-4 h-4" />
+                    Modifier les informations
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 space-y-4">
+                  <div className="space-y-2">
+                    <Label className="text-xs">Type d'observation</Label>
+                    <Select
+                      value={editTypeObservation}
+                      onValueChange={setEditTypeObservation}
+                    >
+                      <SelectTrigger className="h-9 text-sm" data-testid="select-edit-type-observation">
+                        <SelectValue placeholder="Sélectionner le type d'observation" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="NC">NC (Non-conformité) - 30 jours</SelectItem>
+                        <SelectItem value="Inobservation">Inobservation - 20 jours</SelectItem>
+                        <SelectItem value="Irregularite">Irrégularité - 4 jours</SelectItem>
+                        <SelectItem value="Infraction">Infraction - 4 jours</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs">Rapport inséré dans la base externe ?</Label>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={editRapportDeclare === "oui" ? "default" : "outline"}
+                        className={`flex-1 ${
+                          editRapportDeclare === "oui" ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""
+                        }`}
+                        onClick={() => setEditRapportDeclare("oui")}
+                        data-testid="button-edit-rapport-oui"
+                      >
+                        <CheckCircle2 className="w-4 h-4 mr-1" />
+                        OUI
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={editRapportDeclare === "non" ? "default" : "outline"}
+                        className={`flex-1 ${
+                          editRapportDeclare === "non" ? "bg-red-600 hover:bg-red-700 text-white" : ""
+                        }`}
+                        onClick={() => setEditRapportDeclare("non")}
+                        data-testid="button-edit-rapport-non"
+                      >
+                        <X className="w-4 h-4 mr-1" />
+                        NON
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs">Observations</Label>
+                    <Textarea
+                      value={editObservations}
+                      onChange={(e) => setEditObservations(e.target.value)}
+                      rows={3}
+                      className="text-sm resize-none"
+                      placeholder="Observations sur l'audit..."
+                      data-testid="input-edit-observations"
+                    />
+                  </div>
+
+                  <div className="flex gap-2 pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => setIsEditingDetails(false)}
+                    >
+                      Annuler
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="flex-1 bg-blue-600 hover:bg-blue-700"
+                      disabled={declareReportMutation.isPending || updateObservationsMutation.isPending}
+                      onClick={async () => {
+                        if (editObservations !== auditDetails.observations) {
+                          await updateObservationsMutation.mutateAsync(editObservations);
+                        }
+                        declareReportMutation.mutate({
+                          rapportDeclare: editRapportDeclare || undefined,
+                          typeObservation: editTypeObservation || undefined,
+                        });
+                      }}
+                      data-testid="button-save-details"
+                    >
+                      {declareReportMutation.isPending || updateObservationsMutation.isPending ? (
+                        "..."
+                      ) : (
+                        <>
+                          <Save className="w-4 h-4 mr-1" />
+                          Enregistrer
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardContent className="p-3 space-y-2">
                   <div className="flex justify-between items-center py-1.5 border-b">
-                    <span className="text-xs text-muted-foreground">Date exécution</span>
-                    <span className="text-sm font-medium text-emerald-600">
-                      {format(new Date(auditDetails.dateExecution), "d MMMM yyyy", { locale: fr })}
+                    <span className="text-xs text-muted-foreground">Type d'audit</span>
+                    <span className="text-sm font-medium" data-testid="text-type-audit">
+                      {auditDetails.typeAudit?.typeAudit || "-"}
                     </span>
                   </div>
-                )}
-                <div className="flex justify-between items-center py-1.5 border-b">
-                  <span className="text-xs text-muted-foreground">Type visite</span>
-                  <span className="text-sm font-medium">
-                    {auditDetails.typeVisite === "A" ? "Annoncée" : "Non annoncée"}
-                  </span>
-                </div>
-                {auditDetails.observations && (
-                  <div className="py-1.5">
-                    <span className="text-xs text-muted-foreground block mb-1">Observations</span>
-                    <p className="text-sm" data-testid="text-observations">{auditDetails.observations}</p>
+                  <div className="flex justify-between items-center py-1.5 border-b">
+                    <span className="text-xs text-muted-foreground">Date prévue</span>
+                    <span className="text-sm font-medium">
+                      {format(new Date(auditDetails.dateAudit), "d MMMM yyyy", { locale: fr })}
+                    </span>
                   </div>
-                )}
-                {review?.typeObservation && (
-                  <div className="flex justify-between items-center py-1.5">
-                    <span className="text-xs text-muted-foreground">Type observation</span>
-                    <Badge variant="outline" className="text-xs">
-                      {review.typeObservation}
-                    </Badge>
+                  {auditDetails.dateExecution && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Date exécution</span>
+                      <span className="text-sm font-medium text-emerald-600">
+                        {format(new Date(auditDetails.dateExecution), "d MMMM yyyy", { locale: fr })}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center py-1.5 border-b">
+                    <span className="text-xs text-muted-foreground">Type visite</span>
+                    <span className="text-sm font-medium">
+                      {auditDetails.typeVisite === "A" ? "Annoncée" : "Non annoncée"}
+                    </span>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                  {auditDetails.observations && (
+                    <div className="py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground block mb-1">Observations</span>
+                      <p className="text-sm" data-testid="text-observations">{auditDetails.observations}</p>
+                    </div>
+                  )}
+                  {review?.typeObservation && (
+                    <div className="flex justify-between items-center py-1.5">
+                      <span className="text-xs text-muted-foreground">Type observation</span>
+                      <Badge variant="outline" className="text-xs">
+                        {review.typeObservation}
+                      </Badge>
+                    </div>
+                  )}
+                  {isCompleted && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full mt-2"
+                      onClick={() => {
+                        setEditTypeObservation(review?.typeObservation || "");
+                        setEditRapportDeclare(review?.rapportDeclare as "oui" | "non" || null);
+                        setEditObservations(auditDetails.observations || "");
+                        setIsEditingDetails(true);
+                      }}
+                      data-testid="button-edit-audit-info"
+                    >
+                      <Edit2 className="w-3 h-3 mr-1" />
+                      Modifier les informations
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             {/* Site info */}
             {auditDetails.site && (
