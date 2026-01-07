@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Search, Calendar as CalendarIcon, MapPin, FileText, Image as ImageIcon, ChevronDown, FlaskConical } from "lucide-react";
+import { Plus, Search, Calendar as CalendarIcon, MapPin, FileText, Image as ImageIcon, ChevronDown, FlaskConical, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -772,11 +772,29 @@ export default function AuditsPage() {
                 control={form.control}
                 name="reviewerUserIds"
                 render={({ field }) => {
-                  const toggleReviewer = (reviewerId: string) => {
+                  const [reviewerSearch, setReviewerSearch] = useState("");
+                  const [showSuggestions, setShowSuggestions] = useState(false);
+                  
+                  const filteredReviewers = reviewers?.filter(r => {
+                    const fullName = `${r.firstName} ${r.lastName}`.toLowerCase();
+                    const isNotSelected = !(field.value || []).includes(r.id);
+                    return isNotSelected && fullName.includes(reviewerSearch.toLowerCase());
+                  }) || [];
+
+                  const addReviewer = (reviewerId: string) => {
                     const currentIds = field.value || [];
-                    const newIds = currentIds.includes(reviewerId)
-                      ? currentIds.filter(id => id !== reviewerId)
-                      : [...currentIds, reviewerId];
+                    if (!currentIds.includes(reviewerId)) {
+                      const newIds = [...currentIds, reviewerId];
+                      field.onChange(newIds);
+                      setSelectedReviewerIds(newIds);
+                    }
+                    setReviewerSearch("");
+                    setShowSuggestions(false);
+                  };
+
+                  const removeReviewer = (reviewerId: string) => {
+                    const currentIds = field.value || [];
+                    const newIds = currentIds.filter(id => id !== reviewerId);
                     field.onChange(newIds);
                     setSelectedReviewerIds(newIds);
                   };
@@ -784,26 +802,38 @@ export default function AuditsPage() {
                   return (
                     <FormItem>
                       <FormLabel>Reviewers (optionnel)</FormLabel>
-                      <div className="border rounded-md p-3 space-y-2 max-h-32 overflow-y-auto">
-                        {reviewers && reviewers.length > 0 ? (
-                          reviewers.map((reviewer) => (
-                            <div key={reviewer.id} className="flex items-center gap-2">
-                              <Checkbox
-                                id={`reviewer-${reviewer.id}`}
-                                checked={(field.value || []).includes(reviewer.id)}
-                                onCheckedChange={() => toggleReviewer(reviewer.id)}
-                                data-testid={`checkbox-reviewer-${reviewer.id}`}
-                              />
-                              <label 
-                                htmlFor={`reviewer-${reviewer.id}`}
-                                className="text-sm cursor-pointer"
+                      <div className="relative">
+                        <FormControl>
+                          <Input
+                            placeholder="Rechercher un reviewer..."
+                            value={reviewerSearch}
+                            onChange={(e) => {
+                              setReviewerSearch(e.target.value);
+                              setShowSuggestions(true);
+                            }}
+                            onFocus={() => setShowSuggestions(true)}
+                            onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                            data-testid="input-reviewer-search"
+                          />
+                        </FormControl>
+                        {showSuggestions && reviewerSearch && filteredReviewers.length > 0 && (
+                          <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                            {filteredReviewers.map((reviewer) => (
+                              <div
+                                key={reviewer.id}
+                                className="px-3 py-2 cursor-pointer hover-elevate"
+                                onMouseDown={() => addReviewer(reviewer.id)}
+                                data-testid={`suggestion-reviewer-${reviewer.id}`}
                               >
                                 {reviewer.firstName} {reviewer.lastName}
-                              </label>
-                            </div>
-                          ))
-                        ) : (
-                          <p className="text-sm text-muted-foreground">Aucun reviewer disponible</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {showSuggestions && reviewerSearch && filteredReviewers.length === 0 && (
+                          <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg p-3">
+                            <p className="text-sm text-muted-foreground">Aucun reviewer trouvé</p>
+                          </div>
                         )}
                       </div>
                       {field.value && field.value.length > 0 && (
@@ -811,8 +841,14 @@ export default function AuditsPage() {
                           {field.value.map((id) => {
                             const reviewer = reviewers?.find((r) => r.id === id);
                             return reviewer ? (
-                              <Badge key={id} variant="outline" className="text-xs">
+                              <Badge 
+                                key={id} 
+                                variant="outline" 
+                                className="text-xs cursor-pointer gap-1"
+                                onClick={() => removeReviewer(id)}
+                              >
                                 {reviewer.firstName} {reviewer.lastName}
+                                <X className="w-3 h-3" />
                               </Badge>
                             ) : null;
                           })}
@@ -1102,11 +1138,29 @@ export default function AuditsPage() {
                   control={editForm.control}
                   name="reviewerUserIds"
                   render={({ field }) => {
-                    const toggleReviewer = (reviewerId: string) => {
+                    const [editReviewerSearch, setEditReviewerSearch] = useState("");
+                    const [editShowSuggestions, setEditShowSuggestions] = useState(false);
+                    
+                    const filteredReviewers = reviewers?.filter(r => {
+                      const fullName = `${r.firstName} ${r.lastName}`.toLowerCase();
+                      const isNotSelected = !(field.value || []).includes(r.id);
+                      return isNotSelected && fullName.includes(editReviewerSearch.toLowerCase());
+                    }) || [];
+
+                    const addReviewer = (reviewerId: string) => {
                       const currentIds = field.value || [];
-                      const newIds = currentIds.includes(reviewerId)
-                        ? currentIds.filter(id => id !== reviewerId)
-                        : [...currentIds, reviewerId];
+                      if (!currentIds.includes(reviewerId)) {
+                        const newIds = [...currentIds, reviewerId];
+                        field.onChange(newIds);
+                        setEditSelectedReviewerIds(newIds);
+                      }
+                      setEditReviewerSearch("");
+                      setEditShowSuggestions(false);
+                    };
+
+                    const removeReviewer = (reviewerId: string) => {
+                      const currentIds = field.value || [];
+                      const newIds = currentIds.filter(id => id !== reviewerId);
                       field.onChange(newIds);
                       setEditSelectedReviewerIds(newIds);
                     };
@@ -1114,26 +1168,38 @@ export default function AuditsPage() {
                     return (
                       <FormItem>
                         <FormLabel>Reviewers (optionnel)</FormLabel>
-                        <div className="border rounded-md p-3 space-y-2 max-h-32 overflow-y-auto">
-                          {reviewers && reviewers.length > 0 ? (
-                            reviewers.map((reviewer) => (
-                              <div key={reviewer.id} className="flex items-center gap-2">
-                                <Checkbox
-                                  id={`edit-reviewer-${reviewer.id}`}
-                                  checked={(field.value || []).includes(reviewer.id)}
-                                  onCheckedChange={() => toggleReviewer(reviewer.id)}
-                                  data-testid={`checkbox-edit-reviewer-${reviewer.id}`}
-                                />
-                                <label 
-                                  htmlFor={`edit-reviewer-${reviewer.id}`}
-                                  className="text-sm cursor-pointer"
+                        <div className="relative">
+                          <FormControl>
+                            <Input
+                              placeholder="Rechercher un reviewer..."
+                              value={editReviewerSearch}
+                              onChange={(e) => {
+                                setEditReviewerSearch(e.target.value);
+                                setEditShowSuggestions(true);
+                              }}
+                              onFocus={() => setEditShowSuggestions(true)}
+                              onBlur={() => setTimeout(() => setEditShowSuggestions(false), 200)}
+                              data-testid="input-edit-reviewer-search"
+                            />
+                          </FormControl>
+                          {editShowSuggestions && editReviewerSearch && filteredReviewers.length > 0 && (
+                            <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                              {filteredReviewers.map((reviewer) => (
+                                <div
+                                  key={reviewer.id}
+                                  className="px-3 py-2 cursor-pointer hover-elevate"
+                                  onMouseDown={() => addReviewer(reviewer.id)}
+                                  data-testid={`suggestion-edit-reviewer-${reviewer.id}`}
                                 >
                                   {reviewer.firstName} {reviewer.lastName}
-                                </label>
-                              </div>
-                            ))
-                          ) : (
-                            <p className="text-sm text-muted-foreground">Aucun reviewer disponible</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {editShowSuggestions && editReviewerSearch && filteredReviewers.length === 0 && (
+                            <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg p-3">
+                              <p className="text-sm text-muted-foreground">Aucun reviewer trouvé</p>
+                            </div>
                           )}
                         </div>
                         {field.value && field.value.length > 0 && (
@@ -1141,8 +1207,14 @@ export default function AuditsPage() {
                             {field.value.map((id) => {
                               const reviewer = reviewers?.find((r) => r.id === id);
                               return reviewer ? (
-                                <Badge key={id} variant="outline" className="text-xs">
+                                <Badge 
+                                  key={id} 
+                                  variant="outline" 
+                                  className="text-xs cursor-pointer gap-1"
+                                  onClick={() => removeReviewer(id)}
+                                >
                                   {reviewer.firstName} {reviewer.lastName}
+                                  <X className="w-3 h-3" />
                                 </Badge>
                               ) : null;
                             })}
