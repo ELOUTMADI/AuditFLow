@@ -138,6 +138,7 @@ export interface IStorage {
   getReview(id: string, organisationId: string): Promise<ReviewWithDetails | undefined>;
   getReviewByAudit(auditId: string, organisationId: string): Promise<Review | undefined>;
   getReviewsByAuditeur(auditeurId: string, organisationId: string): Promise<Review[]>;
+  getReviewsByReviewerUserId(reviewerUserId: string, organisationId: string): Promise<ReviewWithDetails[]>;
   createReview(review: InsertReview): Promise<Review>;
   updateReview(id: string, review: Partial<InsertReview>, organisationId: string): Promise<Review>;
   deleteReview(id: string, organisationId: string): Promise<void>;
@@ -1025,6 +1026,29 @@ export class DatabaseStorage implements IStorage {
       .from(reviews)
       .where(and(eq(reviews.idAuditeur, auditeurId), eq(reviews.idOrganisation, organisationId)))
       .orderBy(desc(reviews.createdAt));
+  }
+
+  async getReviewsByReviewerUserId(reviewerUserId: string, organisationId: string): Promise<ReviewWithDetails[]> {
+    const results = await db
+      .select({
+        review: reviews,
+        audit: audits,
+        auditeur: auditeurs,
+        operateur: operateurs,
+      })
+      .from(reviews)
+      .leftJoin(audits, eq(reviews.idAudit, audits.id))
+      .leftJoin(auditeurs, eq(reviews.idAuditeur, auditeurs.id))
+      .leftJoin(operateurs, eq(audits.idOperateur, operateurs.id))
+      .where(and(eq(reviews.reviewerUserId, reviewerUserId), eq(reviews.idOrganisation, organisationId)))
+      .orderBy(desc(reviews.createdAt));
+
+    return results.map((r) => ({
+      ...r.review,
+      audit: r.audit || undefined,
+      auditeur: r.auditeur || undefined,
+      operateur: r.operateur || undefined,
+    }));
   }
 
   async createReview(review: InsertReview): Promise<Review> {

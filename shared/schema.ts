@@ -63,7 +63,7 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  role: varchar("role", { enum: ["super_admin", "admin", "auditeur"] })
+  role: varchar("role", { enum: ["super_admin", "admin", "auditeur", "reviewer"] })
     .notNull()
     .default("auditeur"),
   statut: varchar("statut", { enum: ["actif", "inactif", "invite"] })

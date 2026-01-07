@@ -113,3 +113,18 @@ export const isSuperAdmin: RequestHandler = (req: any, res, next) => {
   }
   next();
 };
+
+export const isReviewer: RequestHandler = (req: any, res, next) => {
+  if (req.currentUser?.role !== "reviewer") {
+    return res.status(403).json({ message: "Forbidden: Reviewer access required" });
+  }
+  next();
+};
+
+export const isAdminOrReviewer: RequestHandler = (req: any, res, next) => {
+  const role = req.currentUser?.role;
+  if (role !== "admin" && role !== "super_admin" && role !== "reviewer") {
+    return res.status(403).json({ message: "Forbidden: Admin or Reviewer access required" });
+  }
+  next();
+};

@@ -1,7 +1,7 @@
 import type { Express, RequestHandler } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupEmailPasswordAuth, isAuthenticated, isAdmin, isSuperAdmin, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
+import { setupEmailPasswordAuth, isAuthenticated, isAdmin, isSuperAdmin, isReviewer, isAdminOrReviewer, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import { ObjectStorageService } from "./objectStorage";
 import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, createAuditWithAuditeursSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema, insertReviewSchema, updateReviewAuditeurSchema, updateReviewReviewerSchema } from "@shared/schema";
 import distance from "@turf/distance";
@@ -1810,13 +1810,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/reviews/:id/assign-reviewer", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const organisationId = getOrganisationId(req.currentUser);
-      const { idReviewer } = req.body;
+      const { reviewerUserId } = req.body;
       
-      if (!idReviewer) {
-        return res.status(400).json({ message: "idReviewer est requis" });
+      if (!reviewerUserId) {
+        return res.status(400).json({ message: "reviewerUserId est requis" });
       }
+
+      // Verify the reviewer exists and is in the same organisation
+      const reviewerUser = await storage.getUser(reviewerUserId);
+      if (!reviewerUser || reviewerUser.idOrganisation !== organisationId) {
+        return res.status(404).json({ message: "Reviewer non trouvé" });
+      }
+
+      if (reviewerUser.role !== "reviewer") {
+        return res.status(400).json({ message: "L'utilisateur n'est pas un reviewer" });
+      }
+
+      const reviewerName = `${reviewerUser.firstName || ''} ${reviewerUser.lastName || ''}`.trim() || reviewerUser.email;
       
-      const review = await storage.updateReview(req.params.id, { idReviewer }, organisationId);
+      const review = await storage.updateReview(req.params.id, { reviewerUserId, reviewerName }, organisationId);
       res.json(review);
     } catch (error) {
       console.error("Error assigning reviewer:", error);
@@ -1851,6 +1863,182 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching auditeur reviews:", error);
       res.status(500).json({ message: "Erreur lors de la récupération des reviews" });
+    }
+  });
+
+  // ============================================================
+  // REVIEWER ROUTES
+  // ============================================================
+
+  // Get all reviewers (Admin only)
+  app.get("/api/reviewers", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const allUsers = await storage.getAllUsers(organisationId);
+      const reviewers = allUsers.filter(u => u.role === "reviewer");
+      const sanitizedReviewers = reviewers.map(({ passwordHash, invitationToken, ...user }) => user);
+      res.json(sanitizedReviewers);
+    } catch (error) {
+      console.error("Error fetching reviewers:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create a new reviewer account (Admin only)
+  app.post("/api/reviewers", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { email, password, firstName, lastName } = req.body;
+
+      if (!email || !password) {
+        return res.status(400).json({ error: "Email et mot de passe requis" });
+      }
+
+      const passwordValidation = validatePassword(password);
+      if (!passwordValidation.valid) {
+        return res.status(400).json({ 
+          error: "Mot de passe invalide", 
+          details: passwordValidation.errors 
+        });
+      }
+
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ error: "Un utilisateur avec cet email existe déjà" });
+      }
+
+      const organisationId = getOrganisationId(req.currentUser);
+      const passwordHash = await hashPassword(password);
+
+      const newUser = await storage.upsertUser({
+        email,
+        passwordHash,
+        firstName: firstName || null,
+        lastName: lastName || null,
+        role: "reviewer",
+        statut: "actif",
+        idOrganisation: organisationId,
+      });
+
+      const { passwordHash: _, invitationToken, ...sanitizedUser } = newUser;
+      res.status(201).json(sanitizedUser);
+    } catch (error) {
+      console.error("Error creating reviewer:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update a reviewer (Admin only)
+  app.patch("/api/reviewers/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const existingUser = await storage.getUser(req.params.id);
+      
+      if (!existingUser) {
+        return res.status(404).json({ error: "Reviewer non trouvé" });
+      }
+
+      if (existingUser.idOrganisation !== organisationId || existingUser.role !== "reviewer") {
+        return res.status(403).json({ error: "Accès refusé" });
+      }
+
+      const allowedFields = ['firstName', 'lastName', 'statut'];
+      const safeUpdateData: Record<string, any> = {};
+      for (const key of allowedFields) {
+        if (req.body[key] !== undefined) {
+          safeUpdateData[key] = req.body[key];
+        }
+      }
+
+      // Handle password update
+      if (req.body.password) {
+        const passwordValidation = validatePassword(req.body.password);
+        if (!passwordValidation.valid) {
+          return res.status(400).json({ 
+            error: "Mot de passe invalide", 
+            details: passwordValidation.errors 
+          });
+        }
+        safeUpdateData.passwordHash = await hashPassword(req.body.password);
+      }
+
+      const updatedUser = await storage.updateUser(req.params.id, safeUpdateData);
+      const { passwordHash, invitationToken, ...sanitized } = updatedUser;
+      res.json(sanitized);
+    } catch (error) {
+      console.error("Error updating reviewer:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete a reviewer (Admin only)
+  app.delete("/api/reviewers/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const existingUser = await storage.getUser(req.params.id);
+      
+      if (!existingUser) {
+        return res.status(404).json({ error: "Reviewer non trouvé" });
+      }
+
+      if (existingUser.idOrganisation !== organisationId || existingUser.role !== "reviewer") {
+        return res.status(403).json({ error: "Accès refusé" });
+      }
+
+      await storage.deleteUser(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting reviewer:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get reviews assigned to the current reviewer (Reviewer only)
+  app.get("/api/reviewer/me/reviews", isAuthenticated, isReviewer, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const reviews = await storage.getReviewsByReviewerUserId(req.currentUser.id, organisationId);
+      res.json(reviews);
+    } catch (error) {
+      console.error("Error fetching reviewer's reviews:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération des reviews" });
+    }
+  });
+
+  // Reviewer submits their review comment
+  app.patch("/api/reviewer/me/reviews/:id/submit", isAuthenticated, isReviewer, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const data = updateReviewReviewerSchema.parse(req.body);
+      
+      const existingReview = await storage.getReview(req.params.id, organisationId);
+      if (!existingReview) {
+        return res.status(404).json({ message: "Review non trouvée" });
+      }
+
+      // Verify this review is assigned to this reviewer
+      if (existingReview.reviewerUserId !== req.currentUser.id) {
+        return res.status(403).json({ message: "Cette review ne vous est pas assignée" });
+      }
+      
+      const now = new Date();
+      const isReviewerLate = existingReview.dateLimiteReview 
+        ? now > new Date(existingReview.dateLimiteReview) 
+        : false;
+      
+      const reviewerName = `${req.currentUser.firstName || ''} ${req.currentUser.lastName || ''}`.trim() || req.currentUser.email;
+      
+      const updateData: any = {
+        commentaireReviewer: data.commentaireReviewer,
+        dateRealisationReview: now,
+        statutDelaiReviewer: isReviewerLate ? "hors_delai" as const : "a_temps" as const,
+        reviewerName,
+      };
+      
+      const review = await storage.updateReview(req.params.id, updateData, organisationId);
+      res.json(review);
+    } catch (error) {
+      console.error("Error submitting reviewer's review:", error);
+      res.status(500).json({ message: "Erreur lors de la soumission de la review" });
     }
   });
 
