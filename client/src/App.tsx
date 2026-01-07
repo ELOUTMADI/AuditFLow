@@ -20,6 +20,7 @@ import KilometragesPage from "@/pages/admin/kilometrages";
 import ReferencesPage from "@/pages/admin/references";
 import ReviewsPage from "@/pages/admin/reviews";
 import ReviewersPage from "@/pages/admin/reviewers";
+import ReviewerReviewsPage from "@/pages/reviewer/reviews";
 import AuditeurHomePage from "@/pages/auditeur/home";
 import AuditDetailsPage from "@/pages/auditeur/audit-details";
 import AuditExecutionPage from "@/pages/auditeur/audit-execution";
@@ -80,8 +81,18 @@ function AuditeurRoutes() {
   );
 }
 
+function ReviewerRoutes() {
+  return (
+    <Switch>
+      <Route path="/" component={ReviewerReviewsPage} />
+      <Route path="/reviewer" component={ReviewerReviewsPage} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
 function Router() {
-  const { isAuthenticated, isLoading, isAdmin } = useAuth();
+  const { isAuthenticated, isLoading, isAdmin, isReviewer } = useAuth();
 
   if (isLoading) {
     return (
@@ -104,6 +115,10 @@ function Router() {
 
   if (isAdmin) {
     return <AdminRoutes />;
+  }
+
+  if (isReviewer) {
+    return <ReviewerRoutes />;
   }
 
   return <AuditeurRoutes />;

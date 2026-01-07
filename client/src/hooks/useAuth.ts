@@ -13,5 +13,6 @@ export function useAuth() {
     isAuthenticated: !!user,
     isAdmin: user?.role === "admin" || user?.role === "super_admin",
     isAuditeur: user?.role === "auditeur",
+    isReviewer: user?.role === "reviewer",
   };
 }
