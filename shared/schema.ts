@@ -342,6 +342,7 @@ export const audits = pgTable("audits", {
   longitude: decimal("longitude", { precision: 10, scale: 7 }),
   observations: text("observations"),
   dateExecution: timestamp("date_execution"),
+  reviewerUserIds: text("reviewer_user_ids").array(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -417,12 +418,14 @@ export type Audit = typeof audits.$inferSelect;
 
 export const createAuditWithAuditeursSchema = insertAuditSchema.extend({
   idAuditeurs: z.array(z.string()).min(1, "Au moins un auditeur est requis"),
+  reviewerUserIds: z.array(z.string()).optional(),
 });
 export type CreateAuditWithAuditeurs = z.infer<typeof createAuditWithAuditeursSchema>;
 
 // Schema for updating audits - allows partial updates and nullable optional fields
 export const updateAuditWithAuditeursSchema = insertAuditSchema.partial().extend({
   idAuditeurs: z.array(z.string()).optional(),
+  reviewerUserIds: z.array(z.string()).optional(),
   // Override required fields to still be required for updates
   code: z.string().min(1),
   idOperateur: z.string(),
