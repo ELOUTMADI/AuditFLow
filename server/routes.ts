@@ -1192,6 +1192,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
               statutDelaiReviewer: "en_attente",
             };
             
+            // Auto-assign reviewer from audit's pre-selected reviewers if any
+            if (audit.reviewerUserIds && audit.reviewerUserIds.length > 0) {
+              // Assign the first pre-selected reviewer
+              reviewData.reviewerUserId = audit.reviewerUserIds[0];
+              console.log(`Reviewer auto-assigné: ${audit.reviewerUserIds[0]} pour l'audit ${auditId}`);
+            }
+            
             if (isRapportDeclareOui) {
               // Calculer le statut auditeur
               const statutDelaiAuditeur = now > dateLimiteDeclarationRapport ? "hors_delai" : "a_temps";
