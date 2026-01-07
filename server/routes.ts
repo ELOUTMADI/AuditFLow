@@ -1197,8 +1197,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const statutDelaiAuditeur = now > dateLimiteDeclarationRapport ? "hors_delai" : "a_temps";
               
               // Calculer le délai reviewer selon le type d'observation
+              // AucunNC → 30j, InobservationNCMineure → 20j, IrregulariteInfraction → 3j
               let delaiReviewerJours = 30; // Par défaut
-              if (typeObservation === "AucunNC" || typeObservation === "InobservationNCMineure") {
+              if (typeObservation === "AucunNC") {
+                delaiReviewerJours = 30;
+              } else if (typeObservation === "InobservationNCMineure") {
                 delaiReviewerJours = 20;
               } else if (typeObservation === "IrregulariteInfraction") {
                 delaiReviewerJours = 3;
@@ -1370,10 +1373,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const statutDelaiAuditeur = dateLimite && now > dateLimite ? "hors_delai" : "a_temps";
 
         // Calculer le délai reviewer selon le type d'observation
+        // AucunNC → 30j, InobservationNCMineure → 20j, IrregulariteInfraction → 3j
         let delaiReviewerJours = 30;
         const typeObs = newTypeObservation || review.typeObservation;
         if (typeObs) {
-          if (typeObs === "AucunNC" || typeObs === "InobservationNCMineure") {
+          if (typeObs === "AucunNC") {
+            delaiReviewerJours = 30;
+          } else if (typeObs === "InobservationNCMineure") {
             delaiReviewerJours = 20;
           } else if (typeObs === "IrregulariteInfraction") {
             delaiReviewerJours = 3;
@@ -1698,9 +1704,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let delaiReviewerJours = 30; // Default
       
       // Calculate reviewer deadline based on observation type
+      // AucunNC → 30j, InobservationNCMineure → 20j, IrregulariteInfraction → 3j
       if (data.typeObservation) {
         switch (data.typeObservation) {
           case "AucunNC":
+            delaiReviewerJours = 30;
+            break;
           case "InobservationNCMineure":
             delaiReviewerJours = 20;
             break;
