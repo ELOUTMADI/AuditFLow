@@ -718,45 +718,83 @@ export default function AuditsPage() {
                 control={form.control}
                 name="idAuditeurs"
                 render={({ field }) => {
-                  // Parse codes from input and convert to IDs
-                  const parseAuditeurCodes = (input: string) => {
-                    if (!input.trim() || !auditeurs) return [];
-                    const codes = input.split(/[,\s]+/).map(c => c.trim().toUpperCase()).filter(c => c);
-                    const validIds: string[] = [];
-                    codes.forEach(code => {
-                      const auditeur = auditeurs.find(a => a.code.toUpperCase() === code && a.statut === "actif");
-                      if (auditeur && !validIds.includes(auditeur.id)) {
-                        validIds.push(auditeur.id);
-                      }
-                    });
-                    return validIds;
+                  const [auditeurSearch, setAuditeurSearch] = useState("");
+                  const [showAuditeurSuggestions, setShowAuditeurSuggestions] = useState(false);
+                  
+                  const filteredAuditeurs = auditeurs?.filter(a => {
+                    const searchText = `${a.code} ${a.nom} ${a.prenom}`.toLowerCase();
+                    const isNotSelected = !(field.value || []).includes(a.id);
+                    const isActive = a.statut === "actif";
+                    return isActive && isNotSelected && searchText.includes(auditeurSearch.toLowerCase());
+                  }) || [];
+
+                  const addAuditeur = (auditeurId: string) => {
+                    const currentIds = field.value || [];
+                    if (!currentIds.includes(auditeurId)) {
+                      const newIds = [...currentIds, auditeurId];
+                      field.onChange(newIds);
+                    }
+                    setAuditeurSearch("");
+                    setShowAuditeurSuggestions(false);
                   };
 
-                  const handleInputChange = (input: string) => {
-                    setAuditeurCodesInput(input);
-                    const ids = parseAuditeurCodes(input);
-                    field.onChange(ids);
+                  const removeAuditeur = (auditeurId: string) => {
+                    const currentIds = field.value || [];
+                    const newIds = currentIds.filter(id => id !== auditeurId);
+                    field.onChange(newIds);
                   };
 
                   return (
                     <FormItem>
-                      <FormLabel>Auditeurs * (Codes séparés par virgule ou espace)</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="Ex: AUD001, AUD002 ou AUD001 AUD002"
-                          value={auditeurCodesInput}
-                          onChange={(e) => handleInputChange(e.target.value)}
-                          data-testid="input-auditeur-codes"
-                          className="font-mono"
-                        />
-                      </FormControl>
+                      <FormLabel>Auditeurs *</FormLabel>
+                      <div className="relative">
+                        <FormControl>
+                          <Input
+                            placeholder="Rechercher un auditeur..."
+                            value={auditeurSearch}
+                            onChange={(e) => {
+                              setAuditeurSearch(e.target.value);
+                              setShowAuditeurSuggestions(true);
+                            }}
+                            onFocus={() => setShowAuditeurSuggestions(true)}
+                            onBlur={() => setTimeout(() => setShowAuditeurSuggestions(false), 200)}
+                            data-testid="input-auditeur-search"
+                          />
+                        </FormControl>
+                        {showAuditeurSuggestions && auditeurSearch && filteredAuditeurs.length > 0 && (
+                          <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                            {filteredAuditeurs.map((auditeur) => (
+                              <div
+                                key={auditeur.id}
+                                className="px-3 py-2 cursor-pointer hover-elevate"
+                                onMouseDown={() => addAuditeur(auditeur.id)}
+                                data-testid={`suggestion-auditeur-${auditeur.id}`}
+                              >
+                                <span className="font-mono text-xs text-muted-foreground mr-2">{auditeur.code}</span>
+                                {auditeur.prenom} {auditeur.nom}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {showAuditeurSuggestions && auditeurSearch && filteredAuditeurs.length === 0 && (
+                          <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg p-3">
+                            <p className="text-sm text-muted-foreground">Aucun auditeur trouvé</p>
+                          </div>
+                        )}
+                      </div>
                       {field.value && field.value.length > 0 && (
                         <div className="flex gap-1 flex-wrap mt-2">
                           {field.value.map((id) => {
                             const auditeur = auditeurs?.find((a) => a.id === id);
                             return auditeur ? (
-                              <Badge key={id} variant="secondary" className="text-xs font-mono">
-                                {auditeur.code}
+                              <Badge 
+                                key={id} 
+                                variant="secondary" 
+                                className="text-xs font-mono cursor-pointer gap-1"
+                                onClick={() => removeAuditeur(id)}
+                              >
+                                {auditeur.code} - {auditeur.prenom} {auditeur.nom}
+                                <X className="w-3 h-3" />
                               </Badge>
                             ) : null;
                           })}
@@ -1084,45 +1122,83 @@ export default function AuditsPage() {
                   control={editForm.control}
                   name="idAuditeurs"
                   render={({ field }) => {
-                    // Parse codes from input and convert to IDs
-                    const parseAuditeurCodes = (input: string) => {
-                      if (!input.trim() || !auditeurs) return [];
-                      const codes = input.split(/[,\s]+/).map(c => c.trim().toUpperCase()).filter(c => c);
-                      const validIds: string[] = [];
-                      codes.forEach(code => {
-                        const auditeur = auditeurs.find(a => a.code.toUpperCase() === code && a.statut === "actif");
-                        if (auditeur && !validIds.includes(auditeur.id)) {
-                          validIds.push(auditeur.id);
-                        }
-                      });
-                      return validIds;
+                    const [editAuditeurSearch, setEditAuditeurSearch] = useState("");
+                    const [editShowAuditeurSuggestions, setEditShowAuditeurSuggestions] = useState(false);
+                    
+                    const filteredAuditeurs = auditeurs?.filter(a => {
+                      const searchText = `${a.code} ${a.nom} ${a.prenom}`.toLowerCase();
+                      const isNotSelected = !(field.value || []).includes(a.id);
+                      const isActive = a.statut === "actif";
+                      return isActive && isNotSelected && searchText.includes(editAuditeurSearch.toLowerCase());
+                    }) || [];
+
+                    const addAuditeur = (auditeurId: string) => {
+                      const currentIds = field.value || [];
+                      if (!currentIds.includes(auditeurId)) {
+                        const newIds = [...currentIds, auditeurId];
+                        field.onChange(newIds);
+                      }
+                      setEditAuditeurSearch("");
+                      setEditShowAuditeurSuggestions(false);
                     };
 
-                    const handleInputChange = (input: string) => {
-                      setEditAuditeurCodesInput(input);
-                      const ids = parseAuditeurCodes(input);
-                      field.onChange(ids);
+                    const removeAuditeur = (auditeurId: string) => {
+                      const currentIds = field.value || [];
+                      const newIds = currentIds.filter(id => id !== auditeurId);
+                      field.onChange(newIds);
                     };
 
                     return (
                       <FormItem>
-                        <FormLabel>Auditeurs * (Codes séparés par virgule ou espace)</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Ex: AUD001, AUD002 ou AUD001 AUD002"
-                            value={editAuditeurCodesInput}
-                            onChange={(e) => handleInputChange(e.target.value)}
-                            data-testid="input-edit-auditeur-codes"
-                            className="font-mono"
-                          />
-                        </FormControl>
+                        <FormLabel>Auditeurs *</FormLabel>
+                        <div className="relative">
+                          <FormControl>
+                            <Input
+                              placeholder="Rechercher un auditeur..."
+                              value={editAuditeurSearch}
+                              onChange={(e) => {
+                                setEditAuditeurSearch(e.target.value);
+                                setEditShowAuditeurSuggestions(true);
+                              }}
+                              onFocus={() => setEditShowAuditeurSuggestions(true)}
+                              onBlur={() => setTimeout(() => setEditShowAuditeurSuggestions(false), 200)}
+                              data-testid="input-edit-auditeur-search"
+                            />
+                          </FormControl>
+                          {editShowAuditeurSuggestions && editAuditeurSearch && filteredAuditeurs.length > 0 && (
+                            <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                              {filteredAuditeurs.map((auditeur) => (
+                                <div
+                                  key={auditeur.id}
+                                  className="px-3 py-2 cursor-pointer hover-elevate"
+                                  onMouseDown={() => addAuditeur(auditeur.id)}
+                                  data-testid={`suggestion-edit-auditeur-${auditeur.id}`}
+                                >
+                                  <span className="font-mono text-xs text-muted-foreground mr-2">{auditeur.code}</span>
+                                  {auditeur.prenom} {auditeur.nom}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {editShowAuditeurSuggestions && editAuditeurSearch && filteredAuditeurs.length === 0 && (
+                            <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg p-3">
+                              <p className="text-sm text-muted-foreground">Aucun auditeur trouvé</p>
+                            </div>
+                          )}
+                        </div>
                         {Array.isArray(field.value) && field.value.length > 0 && (
                           <div className="flex gap-1 flex-wrap mt-2">
                             {field.value.map((id) => {
                               const auditeur = auditeurs?.find((a) => a.id === id);
                               return auditeur ? (
-                                <Badge key={id} variant="secondary" className="text-xs font-mono">
-                                  {auditeur.code}
+                                <Badge 
+                                  key={id} 
+                                  variant="secondary" 
+                                  className="text-xs font-mono cursor-pointer gap-1"
+                                  onClick={() => removeAuditeur(id)}
+                                >
+                                  {auditeur.code} - {auditeur.prenom} {auditeur.nom}
+                                  <X className="w-3 h-3" />
                                 </Badge>
                               ) : null;
                             })}
