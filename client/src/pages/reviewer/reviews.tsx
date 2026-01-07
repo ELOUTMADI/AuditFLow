@@ -96,6 +96,38 @@ const getTypeObservationBadge = (type: string | null | undefined) => {
   return <Badge className={config.className}>{config.label}</Badge>;
 };
 
+const getReportStatusBadge = (review: { rapportDeclare: string | null; statutDelaiAuditeur: string | null }) => {
+  const statusConfig = {
+    en_cours: { 
+      label: "En cours", 
+      className: "bg-blue-500/10 text-blue-600 hover:bg-blue-500/20" 
+    },
+    a_temps: { 
+      label: "À temps", 
+      className: "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20" 
+    },
+    hors_delai: { 
+      label: "Hors délai", 
+      className: "bg-red-500/10 text-red-600 hover:bg-red-500/20" 
+    },
+    non_soumis: { 
+      label: "Non soumis", 
+      className: "bg-orange-500/10 text-orange-600 hover:bg-orange-500/20" 
+    },
+  };
+
+  if (review.rapportDeclare === "non") {
+    const config = statusConfig.non_soumis;
+    return <Badge className={config.className}>{config.label}</Badge>;
+  }
+  if (review.rapportDeclare === "oui") {
+    const config = statusConfig[review.statutDelaiAuditeur as keyof typeof statusConfig] || statusConfig.en_cours;
+    return <Badge className={config.className}>{config.label}</Badge>;
+  }
+  const config = statusConfig[review.statutDelaiAuditeur as keyof typeof statusConfig] || statusConfig.en_cours;
+  return <Badge className={config.className}>{config.label}</Badge>;
+};
+
 export default function ReviewerReviewsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
@@ -257,21 +289,26 @@ export default function ReviewerReviewsPage() {
                     <TableHead>Opérateur</TableHead>
                     <TableHead>Auditeur</TableHead>
                     <TableHead>Type</TableHead>
-                    <TableHead>Délai</TableHead>
-                    <TableHead>Statut</TableHead>
+                    <TableHead>Fin audit</TableHead>
+                    <TableHead>Délai rapport</TableHead>
+                    <TableHead>Date décl.</TableHead>
+                    <TableHead>Statut rapport</TableHead>
+                    <TableHead>Délai review</TableHead>
+                    <TableHead>Statut review</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredReviews?.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                         Aucune review assignée
                       </TableCell>
                     </TableRow>
                   ) : (
                     filteredReviews?.map((review) => {
-                      const remaining = getRemainingDays(review.dateLimiteReview);
+                      const auditeurRemaining = getRemainingDays(review.dateLimiteDeclarationRapport);
+                      const reviewerRemaining = getRemainingDays(review.dateLimiteReview);
                       
                       return (
                         <TableRow key={review.id} data-testid={`row-review-${review.id}`}>
@@ -298,11 +335,44 @@ export default function ReviewerReviewsPage() {
                             {getTypeObservationBadge(review.typeObservation)}
                           </TableCell>
                           <TableCell>
-                            {review.statutDelaiReviewer === "en_cours" && remaining ? (
-                              <span className={`text-sm font-medium ${remaining.isLate ? "text-red-600" : "text-blue-600"}`}>
-                                {remaining.isLate 
-                                  ? `-${remaining.value}j` 
-                                  : `${remaining.value}j restants`
+                            <span className="text-sm text-muted-foreground">
+                              {review.dateFinAudit 
+                                ? format(new Date(review.dateFinAudit), "dd/MM/yyyy", { locale: fr })
+                                : "-"
+                              }
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {review.statutDelaiAuditeur === "en_cours" && auditeurRemaining ? (
+                              <span className={`text-sm font-medium ${auditeurRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
+                                {auditeurRemaining.isLate 
+                                  ? `-${auditeurRemaining.value}j` 
+                                  : `${auditeurRemaining.value}j restants`
+                                }
+                              </span>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">
+                                {review.delaiAuditeurJours}j
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-sm text-muted-foreground">
+                              {review.dateDeclarationRapport 
+                                ? format(new Date(review.dateDeclarationRapport), "dd/MM/yyyy", { locale: fr })
+                                : "-"
+                              }
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {getReportStatusBadge(review)}
+                          </TableCell>
+                          <TableCell>
+                            {review.statutDelaiReviewer === "en_cours" && reviewerRemaining ? (
+                              <span className={`text-sm font-medium ${reviewerRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
+                                {reviewerRemaining.isLate 
+                                  ? `-${reviewerRemaining.value}j` 
+                                  : `${reviewerRemaining.value}j restants`
                                 }
                               </span>
                             ) : (
