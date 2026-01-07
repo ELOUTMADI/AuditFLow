@@ -1270,9 +1270,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const organisationId = getOrganisationId(req.currentUser);
       
-      const review = await storage.getReviewByAudit(auditId, organisationId);
+      // Vérifier que l'audit existe et que l'auditeur y est assigné
+      const audit = await storage.getAudit(auditId, organisationId);
+      if (!audit) {
+        return res.status(404).json({ error: "Audit non trouvé" });
+      }
+
+      // Vérifier que l'auditeur est assigné à cet audit
+      const auditAssignment = await storage.getAuditeursByAudit(auditId);
+      const isAssigned = auditAssignment?.some((a: any) => a.id === auditeur.id);
+      if (!isAssigned) {
+        return res.status(403).json({ error: "Accès non autorisé à cet audit" });
+      }
+
+      let review = await storage.getReviewByAudit(auditId, organisationId);
+      
+      // Si pas de review mais audit terminé, créer une review
+      if (!review && audit.dateExecution) {
+        const now = new Date();
+        const dateExecution = new Date(audit.dateExecution);
+        
+        // Calculer le délai selon le type d'observation fourni ou par défaut
+        let delaiAuditeurJours = 30;
+        if (newTypeObservation) {
+          if (newTypeObservation === "NC") {
+            delaiAuditeurJours = 30;
+          } else if (newTypeObservation === "Inobservation") {
+            delaiAuditeurJours = 20;
+          } else if (newTypeObservation === "Irregularite" || newTypeObservation === "Infraction") {
+            delaiAuditeurJours = 4;
+          }
+        }
+
+        const dateLimiteDeclaration = new Date(dateExecution);
+        dateLimiteDeclaration.setDate(dateLimiteDeclaration.getDate() + delaiAuditeurJours);
+
+        // Créer la review
+        review = await storage.createReview({
+          idAudit: auditId,
+          idAuditeur: auditeur.id,
+          idOrganisation: organisationId,
+          dateFinAudit: dateExecution,
+          typeObservation: newTypeObservation || "NC",
+          rapportDeclare: "non",
+          delaiAuditeurJours,
+          dateLimiteDeclarationRapport: dateLimiteDeclaration,
+          statutDelaiAuditeur: "en_cours",
+          statutDelaiReviewer: "en_attente",
+        });
+      }
+
       if (!review) {
-        return res.status(404).json({ error: "Review non trouvée" });
+        return res.status(404).json({ error: "Review non trouvée et audit non terminé" });
       }
 
       // Vérifier que l'auditeur est assigné à cette review
@@ -1305,7 +1354,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updateData.delaiAuditeurJours = delaiAuditeurJours;
         
         // Recalculer la date limite basée sur la date d'exécution de l'audit
-        const audit = await storage.getAudit(auditId, organisationId);
         if (audit?.dateExecution) {
           const dateExecution = new Date(audit.dateExecution);
           const nouvelleDateLimite = new Date(dateExecution);
