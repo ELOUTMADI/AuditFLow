@@ -167,6 +167,30 @@ type AuditWithDetails = Audit & {
   auditeurs?: Auditeur[];
 };
 
+type UnifiedRow = {
+  id: string;
+  phase: "pending_audit" | "review";
+  auditCode: string | null;
+  operateurName: string | null;
+  operateurId: string | null;
+  auditeurName: string | null;
+  auditeurId: string | null;
+  typeObservation: string | null;
+  dateExecution: Date | string | null;
+  dateLimiteRapport: Date | string | null;
+  dateDeclaration: Date | string | null;
+  statutRapport: string | null;
+  dateLimiteReview: Date | string | null;
+  statutReview: string | null;
+  reviewerName: string | null;
+  reviewerUserId: string | null;
+  reviewerUserIds: string[] | null;
+  commentaireReviewer: string | null;
+  rapportDeclare: string | null;
+  review?: ReviewWithDetails;
+  audit?: AuditWithDetails;
+};
+
 export default function ReviewsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterAuditeur, setFilterAuditeur] = useState<string>("all");
@@ -204,12 +228,75 @@ export default function ReviewsPage() {
     queryKey: ["/api/audits"],
   });
 
-  const pendingAudits = audits?.filter(audit => {
-    const hasReviewerAssigned = audit.reviewerUserIds && audit.reviewerUserIds.length > 0;
-    const hasReview = reviews?.some(r => r.idAudit === audit.id);
-    const isNotExecuted = !audit.dateExecution;
-    return hasReviewerAssigned && !hasReview && isNotExecuted;
-  }) || [];
+  const unifiedRows: UnifiedRow[] = (() => {
+    const rows: UnifiedRow[] = [];
+    
+    // Ajouter les audits en attente d'exécution (avec reviewer assigné mais pas encore exécutés)
+    audits?.forEach(audit => {
+      const hasReviewerAssigned = audit.reviewerUserIds && audit.reviewerUserIds.length > 0;
+      const hasReview = reviews?.some(r => r.idAudit === audit.id);
+      const isNotExecuted = !audit.dateExecution;
+      
+      if (hasReviewerAssigned && !hasReview && isNotExecuted) {
+        const assignedReviewers = reviewerUsers?.filter(r => 
+          audit.reviewerUserIds?.includes(r.id)
+        ) || [];
+        const reviewerNames = assignedReviewers.map(r => `${r.firstName} ${r.lastName}`).join(", ");
+        const primaryAuditeur = audit.auditeurs?.[0];
+        
+        rows.push({
+          id: `pending-${audit.id}`,
+          phase: "pending_audit",
+          auditCode: audit.code,
+          operateurName: audit.operateur?.nomOperateur || null,
+          operateurId: audit.operateur?.id || null,
+          auditeurName: primaryAuditeur ? `${primaryAuditeur.prenom} ${primaryAuditeur.nom}` : null,
+          auditeurId: primaryAuditeur?.id || null,
+          typeObservation: null,
+          dateExecution: null,
+          dateLimiteRapport: null,
+          dateDeclaration: null,
+          statutRapport: null,
+          dateLimiteReview: null,
+          statutReview: null,
+          reviewerName: reviewerNames || null,
+          reviewerUserId: null,
+          reviewerUserIds: audit.reviewerUserIds || null,
+          commentaireReviewer: null,
+          rapportDeclare: null,
+          audit: audit,
+        });
+      }
+    });
+    
+    // Ajouter les reviews existantes
+    reviews?.forEach(review => {
+      rows.push({
+        id: review.id,
+        phase: "review",
+        auditCode: review.audit?.code || null,
+        operateurName: review.operateur?.nomOperateur || null,
+        operateurId: review.operateur?.id || null,
+        auditeurName: review.auditeur ? `${review.auditeur.prenom} ${review.auditeur.nom}` : null,
+        auditeurId: review.idAuditeur,
+        typeObservation: review.typeObservation,
+        dateExecution: review.dateFinAudit,
+        dateLimiteRapport: review.dateLimiteDeclarationRapport,
+        dateDeclaration: review.dateDeclarationRapport,
+        statutRapport: review.statutDelaiAuditeur,
+        dateLimiteReview: review.dateLimiteReview,
+        statutReview: review.statutDelaiReviewer,
+        reviewerName: review.reviewerName || (review.reviewer ? `${review.reviewer.prenom} ${review.reviewer.nom}` : null),
+        reviewerUserId: review.reviewerUserId,
+        reviewerUserIds: null,
+        commentaireReviewer: review.commentaireReviewer,
+        rapportDeclare: review.rapportDeclare,
+        review: review,
+      });
+    });
+    
+    return rows;
+  })();
 
   const uniqueReviewers = reviews?.reduce((acc, r) => {
     if (r.reviewerName && !acc.find(x => x.name === r.reviewerName)) {
@@ -283,34 +370,36 @@ export default function ReviewsPage() {
     }
   };
 
-  const filteredReviews = reviews?.filter((review) => {
+  const filteredRows = unifiedRows.filter((row) => {
     const searchLower = searchTerm.toLowerCase();
     const matchesSearch = !searchTerm || 
-      (review.audit?.code ?? "").toLowerCase().includes(searchLower) ||
-      (review.auditeur?.nom ?? "").toLowerCase().includes(searchLower) ||
-      (review.auditeur?.prenom ?? "").toLowerCase().includes(searchLower) ||
-      (review.operateur?.nomOperateur ?? "").toLowerCase().includes(searchLower);
+      (row.auditCode ?? "").toLowerCase().includes(searchLower) ||
+      (row.auditeurName ?? "").toLowerCase().includes(searchLower) ||
+      (row.operateurName ?? "").toLowerCase().includes(searchLower) ||
+      (row.reviewerName ?? "").toLowerCase().includes(searchLower);
     
-    const matchesAuditeur = filterAuditeur === "all" || review.idAuditeur === filterAuditeur;
+    const matchesAuditeur = filterAuditeur === "all" || row.auditeurId === filterAuditeur;
     
-    const matchesOperateur = filterOperateur === "all" || review.operateur?.id === filterOperateur;
+    const matchesOperateur = filterOperateur === "all" || row.operateurId === filterOperateur;
     
     const matchesReviewer = filterReviewer === "all" || 
-      review.reviewerName === filterReviewer ||
-      review.reviewerUserId === filterReviewer;
+      row.reviewerName?.includes(filterReviewer) ||
+      row.reviewerUserId === filterReviewer ||
+      row.reviewerUserIds?.includes(filterReviewer);
     
-    const matchesStatut = filterStatut === "all" || 
-      (filterStatut === "rapports_hors_delai" && review.statutDelaiAuditeur === "hors_delai") ||
-      (filterStatut === "rapports_a_temps" && review.statutDelaiAuditeur === "a_temps") ||
-      (filterStatut === "reviews_hors_delai" && review.statutDelaiReviewer === "hors_delai") ||
-      (filterStatut === "reviews_a_temps" && review.statutDelaiReviewer === "a_temps") ||
-      (filterStatut === "en_cours" && (review.statutDelaiAuditeur === "en_cours" || review.statutDelaiReviewer === "en_cours"));
+    const matchesStatut = filterStatut === "all" ||
+      (filterStatut === "en_attente_execution" && row.phase === "pending_audit") || 
+      (filterStatut === "rapports_hors_delai" && row.statutRapport === "hors_delai") ||
+      (filterStatut === "rapports_a_temps" && row.statutRapport === "a_temps") ||
+      (filterStatut === "reviews_hors_delai" && row.statutReview === "hors_delai") ||
+      (filterStatut === "reviews_a_temps" && row.statutReview === "a_temps") ||
+      (filterStatut === "en_cours" && (row.statutRapport === "en_cours" || row.statutReview === "en_cours"));
 
     return matchesSearch && matchesAuditeur && matchesOperateur && matchesReviewer && matchesStatut;
   });
 
   const handleExportCSV = () => {
-    if (!filteredReviews || filteredReviews.length === 0) {
+    if (filteredRows.length === 0) {
       toast({
         title: "Aucune donnée",
         description: "Aucune donnée à exporter.",
@@ -322,22 +411,24 @@ export default function ReviewsPage() {
     const auditeurStats: Record<string, { total: number; horsDelai: number; aTemps: number }> = {};
     const reviewerStats: Record<string, { total: number; horsDelai: number; aTemps: number }> = {};
 
-    filteredReviews.forEach((r) => {
-      const auditeurName = r.auditeur ? `${r.auditeur.prenom} ${r.auditeur.nom}` : "Inconnu";
+    filteredRows.forEach((row) => {
+      if (row.phase !== "review") return;
+      
+      const auditeurName = row.auditeurName || "Inconnu";
       if (!auditeurStats[auditeurName]) {
         auditeurStats[auditeurName] = { total: 0, horsDelai: 0, aTemps: 0 };
       }
       auditeurStats[auditeurName].total++;
-      if (r.statutDelaiAuditeur === "hors_delai") auditeurStats[auditeurName].horsDelai++;
-      if (r.statutDelaiAuditeur === "a_temps") auditeurStats[auditeurName].aTemps++;
+      if (row.statutRapport === "hors_delai") auditeurStats[auditeurName].horsDelai++;
+      if (row.statutRapport === "a_temps") auditeurStats[auditeurName].aTemps++;
 
-      if (r.reviewerName && r.statutDelaiReviewer !== "en_cours" && r.statutDelaiReviewer !== "en_attente") {
-        if (!reviewerStats[r.reviewerName]) {
-          reviewerStats[r.reviewerName] = { total: 0, horsDelai: 0, aTemps: 0 };
+      if (row.reviewerName && row.statutReview !== "en_cours" && row.statutReview !== "en_attente") {
+        if (!reviewerStats[row.reviewerName]) {
+          reviewerStats[row.reviewerName] = { total: 0, horsDelai: 0, aTemps: 0 };
         }
-        reviewerStats[r.reviewerName].total++;
-        if (r.statutDelaiReviewer === "hors_delai") reviewerStats[r.reviewerName].horsDelai++;
-        if (r.statutDelaiReviewer === "a_temps") reviewerStats[r.reviewerName].aTemps++;
+        reviewerStats[row.reviewerName].total++;
+        if (row.statutReview === "hors_delai") reviewerStats[row.reviewerName].horsDelai++;
+        if (row.statutReview === "a_temps") reviewerStats[row.reviewerName].aTemps++;
       }
     });
 
@@ -366,16 +457,15 @@ export default function ReviewsPage() {
       });
 
     csvContent += "\n=== DÉTAIL DES REVIEWS ===\n";
-    csvContent += "Code Audit;Opérateur;Auditeur;Type Observation;Date Fin Audit;Délai Auditeur;Statut Rapport;Date Déclaration;Délai Reviewer;Statut Review;Reviewer;Date Review\n";
-    filteredReviews.forEach((r) => {
-      const auditeurName = r.auditeur ? `${r.auditeur.prenom} ${r.auditeur.nom}` : "-";
-      const dateFinAudit = r.dateFinAudit ? format(new Date(r.dateFinAudit), "dd/MM/yyyy", { locale: fr }) : "-";
-      const dateDeclaration = r.dateDeclarationRapport ? format(new Date(r.dateDeclarationRapport), "dd/MM/yyyy", { locale: fr }) : "-";
-      const dateReview = r.dateRealisationReview ? format(new Date(r.dateRealisationReview), "dd/MM/yyyy", { locale: fr }) : "-";
-      const statutRapport = r.statutDelaiAuditeur === "a_temps" ? "À temps" : r.statutDelaiAuditeur === "hors_delai" ? "Hors délai" : "En cours";
-      const statutReview = r.statutDelaiReviewer === "a_temps" ? "À temps" : r.statutDelaiReviewer === "hors_delai" ? "Hors délai" : r.statutDelaiReviewer === "en_cours" ? "En cours" : "En attente";
+    csvContent += "Phase;Code Audit;Opérateur;Auditeur;Type Observation;Date Fin Audit;Statut Rapport;Date Déclaration;Statut Review;Reviewer\n";
+    filteredRows.forEach((row) => {
+      const phaseLabel = row.phase === "pending_audit" ? "En attente" : "Review";
+      const dateFinAudit = row.dateExecution ? format(new Date(row.dateExecution), "dd/MM/yyyy", { locale: fr }) : "-";
+      const dateDeclaration = row.dateDeclaration ? format(new Date(row.dateDeclaration), "dd/MM/yyyy", { locale: fr }) : "-";
+      const statutRapport = row.statutRapport === "a_temps" ? "À temps" : row.statutRapport === "hors_delai" ? "Hors délai" : row.phase === "pending_audit" ? "-" : "En cours";
+      const statutReview = row.statutReview === "a_temps" ? "À temps" : row.statutReview === "hors_delai" ? "Hors délai" : row.statutReview === "en_cours" ? "En cours" : row.phase === "pending_audit" ? "-" : "En attente";
       
-      csvContent += `${r.audit?.code || "-"};${r.operateur?.nomOperateur || "-"};${auditeurName};${r.typeObservation || "-"};${dateFinAudit};${r.delaiAuditeurJours}j;${statutRapport};${dateDeclaration};${r.delaiReviewerJours != null ? `${r.delaiReviewerJours}j` : "-"};${statutReview};${r.reviewerName || "-"};${dateReview}\n`;
+      csvContent += `${phaseLabel};${row.auditCode || "-"};${row.operateurName || "-"};${row.auditeurName || "-"};${row.typeObservation || "-"};${dateFinAudit};${statutRapport};${dateDeclaration};${statutReview};${row.reviewerName || "-"}\n`;
     });
 
     const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
@@ -706,77 +796,6 @@ export default function ReviewsPage() {
         </CardContent>
       </Card>
 
-      {pendingAudits.length > 0 && (
-        <Card className="border-purple-500/50">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-purple-600">
-              <CalendarClock className="w-5 h-5" />
-              Audits en attente d'exécution ({pendingAudits.length})
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Audits avec reviewer assigné, en attente d'exécution par l'auditeur
-            </p>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Code</TableHead>
-                  <TableHead>Opérateur</TableHead>
-                  <TableHead>Site</TableHead>
-                  <TableHead>Date prévue</TableHead>
-                  <TableHead>Reviewer(s) assigné(s)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pendingAudits.map((audit) => {
-                  const assignedReviewers = reviewerUsers?.filter(r => 
-                    audit.reviewerUserIds?.includes(r.id)
-                  ) || [];
-                  
-                  return (
-                    <TableRow key={audit.id} data-testid={`row-pending-audit-${audit.id}`}>
-                      <TableCell>
-                        <span className="font-mono text-sm">{audit.code}</span>
-                      </TableCell>
-                      <TableCell>
-                        <span className="truncate max-w-[150px]">
-                          {audit.operateur?.nomOperateur || "-"}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-sm">{audit.nomSite || "-"}</span>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-sm">
-                          {audit.dateAudit 
-                            ? format(new Date(audit.dateAudit), "dd/MM/yyyy", { locale: fr })
-                            : "-"
-                          }
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {assignedReviewers.length > 0 ? (
-                            assignedReviewers.map((r) => (
-                              <Badge key={r.id} variant="outline" className="text-xs">
-                                {r.firstName} {r.lastName}
-                              </Badge>
-                            ))
-                          ) : (
-                            <span className="text-muted-foreground text-sm">-</span>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
-
       <Card>
         <CardHeader>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -837,12 +856,13 @@ export default function ReviewsPage() {
               </Select>
 
               <Select value={filterStatut} onValueChange={setFilterStatut}>
-                <SelectTrigger className="w-[180px]" data-testid="select-filter-statut">
+                <SelectTrigger className="w-[200px]" data-testid="select-filter-statut">
                   <Filter className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Statut" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous les statuts</SelectItem>
+                  <SelectItem value="en_attente_execution">En attente d'exécution</SelectItem>
                   <SelectItem value="en_cours">En cours</SelectItem>
                   <SelectItem value="rapports_a_temps">Rapports à temps</SelectItem>
                   <SelectItem value="rapports_hors_delai">Rapports hors délai</SelectItem>
@@ -864,13 +884,13 @@ export default function ReviewsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Phase</TableHead>
                   <TableHead>Audit</TableHead>
                   <TableHead>Opérateur</TableHead>
                   <TableHead>Auditeur</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Fin audit</TableHead>
                   <TableHead>Délai rapport</TableHead>
-                  <TableHead>Date décl.</TableHead>
                   <TableHead>Statut rapport</TableHead>
                   <TableHead>Délai review</TableHead>
                   <TableHead>Statut review</TableHead>
@@ -879,51 +899,71 @@ export default function ReviewsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredReviews?.length === 0 ? (
+                {filteredRows.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
-                      Aucune review trouvée
+                      Aucune entrée trouvée
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredReviews?.map((review) => {
-                    const auditeurRemaining = getRemainingDays(review.dateLimiteDeclarationRapport);
-                    const reviewerRemaining = getRemainingDays(review.dateLimiteReview);
+                  filteredRows.map((row) => {
+                    const auditeurRemaining = getRemainingDays(row.dateLimiteRapport);
+                    const reviewerRemaining = getRemainingDays(row.dateLimiteReview);
+                    const isPending = row.phase === "pending_audit";
                     
                     return (
-                      <TableRow key={review.id} data-testid={`row-review-${review.id}`}>
+                      <TableRow 
+                        key={row.id} 
+                        data-testid={`row-${row.phase}-${row.id}`}
+                        className={isPending ? "bg-purple-50/50 dark:bg-purple-950/20" : ""}
+                      >
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            <FileText className="w-4 h-4 text-muted-foreground" />
-                            <span className="font-mono text-sm">{review.audit?.code || "-"}</span>
-                          </div>
+                          {isPending ? (
+                            <Badge className="bg-purple-500/10 text-purple-600">
+                              <CalendarClock className="w-3 h-3 mr-1" />
+                              En attente
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-blue-500/10 text-blue-600">
+                              <FileText className="w-3 h-3 mr-1" />
+                              Review
+                            </Badge>
+                          )}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            <Building2 className="w-4 h-4 text-muted-foreground" />
-                            <span className="truncate max-w-[150px]">
-                              {review.operateur?.nomOperateur || "-"}
-                            </span>
+                            <span className="font-mono text-sm">{row.auditCode || "-"}</span>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <span className="text-sm">
-                            {review.auditeur ? `${review.auditeur.prenom} ${review.auditeur.nom}` : "-"}
+                          <span className="truncate max-w-[150px]">
+                            {row.operateurName || "-"}
                           </span>
                         </TableCell>
                         <TableCell>
-                          {getTypeObservationBadge(review.typeObservation)}
+                          <span className="text-sm">
+                            {row.auditeurName || "-"}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          {isPending ? (
+                            <span className="text-muted-foreground">-</span>
+                          ) : (
+                            getTypeObservationBadge(row.typeObservation)
+                          )}
                         </TableCell>
                         <TableCell>
                           <span className="text-sm text-muted-foreground">
-                            {review.dateFinAudit 
-                              ? format(new Date(review.dateFinAudit), "dd/MM/yyyy", { locale: fr })
+                            {row.dateExecution 
+                              ? format(new Date(row.dateExecution), "dd/MM/yyyy", { locale: fr })
                               : "-"
                             }
                           </span>
                         </TableCell>
                         <TableCell>
-                          {review.statutDelaiAuditeur === "en_cours" && auditeurRemaining ? (
+                          {isPending ? (
+                            <span className="text-muted-foreground">-</span>
+                          ) : row.statutRapport === "en_cours" && auditeurRemaining ? (
                             <span className={`text-sm font-medium ${auditeurRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
                               {auditeurRemaining.isLate 
                                 ? `-${auditeurRemaining.value}j` 
@@ -932,23 +972,23 @@ export default function ReviewsPage() {
                             </span>
                           ) : (
                             <span className="text-sm text-muted-foreground">
-                              {review.delaiAuditeurJours}j
+                              {row.review?.delaiAuditeurJours ? `${row.review.delaiAuditeurJours}j` : "-"}
                             </span>
                           )}
                         </TableCell>
                         <TableCell>
-                          <span className="text-sm text-muted-foreground">
-                            {review.dateDeclarationRapport 
-                              ? format(new Date(review.dateDeclarationRapport), "dd/MM/yyyy", { locale: fr })
-                              : "-"
-                            }
-                          </span>
+                          {isPending ? (
+                            <span className="text-muted-foreground">-</span>
+                          ) : row.review ? (
+                            getReportStatusBadge(row.review)
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
                         </TableCell>
                         <TableCell>
-                          {getReportStatusBadge(review)}
-                        </TableCell>
-                        <TableCell>
-                          {review.statutDelaiReviewer === "en_cours" && reviewerRemaining ? (
+                          {isPending ? (
+                            <span className="text-muted-foreground">-</span>
+                          ) : row.statutReview === "en_cours" && reviewerRemaining ? (
                             <span className={`text-sm font-medium ${reviewerRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
                               {reviewerRemaining.isLate 
                                 ? `-${reviewerRemaining.value}j` 
@@ -957,64 +997,67 @@ export default function ReviewsPage() {
                             </span>
                           ) : (
                             <span className="text-sm text-muted-foreground">
-                              {review.delaiReviewerJours ? `${review.delaiReviewerJours}j` : "-"}
+                              {row.review?.delaiReviewerJours ? `${row.review.delaiReviewerJours}j` : "-"}
                             </span>
                           )}
                         </TableCell>
                         <TableCell>
-                          {getStatusBadge(review.statutDelaiReviewer, "reviewer")}
+                          {isPending ? (
+                            <span className="text-muted-foreground">-</span>
+                          ) : (
+                            getStatusBadge(row.statutReview, "reviewer")
+                          )}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            {review.reviewerName ? (
-                              <span className="text-sm">{review.reviewerName}</span>
-                            ) : review.reviewer ? (
-                              <span className="text-sm">
-                                {review.reviewer.prenom} {review.reviewer.nom}
-                              </span>
-                            ) : review.commentaireReviewer ? (
-                              <span className="text-sm text-muted-foreground italic">
-                                Non identifié
-                              </span>
+                            {row.reviewerName ? (
+                              <span className="text-sm">{row.reviewerName}</span>
                             ) : (
                               <span className="text-sm text-muted-foreground">-</span>
                             )}
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => handleOpenAssignDialog(review.id, review.reviewerUserId)}
-                              data-testid={`button-assign-reviewer-${review.id}`}
-                              title={review.reviewerUserId ? "Changer le reviewer" : "Assigner un reviewer"}
-                            >
-                              <UserCheck className="w-4 h-4 text-muted-foreground" />
-                            </Button>
+                            {!isPending && row.review && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => handleOpenAssignDialog(row.review!.id, row.reviewerUserId)}
+                                data-testid={`button-assign-reviewer-${row.id}`}
+                                title={row.reviewerUserId ? "Changer le reviewer" : "Assigner un reviewer"}
+                              >
+                                <UserCheck className="w-4 h-4 text-muted-foreground" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell>
-                          {review.rapportDeclare === "oui" && review.statutDelaiReviewer === "en_cours" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleOpenReviewDialog(review.id)}
-                              data-testid={`button-submit-review-${review.id}`}
-                            >
-                              <MessageSquare className="w-4 h-4 mr-1" />
-                              Reviewer
-                            </Button>
-                          )}
-                          {review.commentaireReviewer && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setSelectedReviewId(review.id);
-                                setReviewComment(review.commentaireReviewer || "");
-                                setIsReviewDialogOpen(true);
-                              }}
-                              data-testid={`button-view-review-${review.id}`}
-                            >
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                            </Button>
+                          {!isPending && row.review && (
+                            <>
+                              {(row.rapportDeclare === "oui" && row.statutReview === "en_cours") || 
+                               row.statutReview === "en_attente" ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleOpenReviewDialog(row.review!.id)}
+                                  data-testid={`button-submit-review-${row.id}`}
+                                >
+                                  <MessageSquare className="w-4 h-4 mr-1" />
+                                  Reviewer
+                                </Button>
+                              ) : null}
+                              {row.commentaireReviewer && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setSelectedReviewId(row.review!.id);
+                                    setReviewComment(row.commentaireReviewer || "");
+                                    setIsReviewDialogOpen(true);
+                                  }}
+                                  data-testid={`button-view-review-${row.id}`}
+                                >
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                </Button>
+                              )}
+                            </>
                           )}
                         </TableCell>
                       </TableRow>
