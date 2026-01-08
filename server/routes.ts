@@ -2023,6 +2023,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get audits assigned to the current reviewer (Reviewer only)
+  app.get("/api/reviewer/me/audits", isAuthenticated, isReviewer, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const audits = await storage.getAuditsByReviewerUserId(req.currentUser.id, organisationId);
+      res.json(audits);
+    } catch (error) {
+      console.error("Error fetching reviewer's audits:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération des audits" });
+    }
+  });
+
   // Get reviews assigned to the current reviewer (Reviewer only)
   app.get("/api/reviewer/me/reviews", isAuthenticated, isReviewer, async (req: any, res) => {
     try {

@@ -11,6 +11,7 @@ import {
   Building2,
   MessageSquare,
   LogOut,
+  CalendarClock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,10 +42,17 @@ import { Progress } from "@/components/ui/progress";
 import { fr } from "date-fns/locale";
 import { useAuth } from "@/hooks/useAuth";
 import type { Review, Audit, Auditeur, Operateur } from "@shared/schema";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type ReviewWithDetails = Review & {
   audit?: Audit;
   auditeur?: Auditeur;
+  operateur?: Operateur;
+};
+
+type AuditWithDetails = Audit & {
+  nomSite?: string;
+  nomTypeAudit?: string;
   operateur?: Operateur;
 };
 
@@ -140,6 +148,16 @@ export default function ReviewerReviewsPage() {
     queryKey: ["/api/reviewer/me/reviews"],
   });
 
+  const { data: assignedAudits, isLoading: isLoadingAudits } = useQuery<AuditWithDetails[]>({
+    queryKey: ["/api/reviewer/me/audits"],
+  });
+
+  // Filter audits that don't have a review yet (pending execution)
+  const pendingAudits = assignedAudits?.filter(audit => {
+    const hasReview = reviews?.some(r => r.idAudit === audit.id);
+    return !hasReview;
+  }) || [];
+
   const submitReviewMutation = useMutation({
     mutationFn: async ({ id, comment }: { id: string; comment: string }) => {
       return await apiRequest("PATCH", `/api/reviewer/me/reviews/${id}/submit`, {
@@ -228,7 +246,17 @@ export default function ReviewerReviewsPage() {
       </header>
 
       <main className="container mx-auto px-4 py-6 space-y-6">
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Audits assignés</CardTitle>
+              <CalendarClock className="h-4 w-4 text-purple-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-purple-600">{pendingAudits.length}</div>
+              <p className="text-xs text-muted-foreground">En attente d'exécution</p>
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Reviews assignées</CardTitle>
@@ -257,6 +285,84 @@ export default function ReviewerReviewsPage() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Section Audits en attente d'exécution */}
+        {pendingAudits.length > 0 && (
+          <Card className="border-purple-200 dark:border-purple-800">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <CalendarClock className="h-5 w-5 text-purple-600" />
+                <CardTitle>Audits en attente d'exécution</CardTitle>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Ces audits vous sont assignés mais n'ont pas encore été terminés par les auditeurs.
+              </p>
+            </CardHeader>
+            <CardContent>
+              {isLoadingAudits ? (
+                <div className="space-y-4">
+                  {[...Array(2)].map((_, i) => (
+                    <Skeleton key={i} className="h-16 w-full" />
+                  ))}
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Code</TableHead>
+                      <TableHead>Opérateur</TableHead>
+                      <TableHead>Site</TableHead>
+                      <TableHead>Date prévue</TableHead>
+                      <TableHead>Type inspection</TableHead>
+                      <TableHead>Statut</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pendingAudits.map((audit) => (
+                      <TableRow key={audit.id} data-testid={`row-pending-audit-${audit.id}`}>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-purple-600" />
+                            <span className="font-mono text-sm">{audit.code}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Building2 className="w-4 h-4 text-muted-foreground" />
+                            <span className="truncate max-w-[150px]">
+                              {audit.operateur?.nomOperateur || "-"}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm">{audit.nomSite || "-"}</span>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm text-muted-foreground">
+                            {audit.dateAudit 
+                              ? format(new Date(audit.dateAudit), "dd/MM/yyyy", { locale: fr })
+                              : "-"
+                            }
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge className="bg-gray-500/10 text-gray-600">
+                            {audit.statutAudit || "-"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge className="bg-purple-500/10 text-purple-600">
+                            En attente
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>

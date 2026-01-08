@@ -110,6 +110,7 @@ export interface IStorage {
   getAudits(organisationId?: string): Promise<AuditWithDetails[]>;
   getAudit(id: string, organisationId?: string): Promise<Audit | undefined>;
   getAuditsByAuditeur(auditeurId: string, organisationId?: string): Promise<Audit[]>;
+  getAuditsByReviewerUserId(reviewerUserId: string, organisationId: string): Promise<AuditWithDetails[]>;
   getAuditeursByAudit(auditId: string): Promise<Auditeur[]>;
   createAudit(audit: InsertAudit): Promise<Audit>;
   createAuditWithAuditeurs(audit: CreateAuditWithAuditeurs): Promise<Audit>;
@@ -595,6 +596,36 @@ export class DatabaseStorage implements IStorage {
       .where(and(...conditions));
 
     return results.map((r: any) => r.audit);
+  }
+
+  async getAuditsByReviewerUserId(reviewerUserId: string, organisationId: string): Promise<AuditWithDetails[]> {
+    // Use raw SQL to filter audits where reviewerUserId is in the reviewerUserIds array
+    const results = await db
+      .select({
+        audit: audits,
+        nomSite: sitesAudit.nomSite,
+        nomTypeAudit: typesAudit.typeAudit,
+        operateur: operateurs,
+      })
+      .from(audits)
+      .leftJoin(sitesAudit, eq(audits.idSiteAudit, sitesAudit.id))
+      .leftJoin(typesAudit, eq(audits.idTypeAudit, typesAudit.id))
+      .leftJoin(operateurs, eq(audits.idOperateur, operateurs.id))
+      .where(eq(audits.idOrganisation, organisationId))
+      .orderBy(desc(audits.createdAt));
+
+    // Filter in JavaScript to find audits where reviewerUserId is in reviewerUserIds array
+    const filteredResults = results.filter((r) => {
+      const reviewerIds = r.audit.reviewerUserIds || [];
+      return reviewerIds.includes(reviewerUserId);
+    });
+
+    return filteredResults.map((r) => ({
+      ...r.audit,
+      nomSite: r.nomSite || undefined,
+      nomTypeAudit: r.nomTypeAudit || undefined,
+      operateur: r.operateur || undefined,
+    }));
   }
 
   async getAuditeursByAudit(auditId: string): Promise<Auditeur[]> {
