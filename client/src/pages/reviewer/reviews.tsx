@@ -56,6 +56,26 @@ type AuditWithDetails = Audit & {
   operateur?: Operateur;
 };
 
+type UnifiedRow = {
+  id: string;
+  phase: "pending_audit" | "review";
+  auditCode: string | null;
+  operateurName: string | null;
+  siteName: string | null;
+  auditeurName: string | null;
+  typeObservation: string | null;
+  dateExecution: Date | string | null;
+  dateLimiteRapport: Date | string | null;
+  dateDeclaration: Date | string | null;
+  statutRapport: string | null;
+  dateLimiteReview: Date | string | null;
+  statutReview: string | null;
+  commentaireReviewer: string | null;
+  rapportDeclare: string | null;
+  review?: ReviewWithDetails;
+  audit?: AuditWithDetails;
+};
+
 const getStatusBadge = (status: string | null | undefined) => {
   const statusConfig = {
     en_cours: { 
@@ -158,6 +178,57 @@ export default function ReviewerReviewsPage() {
     return !hasReview;
   }) || [];
 
+  // Create unified rows combining pending audits and reviews
+  const unifiedRows: UnifiedRow[] = (() => {
+    const rows: UnifiedRow[] = [];
+    
+    // Add pending audits
+    pendingAudits.forEach(audit => {
+      rows.push({
+        id: `pending-${audit.id}`,
+        phase: "pending_audit",
+        auditCode: audit.code,
+        operateurName: audit.operateur?.nomOperateur || null,
+        siteName: audit.nomSite || null,
+        auditeurName: null,
+        typeObservation: null,
+        dateExecution: null,
+        dateLimiteRapport: null,
+        dateDeclaration: null,
+        statutRapport: null,
+        dateLimiteReview: null,
+        statutReview: null,
+        commentaireReviewer: null,
+        rapportDeclare: null,
+        audit: audit,
+      });
+    });
+    
+    // Add reviews
+    reviews?.forEach(review => {
+      rows.push({
+        id: review.id,
+        phase: "review",
+        auditCode: review.audit?.code || null,
+        operateurName: review.operateur?.nomOperateur || null,
+        siteName: null,
+        auditeurName: review.auditeur ? `${review.auditeur.prenom} ${review.auditeur.nom}` : null,
+        typeObservation: review.typeObservation,
+        dateExecution: review.dateFinAudit,
+        dateLimiteRapport: review.dateLimiteDeclarationRapport,
+        dateDeclaration: review.dateDeclarationRapport,
+        statutRapport: review.statutDelaiAuditeur,
+        dateLimiteReview: review.dateLimiteReview,
+        statutReview: review.statutDelaiReviewer,
+        commentaireReviewer: review.commentaireReviewer,
+        rapportDeclare: review.rapportDeclare,
+        review: review,
+      });
+    });
+    
+    return rows;
+  })();
+
   const submitReviewMutation = useMutation({
     mutationFn: async ({ id, comment }: { id: string; comment: string }) => {
       return await apiRequest("PATCH", `/api/reviewer/me/reviews/${id}/submit`, {
@@ -182,13 +253,13 @@ export default function ReviewerReviewsPage() {
     },
   });
 
-  const filteredReviews = reviews?.filter((review) => {
+  const filteredRows = unifiedRows.filter((row) => {
     const searchLower = searchTerm.toLowerCase();
     return !searchTerm || 
-      (review.audit?.code ?? "").toLowerCase().includes(searchLower) ||
-      (review.auditeur?.nom ?? "").toLowerCase().includes(searchLower) ||
-      (review.auditeur?.prenom ?? "").toLowerCase().includes(searchLower) ||
-      (review.operateur?.nomOperateur ?? "").toLowerCase().includes(searchLower);
+      (row.auditCode ?? "").toLowerCase().includes(searchLower) ||
+      (row.auditeurName ?? "").toLowerCase().includes(searchLower) ||
+      (row.operateurName ?? "").toLowerCase().includes(searchLower) ||
+      (row.siteName ?? "").toLowerCase().includes(searchLower);
   });
 
   const handleOpenReviewDialog = (reviewId: string) => {
@@ -286,88 +357,10 @@ export default function ReviewerReviewsPage() {
           </Card>
         </div>
 
-        {/* Section Audits en attente d'exécution */}
-        {pendingAudits.length > 0 && (
-          <Card className="border-purple-200 dark:border-purple-800">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <CalendarClock className="h-5 w-5 text-purple-600" />
-                <CardTitle>Audits en attente d'exécution</CardTitle>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Ces audits vous sont assignés mais n'ont pas encore été terminés par les auditeurs.
-              </p>
-            </CardHeader>
-            <CardContent>
-              {isLoadingAudits ? (
-                <div className="space-y-4">
-                  {[...Array(2)].map((_, i) => (
-                    <Skeleton key={i} className="h-16 w-full" />
-                  ))}
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Code</TableHead>
-                      <TableHead>Opérateur</TableHead>
-                      <TableHead>Site</TableHead>
-                      <TableHead>Date prévue</TableHead>
-                      <TableHead>Type inspection</TableHead>
-                      <TableHead>Statut</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {pendingAudits.map((audit) => (
-                      <TableRow key={audit.id} data-testid={`row-pending-audit-${audit.id}`}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <FileText className="w-4 h-4 text-purple-600" />
-                            <span className="font-mono text-sm">{audit.code}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Building2 className="w-4 h-4 text-muted-foreground" />
-                            <span className="truncate max-w-[150px]">
-                              {audit.operateur?.nomOperateur || "-"}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">{audit.nomSite || "-"}</span>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm text-muted-foreground">
-                            {audit.dateAudit 
-                              ? format(new Date(audit.dateAudit), "dd/MM/yyyy", { locale: fr })
-                              : "-"
-                            }
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-gray-500/10 text-gray-600">
-                            {audit.statutAudit || "-"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-purple-500/10 text-purple-600">
-                            En attente
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
         <Card>
           <CardHeader>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <CardTitle>Mes reviews</CardTitle>
+              <CardTitle>Suivi des audits et reviews</CardTitle>
               <div className="relative w-full md:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -381,7 +374,7 @@ export default function ReviewerReviewsPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {isLoading || isLoadingAudits ? (
               <div className="space-y-4">
                 {[...Array(3)].map((_, i) => (
                   <Skeleton key={i} className="h-16 w-full" />
@@ -391,126 +384,118 @@ export default function ReviewerReviewsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead>Phase</TableHead>
                     <TableHead>Audit</TableHead>
                     <TableHead>Opérateur</TableHead>
                     <TableHead>Auditeur</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Fin audit</TableHead>
-                    <TableHead>Délai rapport</TableHead>
-                    <TableHead>Date décl.</TableHead>
                     <TableHead>Statut rapport</TableHead>
-                    <TableHead>Délai review</TableHead>
                     <TableHead>Statut review</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredReviews?.length === 0 ? (
+                  {filteredRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
-                        Aucune review assignée
+                      <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                        Aucune entrée trouvée
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredReviews?.map((review) => {
-                      const auditeurRemaining = getRemainingDays(review.dateLimiteDeclarationRapport);
-                      const reviewerRemaining = getRemainingDays(review.dateLimiteReview);
+                    filteredRows.map((row) => {
+                      const auditeurRemaining = getRemainingDays(row.dateLimiteRapport);
+                      const reviewerRemaining = getRemainingDays(row.dateLimiteReview);
+                      const isPending = row.phase === "pending_audit";
                       
                       return (
-                        <TableRow key={review.id} data-testid={`row-review-${review.id}`}>
+                        <TableRow 
+                          key={row.id} 
+                          data-testid={`row-${row.phase}-${row.id}`}
+                          className={isPending ? "bg-purple-50/50 dark:bg-purple-950/20" : ""}
+                        >
                           <TableCell>
-                            <div className="flex items-center gap-2">
-                              <FileText className="w-4 h-4 text-muted-foreground" />
-                              <span className="font-mono text-sm">{review.audit?.code || "-"}</span>
-                            </div>
+                            {isPending ? (
+                              <Badge className="bg-purple-500/10 text-purple-600">
+                                <CalendarClock className="w-3 h-3 mr-1" />
+                                En attente
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-blue-500/10 text-blue-600">
+                                <FileText className="w-3 h-3 mr-1" />
+                                Review
+                              </Badge>
+                            )}
                           </TableCell>
                           <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Building2 className="w-4 h-4 text-muted-foreground" />
-                              <span className="truncate max-w-[150px]">
-                                {review.operateur?.nomOperateur || "-"}
-                              </span>
-                            </div>
+                            <span className="font-mono text-sm">{row.auditCode || "-"}</span>
+                          </TableCell>
+                          <TableCell>
+                            <span className="truncate max-w-[150px]">
+                              {row.operateurName || "-"}
+                            </span>
                           </TableCell>
                           <TableCell>
                             <span className="text-sm">
-                              {review.auditeur ? `${review.auditeur.prenom} ${review.auditeur.nom}` : "-"}
+                              {row.auditeurName || (isPending ? row.siteName || "-" : "-")}
                             </span>
                           </TableCell>
                           <TableCell>
-                            {getTypeObservationBadge(review.typeObservation)}
+                            {isPending ? (
+                              <span className="text-muted-foreground">-</span>
+                            ) : (
+                              getTypeObservationBadge(row.typeObservation)
+                            )}
                           </TableCell>
                           <TableCell>
                             <span className="text-sm text-muted-foreground">
-                              {review.dateFinAudit 
-                                ? format(new Date(review.dateFinAudit), "dd/MM/yyyy", { locale: fr })
+                              {row.dateExecution 
+                                ? format(new Date(row.dateExecution), "dd/MM/yyyy", { locale: fr })
                                 : "-"
                               }
                             </span>
                           </TableCell>
                           <TableCell>
-                            {review.statutDelaiAuditeur === "en_cours" && auditeurRemaining ? (
-                              <span className={`text-sm font-medium ${auditeurRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
-                                {auditeurRemaining.isLate 
-                                  ? `-${auditeurRemaining.value}j` 
-                                  : `${auditeurRemaining.value}j restants`
-                                }
-                              </span>
+                            {isPending ? (
+                              <span className="text-muted-foreground">-</span>
+                            ) : row.review ? (
+                              getReportStatusBadge(row.review)
                             ) : (
-                              <span className="text-sm text-muted-foreground">
-                                {review.delaiAuditeurJours}j
-                              </span>
+                              <span className="text-muted-foreground">-</span>
                             )}
                           </TableCell>
                           <TableCell>
-                            <span className="text-sm text-muted-foreground">
-                              {review.dateDeclarationRapport 
-                                ? format(new Date(review.dateDeclarationRapport), "dd/MM/yyyy", { locale: fr })
-                                : "-"
-                              }
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            {getReportStatusBadge(review)}
-                          </TableCell>
-                          <TableCell>
-                            {review.statutDelaiReviewer === "en_cours" && reviewerRemaining ? (
-                              <span className={`text-sm font-medium ${reviewerRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
-                                {reviewerRemaining.isLate 
-                                  ? `-${reviewerRemaining.value}j` 
-                                  : `${reviewerRemaining.value}j restants`
-                                }
-                              </span>
+                            {isPending ? (
+                              <span className="text-muted-foreground">-</span>
                             ) : (
-                              <span className="text-sm text-muted-foreground">
-                                {review.delaiReviewerJours ? `${review.delaiReviewerJours}j` : "-"}
-                              </span>
+                              getStatusBadge(row.statutReview)
                             )}
                           </TableCell>
                           <TableCell>
-                            {getStatusBadge(review.statutDelaiReviewer)}
-                          </TableCell>
-                          <TableCell>
-                            {(review.statutDelaiReviewer === "en_cours" || review.statutDelaiReviewer === "en_attente") && !review.commentaireReviewer ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleOpenReviewDialog(review.id)}
-                                data-testid={`button-submit-review-${review.id}`}
-                              >
-                                <MessageSquare className="w-4 h-4 mr-1" />
-                                Reviewer
-                              </Button>
-                            ) : review.commentaireReviewer ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => handleOpenReviewDialog(review.id)}
-                                data-testid={`button-view-review-${review.id}`}
-                              >
-                                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                              </Button>
-                            ) : null}
+                            {!isPending && row.review && (
+                              <>
+                                {(row.statutReview === "en_cours" || row.statutReview === "en_attente") && !row.commentaireReviewer ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenReviewDialog(row.review!.id)}
+                                    data-testid={`button-submit-review-${row.id}`}
+                                  >
+                                    <MessageSquare className="w-4 h-4 mr-1" />
+                                    Reviewer
+                                  </Button>
+                                ) : row.commentaireReviewer ? (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleOpenReviewDialog(row.review!.id)}
+                                    data-testid={`button-view-review-${row.id}`}
+                                  >
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                  </Button>
+                                ) : null}
+                              </>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
