@@ -1,0 +1,122 @@
+
+La table REVIEW est destinée exclusivement aux administrateurs et reviewers.
+Elle sert à suivre :
+
+•⁠  ⁠Le respect des délais de déclaration de rapport par l’auditeur
+•⁠  ⁠Le respect des délais de review par le reviewer
+•⁠  ⁠Les écarts de délais (retards)
+•⁠  ⁠Les statistiques (%) d’audits et de reviews hors délais
+
+IMPORTANT :  
+L’auditeur n’insère PAS le rapport dans cette application.  
+Il indique seulement qu’il a inséré le statut que le rapport est inséré .
+
+
+2.⁠ ⁠Déclenchement des timers
+
+2.1 Côté Auditeur
+
+Lorsqu’un auditeur clique sur « Audit terminé », le système déclenche automatiquement un TIMER selon le type d’observation :
+
+•⁠  Aucune ⁠Non-conformité (NC) → 30 jours
+•⁠  ⁠Inobservation → 20 jours
+•⁠  ⁠Irrégularité / Infraction → 4 jours
+
+L’auditeur dispose de ce délai pour déclarer Si:
+« Rapport inséré : OUI »
+
+Quand il coche cette option :
+•⁠  ⁠Le timer auditeur s’arrête
+•⁠  ⁠Une date est enregistrée (Date_Déclaration_Rapport)
+•⁠  ⁠Le statut est calculé : À Temps ou Hors Délai
+
+
+2.2 Côté Reviewer
+
+Dès que l’auditeur déclare avoir inséré le rapport, un SECOND TIMER démarre pour le reviewer :
+
+•⁠  ⁠Aucun NC → 30 jours pour faire la review
+•⁠  ⁠NC mineure → 20 jours
+•⁠  ⁠Irrégularité / Infraction → 3 jours
+
+Le reviewer devra ensuite inscrire sa review dans un champ dédié dans la même ligne.
+
+Quand la review est saisie :
+•⁠  ⁠Le timer reviewer s’arrête
+•⁠  ⁠Le statut est calculé : À Temps ou Hors Délai
+
+
+3.⁠ ⁠Structure proposée de la table REVIEW
+
+Nom de la table : REVIEW
+
+Champs (colonnes) :
+
+•⁠  ⁠Review_ID
+•⁠  ⁠Audit_ID
+•⁠  ⁠Operator_Code
+•⁠  ⁠Auditor_Name
+•⁠  ⁠Reviewer_Name
+
+•⁠  ⁠Date_Fin_Audit  (déclenche le 1er timer)
+
+•⁠  ⁠Type_Observation  
+  (NC / Inobservation / Irrégularité / Infraction)
+
+•⁠  ⁠Delai_Auditeur_Jours  
+  (30 / 20 / 4 – calculé automatiquement)
+
+•⁠  ⁠Date_Limite_Déclaration_Rapport
+
+•⁠  ⁠Rapport_Déclaré_Base_Externe  
+  (Oui / Non)
+
+•⁠  ⁠Date_Déclaration_Rapport  
+
+•⁠  ⁠Statut_Délai_Auditeur  
+  (À temps / Hors délai)
+
+•⁠  ⁠Delai_Reviewer_Jours  
+  (30 / 20 / 3 – calculé automatiquement)
+
+•⁠  ⁠Date_Début_Timer_Reviewer
+
+•⁠  ⁠Date_Limite_Review
+
+•⁠  ⁠Date_Réalisation_Review
+
+•⁠  ⁠Commentaire_Reviewer
+
+•⁠  ⁠Statut_Délai_Reviewer  
+  (À temps / Hors délai)
+
+
+4.⁠ ⁠Fonctions système obligatoires
+
+Le système doit :
+
+•⁠  ⁠Calculer automatiquement les dates limites
+•⁠  ⁠Changer le statut automatiquement (À temps / Hors délai)
+•⁠  ⁠Afficher visuellement les retards (alarme / couleur / badge)
+•⁠  ⁠Permettre à l’admin de filtrer :
+   → Par auditeur
+   → Par reviewer
+   → Par opérateur
+   → Par statut (hors délai / à temps)
+
+•⁠  ⁠Permettre l’export :
+   → % de rapports déclarés hors délais
+   → % de reviews faites hors délais
+   → Classement par auditeur/reviewer
+
+
+5.⁠ ⁠Résultat attendu
+
+Grâce à cette table, l’administrateur peut voir instantanément :
+
+•⁠  ⁠Qui respecte les délais
+•⁠  ⁠Qui est en retard
+•⁠  ⁠De combien de jours
+•⁠  ⁠Les tendances mensuelles et annuelles
+
+Le tout sans stocker les rapports dans l’application, mais avec un suivi strict et traçable des délais.

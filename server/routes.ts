@@ -1652,22 +1652,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get single review by ID
-  app.get("/api/reviews/:id", isAuthenticated, isAdmin, async (req: any, res) => {
-    try {
-      const organisationId = getOrganisationId(req.currentUser);
-      const review = await storage.getReview(req.params.id, organisationId);
-      if (!review) {
-        return res.status(404).json({ message: "Review non trouvée" });
-      }
-      res.json(review);
-    } catch (error) {
-      console.error("Error fetching review:", error);
-      res.status(500).json({ message: "Erreur lors de la récupération de la review" });
-    }
-  });
-
-  // Get review stats for admin dashboard
+  // Get review stats for admin dashboard (MUST be before /:id route)
   app.get("/api/reviews/stats", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const organisationId = getOrganisationId(req.currentUser);
@@ -1694,6 +1679,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching review stats:", error);
       res.status(500).json({ message: "Erreur lors de la récupération des statistiques" });
+    }
+  });
+
+  // Get single review by ID
+  app.get("/api/reviews/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const review = await storage.getReview(req.params.id, organisationId);
+      if (!review) {
+        return res.status(404).json({ message: "Review non trouvée" });
+      }
+      res.json(review);
+    } catch (error) {
+      console.error("Error fetching review:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération de la review" });
     }
   });
 
