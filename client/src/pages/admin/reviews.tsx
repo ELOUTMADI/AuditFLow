@@ -11,6 +11,7 @@ import {
   User,
   Building2,
   Calendar,
+  CalendarClock,
   MessageSquare,
   BarChart3,
   ArrowUpDown,
@@ -159,6 +160,13 @@ type ReviewerUser = {
   statut: string;
 };
 
+type AuditWithDetails = Audit & {
+  nomSite?: string;
+  nomTypeAudit?: string;
+  operateur?: Operateur;
+  auditeurs?: Auditeur[];
+};
+
 export default function ReviewsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterAuditeur, setFilterAuditeur] = useState<string>("all");
@@ -191,6 +199,17 @@ export default function ReviewsPage() {
   const { data: reviewerUsers } = useQuery<ReviewerUser[]>({
     queryKey: ["/api/reviewers"],
   });
+
+  const { data: audits } = useQuery<AuditWithDetails[]>({
+    queryKey: ["/api/audits"],
+  });
+
+  const pendingAudits = audits?.filter(audit => {
+    const hasReviewerAssigned = audit.reviewerUserIds && audit.reviewerUserIds.length > 0;
+    const hasReview = reviews?.some(r => r.idAudit === audit.id);
+    const isNotExecuted = !audit.dateExecution;
+    return hasReviewerAssigned && !hasReview && isNotExecuted;
+  }) || [];
 
   const uniqueReviewers = reviews?.reduce((acc, r) => {
     if (r.reviewerName && !acc.find(x => x.name === r.reviewerName)) {
@@ -686,6 +705,77 @@ export default function ReviewsPage() {
           </Tabs>
         </CardContent>
       </Card>
+
+      {pendingAudits.length > 0 && (
+        <Card className="border-purple-500/50">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-purple-600">
+              <CalendarClock className="w-5 h-5" />
+              Audits en attente d'exécution ({pendingAudits.length})
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Audits avec reviewer assigné, en attente d'exécution par l'auditeur
+            </p>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Code</TableHead>
+                  <TableHead>Opérateur</TableHead>
+                  <TableHead>Site</TableHead>
+                  <TableHead>Date prévue</TableHead>
+                  <TableHead>Reviewer(s) assigné(s)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pendingAudits.map((audit) => {
+                  const assignedReviewers = reviewerUsers?.filter(r => 
+                    audit.reviewerUserIds?.includes(r.id)
+                  ) || [];
+                  
+                  return (
+                    <TableRow key={audit.id} data-testid={`row-pending-audit-${audit.id}`}>
+                      <TableCell>
+                        <span className="font-mono text-sm">{audit.code}</span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="truncate max-w-[150px]">
+                          {audit.operateur?.nomOperateur || "-"}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm">{audit.nomSite || "-"}</span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm">
+                          {audit.dateAudit 
+                            ? format(new Date(audit.dateAudit), "dd/MM/yyyy", { locale: fr })
+                            : "-"
+                          }
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {assignedReviewers.length > 0 ? (
+                            assignedReviewers.map((r) => (
+                              <Badge key={r.id} variant="outline" className="text-xs">
+                                {r.firstName} {r.lastName}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-muted-foreground text-sm">-</span>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
