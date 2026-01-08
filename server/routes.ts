@@ -828,6 +828,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { 
         idOrganisation, 
         idAuditeurs,
+        reviewerUserIds,
         // Exclude sampling fields - these are filled by auditors only
         echantillonnage: _e,
         nombreEchantillons: _ne,
@@ -841,18 +842,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } = req.body;
       const organisationId = getOrganisationId(req.currentUser);
       
+      // Include reviewerUserIds in updateData if provided
+      if (reviewerUserIds !== undefined) {
+        updateData.reviewerUserIds = reviewerUserIds;
+      }
+      
+      let audit;
       // If idAuditeurs is provided, use updateAuditWithAuditeurs
       if (idAuditeurs !== undefined) {
-        const audit = await storage.updateAuditWithAuditeurs(
+        audit = await storage.updateAuditWithAuditeurs(
           req.params.id,
           { ...updateData, idAuditeurs },
           organisationId
         );
-        res.json(audit);
       } else {
-        const audit = await storage.updateAudit(req.params.id, updateData, organisationId);
-        res.json(audit);
+        audit = await storage.updateAudit(req.params.id, updateData, organisationId);
       }
+      
+      // Sync reviewer to existing review if reviewerUserIds changed
+      if (reviewerUserIds !== undefined && reviewerUserIds.length > 0) {
+        const existingReview = await storage.getReviewByAudit(req.params.id, organisationId);
+        if (existingReview && !existingReview.reviewerUserId) {
+          // Auto-assign the first reviewer to the review
+          const reviewerUser = await storage.getUser(reviewerUserIds[0]);
+          if (reviewerUser) {
+            const reviewerName = `${reviewerUser.firstName || ''} ${reviewerUser.lastName || ''}`.trim() || reviewerUser.email;
+            await storage.updateReview(existingReview.id, {
+              reviewerUserId: reviewerUserIds[0],
+              reviewerName
+            }, organisationId);
+            console.log(`Reviewer synchronisé: ${reviewerUserIds[0]} pour la review de l'audit ${req.params.id}`);
+          }
+        }
+      }
+      
+      res.json(audit);
     } catch (error) {
       console.error("Error updating audit:", error);
       const message = error instanceof Error ? error.message : "Internal server error";
