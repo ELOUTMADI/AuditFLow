@@ -491,7 +491,7 @@ export default function ReviewerReviewsPage() {
                             {getStatusBadge(review.statutDelaiReviewer)}
                           </TableCell>
                           <TableCell>
-                            {review.statutDelaiReviewer === "en_cours" ? (
+                            {(review.statutDelaiReviewer === "en_cours" || review.statutDelaiReviewer === "en_attente") && !review.commentaireReviewer ? (
                               <Button
                                 size="sm"
                                 variant="outline"
