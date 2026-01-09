@@ -78,6 +78,109 @@ export default function AuditeurHomePage() {
     return auditDate.getTime() === today.getTime();
   };
 
+  // Organize audits into groups
+  const organizedAudits = {
+    enRetard: filteredAudits
+      .filter(a => !a.dateExecution && isLate(a.dateAudit))
+      .sort((a, b) => new Date(b.dateAudit).getTime() - new Date(a.dateAudit).getTime()),
+    aujourdhui: filteredAudits
+      .filter(a => !a.dateExecution && isToday(a.dateAudit))
+      .sort((a, b) => new Date(b.dateAudit).getTime() - new Date(a.dateAudit).getTime()),
+    aVenir: filteredAudits
+      .filter(a => !a.dateExecution && !isLate(a.dateAudit) && !isToday(a.dateAudit))
+      .sort((a, b) => new Date(a.dateAudit).getTime() - new Date(b.dateAudit).getTime()),
+    termines: filteredAudits
+      .filter(a => a.dateExecution)
+      .sort((a, b) => new Date(b.dateExecution!).getTime() - new Date(a.dateExecution!).getTime()),
+  };
+
+  const renderAuditCard = (audit: AuditWithDetails, statusColor: string) => (
+    <Link 
+      key={audit.id} 
+      href={`/auditeur/audit/${audit.id}`}
+      className="block"
+    >
+      <Card 
+        className="overflow-hidden hover-elevate active-elevate-2 transition-all cursor-pointer group"
+        data-testid={`card-audit-${audit.id}`}
+      >
+        <CardContent className="p-0">
+          <div className="flex">
+            {/* Color Strip */}
+            <div className={`w-1.5 shrink-0 ${
+              statusColor === "emerald" ? "bg-emerald-500" :
+              statusColor === "red" ? "bg-red-500" :
+              statusColor === "amber" ? "bg-amber-500" :
+              "bg-primary/40"
+            }`} />
+            
+            <div className="flex-1 p-4">
+              {/* Header Row */}
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                    {getStatusBadge(audit.statutAudit)}
+                    {audit.dateExecution ? (
+                      <Badge variant="outline" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs">
+                        <CheckCircle2 className="w-3 h-3 mr-1" />
+                        Terminé
+                      </Badge>
+                    ) : isLate(audit.dateAudit) ? (
+                      <Badge variant="outline" className="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-800 text-xs">
+                        <AlertCircle className="w-3 h-3 mr-1" />
+                        En retard
+                      </Badge>
+                    ) : isToday(audit.dateAudit) && (
+                      <Badge variant="outline" className="bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 border-amber-200 dark:border-amber-800 text-xs">
+                        <Clock className="w-3 h-3 mr-1" />
+                        Aujourd'hui
+                      </Badge>
+                    )}
+                  </div>
+                  
+                  {/* Audit Code */}
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {audit.code}
+                  </p>
+                </div>
+                
+                <div className="w-9 h-9 rounded-lg bg-muted/50 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
+                  <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                </div>
+              </div>
+
+              {/* Operator Name - Prominent */}
+              {audit.operateur && (
+                <p className="font-semibold text-sm mb-2 truncate">
+                  {audit.operateur.raisonSociale}
+                </p>
+              )}
+
+              {/* Info Grid */}
+              <div className="grid grid-cols-2 gap-2">
+                {audit.site && (
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span className="text-xs truncate">
+                      {audit.site.nomSite}
+                    </span>
+                  </div>
+                )}
+                
+                <div className="flex items-center gap-1.5 text-muted-foreground">
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-xs">
+                    {format(new Date(audit.dateAudit), "d MMM 'à' HH:mm", { locale: fr })}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+
   return (
     <div className="min-h-screen bg-muted/30 pb-24">
       <AuditeurHeader
@@ -124,108 +227,73 @@ export default function AuditeurHomePage() {
         </div>
 
         {/* Audits List */}
-        <div className="space-y-3">
+        <div className="space-y-4">
           {isLoading ? (
             [...Array(3)].map((_, i) => (
               <Skeleton key={i} className="h-36 w-full rounded-xl" />
             ))
           ) : filteredAudits && filteredAudits.length > 0 ? (
-            filteredAudits.map((audit) => {
-              const statusColor = audit.dateExecution 
-                ? "emerald" 
-                : isLate(audit.dateAudit) 
-                  ? "red"
-                  : isToday(audit.dateAudit)
-                    ? "amber"
-                    : "primary";
-              
-              return (
-                <Link 
-                  key={audit.id} 
-                  href={`/auditeur/audit/${audit.id}`}
-                  className="block"
-                >
-                  <Card 
-                    className="overflow-hidden hover-elevate active-elevate-2 transition-all cursor-pointer group"
-                    data-testid={`card-audit-${audit.id}`}
-                  >
-                    <CardContent className="p-0">
-                      <div className="flex">
-                        {/* Color Strip */}
-                        <div className={`w-1.5 shrink-0 ${
-                          statusColor === "emerald" ? "bg-emerald-500" :
-                          statusColor === "red" ? "bg-red-500" :
-                          statusColor === "amber" ? "bg-amber-500" :
-                          "bg-primary/40"
-                        }`} />
-                        
-                        <div className="flex-1 p-4">
-                          {/* Header Row */}
-                          <div className="flex items-start justify-between gap-3 mb-3">
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap mb-2">
-                                {getStatusBadge(audit.statutAudit)}
-                                {audit.dateExecution ? (
-                                  <Badge variant="outline" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs">
-                                    <CheckCircle2 className="w-3 h-3 mr-1" />
-                                    Terminé
-                                  </Badge>
-                                ) : isLate(audit.dateAudit) ? (
-                                  <Badge variant="outline" className="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-800 text-xs">
-                                    <AlertCircle className="w-3 h-3 mr-1" />
-                                    En retard
-                                  </Badge>
-                                ) : isToday(audit.dateAudit) && (
-                                  <Badge variant="outline" className="bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 border-amber-200 dark:border-amber-800 text-xs">
-                                    <Clock className="w-3 h-3 mr-1" />
-                                    Aujourd'hui
-                                  </Badge>
-                                )}
-                              </div>
-                              
-                              {/* Audit Code */}
-                              <p className="font-mono text-xs text-muted-foreground">
-                                {audit.code}
-                              </p>
-                            </div>
-                            
-                            <div className="w-9 h-9 rounded-lg bg-muted/50 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
-                              <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                            </div>
-                          </div>
+            <>
+              {/* Section: En retard */}
+              {organizedAudits.enRetard.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-500" />
+                    <h3 className="text-sm font-semibold text-red-600 dark:text-red-400">
+                      En retard ({organizedAudits.enRetard.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {organizedAudits.enRetard.map((audit) => renderAuditCard(audit, "red"))}
+                  </div>
+                </div>
+              )}
 
-                          {/* Operator Name - Prominent */}
-                          {audit.operateur && (
-                            <p className="font-semibold text-sm mb-2 truncate">
-                              {audit.operateur.raisonSociale}
-                            </p>
-                          )}
+              {/* Section: Aujourd'hui */}
+              {organizedAudits.aujourdhui.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-500" />
+                    <h3 className="text-sm font-semibold text-amber-600 dark:text-amber-400">
+                      Aujourd'hui ({organizedAudits.aujourdhui.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {organizedAudits.aujourdhui.map((audit) => renderAuditCard(audit, "amber"))}
+                  </div>
+                </div>
+              )}
 
-                          {/* Info Grid */}
-                          <div className="grid grid-cols-2 gap-2">
-                            {audit.site && (
-                              <div className="flex items-center gap-1.5 text-muted-foreground">
-                                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                                <span className="text-xs truncate">
-                                  {audit.site.nomSite}
-                                </span>
-                              </div>
-                            )}
-                            
-                            <div className="flex items-center gap-1.5 text-muted-foreground">
-                              <Calendar className="w-3.5 h-3.5 shrink-0" />
-                              <span className="text-xs">
-                                {format(new Date(audit.dateAudit), "d MMM 'à' HH:mm", { locale: fr })}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              );
-            })
+              {/* Section: À venir */}
+              {organizedAudits.aVenir.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-primary" />
+                    <h3 className="text-sm font-semibold">
+                      À venir ({organizedAudits.aVenir.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {organizedAudits.aVenir.map((audit) => renderAuditCard(audit, "primary"))}
+                  </div>
+                </div>
+              )}
+
+              {/* Section: Terminés */}
+              {organizedAudits.termines.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    <h3 className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                      Terminés ({organizedAudits.termines.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {organizedAudits.termines.map((audit) => renderAuditCard(audit, "emerald"))}
+                  </div>
+                </div>
+              )}
+            </>
           ) : (
             <Card className="border-dashed">
               <CardContent className="p-8 md:p-12 text-center">
