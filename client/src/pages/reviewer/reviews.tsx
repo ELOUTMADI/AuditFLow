@@ -390,7 +390,9 @@ export default function ReviewerReviewsPage() {
                     <TableHead>Auditeur</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Fin audit</TableHead>
+                    <TableHead>Délai rapport</TableHead>
                     <TableHead>Statut rapport</TableHead>
+                    <TableHead>Délai review</TableHead>
                     <TableHead>Statut review</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
@@ -398,7 +400,7 @@ export default function ReviewerReviewsPage() {
                 <TableBody>
                   {filteredRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                         Aucune entrée trouvée
                       </TableCell>
                     </TableRow>
@@ -458,10 +460,42 @@ export default function ReviewerReviewsPage() {
                           <TableCell>
                             {isPending ? (
                               <span className="text-muted-foreground">-</span>
+                            ) : row.review?.statutDelaiAuditeur === "en_cours" && auditeurRemaining ? (
+                              <span className={`text-sm font-medium ${auditeurRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
+                                {auditeurRemaining.isLate 
+                                  ? `-${auditeurRemaining.value}j` 
+                                  : `${auditeurRemaining.value}j restants`
+                                }
+                              </span>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">
+                                {row.review?.delaiAuditeurJours ? `${row.review.delaiAuditeurJours}j` : "-"}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {isPending ? (
+                              <span className="text-muted-foreground">-</span>
                             ) : row.review ? (
                               getReportStatusBadge(row.review)
                             ) : (
                               <span className="text-muted-foreground">-</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {isPending ? (
+                              <span className="text-muted-foreground">-</span>
+                            ) : row.review?.statutDelaiReviewer === "en_cours" && reviewerRemaining ? (
+                              <span className={`text-sm font-medium ${reviewerRemaining.isLate ? "text-red-600" : "text-blue-600"}`}>
+                                {reviewerRemaining.isLate 
+                                  ? `-${reviewerRemaining.value}j` 
+                                  : `${reviewerRemaining.value}j restants`
+                                }
+                              </span>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">
+                                {row.review?.delaiReviewerJours ? `${row.review.delaiReviewerJours}j` : "-"}
+                              </span>
                             )}
                           </TableCell>
                           <TableCell>
