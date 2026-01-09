@@ -341,6 +341,7 @@ export const audits = pgTable("audits", {
   latitude: decimal("latitude", { precision: 10, scale: 7 }),
   longitude: decimal("longitude", { precision: 10, scale: 7 }),
   observations: text("observations"),
+  sampling: text("sampling"),
   dateExecution: timestamp("date_execution"),
   reviewerUserIds: text("reviewer_user_ids").array(),
   createdAt: timestamp("created_at").defaultNow(),
@@ -412,6 +413,7 @@ export const insertAuditSchema = createInsertSchema(audits)
     latitude: z.coerce.string().optional().nullable(),
     longitude: z.coerce.string().optional().nullable(),
     observations: z.string().optional().nullable(),
+    sampling: z.string().optional().nullable(),
   });
 export type InsertAudit = z.infer<typeof insertAuditSchema>;
 export type Audit = typeof audits.$inferSelect;

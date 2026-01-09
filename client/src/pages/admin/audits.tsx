@@ -162,6 +162,7 @@ export default function AuditsPage() {
       dateAudit: new Date(),
       observations: null,
       imageUrl: null,
+      sampling: null,
     },
   });
 
@@ -186,6 +187,7 @@ export default function AuditsPage() {
       dateAudit: new Date(),
       observations: null,
       imageUrl: null,
+      sampling: null,
     },
   });
 
@@ -716,6 +718,25 @@ export default function AuditsPage() {
 
               <FormField
                 control={form.control}
+                name="sampling"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Sampling</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Entrer le sampling..."
+                        {...field}
+                        value={field.value || ""}
+                        data-testid="input-sampling"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
                 name="idAuditeurs"
                 render={({ field }) => {
                   const [auditeurSearch, setAuditeurSearch] = useState("");
@@ -1117,6 +1138,25 @@ export default function AuditsPage() {
                     )}
                   />
                 </div>
+
+                <FormField
+                  control={editForm.control}
+                  name="sampling"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Sampling</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Entrer le sampling..."
+                          {...field}
+                          value={field.value || ""}
+                          data-testid="input-edit-sampling"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <FormField
                   control={editForm.control}
