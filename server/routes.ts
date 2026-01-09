@@ -1608,8 +1608,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         variation: allAudits.filter(a => a.statutAudit === "variation").length,
         phaseDeSurveillance: allAudits.filter(a => a.statutAudit === "phase de surveillance").length,
         investigation: allAudits.filter(a => a.statutAudit === "investigation").length,
-        // Audits scheduled in the past (potentially late)
-        enRetard: allAudits.filter(a => new Date(a.dateAudit) < now).length,
+        // Audits scheduled in the past but not yet executed (truly late)
+        enRetard: allAudits.filter(a => new Date(a.dateAudit) < now && !a.dateExecution).length,
         auditeursActifs: allAuditeurs.filter(a => a.statut === "actif").length,
         operateursTotal: allOperateurs.length,
       };
