@@ -1461,6 +1461,16 @@ export default function AuditsPage() {
                   </div>
                 )}
 
+                {/* Sampling */}
+                {auditDetails.sampling && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Sampling</h3>
+                    <p className="text-sm text-muted-foreground" data-testid="text-audit-sampling">
+                      {auditDetails.sampling}
+                    </p>
+                  </div>
+                )}
+
               </div>
 
               {/* Section Échantillonnage - Données soumises par l'auditeur */}
