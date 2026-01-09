@@ -1259,42 +1259,42 @@ export default function AuditDetailsPage() {
                 {isEditingAuditInfo ? (
                   <div className="space-y-3">
                     <div>
-                      <Label className="text-xs">Simple</Label>
+                      <Label className="text-xs">Sample</Label>
                       <Input
                         className="h-9 text-sm"
                         value={auditInfoData.simple}
                         onChange={(e) => setAuditInfoData({ ...auditInfoData, simple: e.target.value })}
-                        placeholder="Simple"
+                        placeholder="Sample"
                         data-testid="input-simple"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs">Number of samples</Label>
+                      <Label className="text-xs">Le Nombre des samples</Label>
                       <Input
                         className="h-9 text-sm"
                         value={auditInfoData.numberOfSamples}
                         onChange={(e) => setAuditInfoData({ ...auditInfoData, numberOfSamples: e.target.value })}
-                        placeholder="Number of samples"
+                        placeholder="Le Nombre des samples"
                         data-testid="input-number-of-samples"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs">Product</Label>
+                      <Label className="text-xs">Produit</Label>
                       <Input
                         className="h-9 text-sm"
                         value={auditInfoData.product}
                         onChange={(e) => setAuditInfoData({ ...auditInfoData, product: e.target.value })}
-                        placeholder="Product"
+                        placeholder="Produit"
                         data-testid="input-product"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs">Laboratory</Label>
+                      <Label className="text-xs">Laboratoire</Label>
                       <Input
                         className="h-9 text-sm"
                         value={auditInfoData.laboratory}
                         onChange={(e) => setAuditInfoData({ ...auditInfoData, laboratory: e.target.value })}
-                        placeholder="Laboratory"
+                        placeholder="Laboratoire"
                         data-testid="input-laboratory"
                       />
                     </div>
@@ -1302,25 +1302,25 @@ export default function AuditDetailsPage() {
                 ) : (
                   <div className="space-y-2">
                     <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Simple</span>
+                      <span className="text-xs text-muted-foreground">Sample</span>
                       <span className="text-sm font-medium" data-testid="text-simple">
                         {(auditDetails as any).simple || "-"}
                       </span>
                     </div>
                     <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Number of samples</span>
+                      <span className="text-xs text-muted-foreground">Le Nombre des samples</span>
                       <span className="text-sm font-medium" data-testid="text-number-of-samples">
                         {(auditDetails as any).numberOfSamples || "-"}
                       </span>
                     </div>
                     <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Product</span>
+                      <span className="text-xs text-muted-foreground">Produit</span>
                       <span className="text-sm font-medium" data-testid="text-product">
                         {(auditDetails as any).product || "-"}
                       </span>
                     </div>
                     <div className="flex justify-between items-center py-1.5">
-                      <span className="text-xs text-muted-foreground">Laboratory</span>
+                      <span className="text-xs text-muted-foreground">Laboratoire</span>
                       <span className="text-sm font-medium" data-testid="text-laboratory">
                         {(auditDetails as any).laboratory || "-"}
                       </span>
