@@ -78,6 +78,7 @@ export default function AuditsPage() {
   const [filterRisk, setFilterRisk] = useState<string>("all");
   const [filterTypeInspection, setFilterTypeInspection] = useState<string>("all");
   const [filterCertificate, setFilterCertificate] = useState<string>("all");
+  const [filterYear, setFilterYear] = useState<string>("all");
   const [auditeurCodesInput, setAuditeurCodesInput] = useState("");
   const [editAuditeurCodesInput, setEditAuditeurCodesInput] = useState("");
   const [selectedReviewerIds, setSelectedReviewerIds] = useState<string[]>([]);
@@ -299,7 +300,16 @@ export default function AuditsPage() {
     setIsEditingAudit(true);
   };
 
+  // Get available years from audits
+  const availableYears = Array.from(
+    new Set(audits?.map(a => new Date(a.dateAudit).getFullYear()) || [])
+  ).sort((a, b) => b - a);
+
   const filteredAudits = audits?.filter((a) => {
+    // Year filter
+    const matchesYear = filterYear === "all" || 
+      new Date(a.dateAudit).getFullYear().toString() === filterYear;
+    
     // Filtres de colonnes
     const matchesCode = columnFilters.code === "" || 
       a.code?.toLowerCase().includes(columnFilters.code.toLowerCase());
@@ -333,7 +343,7 @@ export default function AuditsPage() {
     const matchesCertificate = columnFilters.certificateProgramme === "" || 
       a.operateur?.certificateProgramme?.toLowerCase().includes(columnFilters.certificateProgramme.toLowerCase());
     
-    return matchesCode && matchesOperateur && matchesAuditeurs && matchesRisk && 
+    return matchesYear && matchesCode && matchesOperateur && matchesAuditeurs && matchesRisk && 
            matchesTypeInspection && matchesTypeVisite && matchesDateInspection && 
            matchesDateExecution && matchesCertificate;
   });
@@ -358,18 +368,33 @@ export default function AuditsPage() {
             Créez et gérez les audits assignés aux auditeurs
           </p>
         </div>
-        <Button
-          onClick={() => {
-            form.reset();
-            setAuditeurCodesInput("");
-            setIsDialogOpen(true);
-          }}
-          data-testid="button-create-audit"
-          className="w-full sm:w-auto"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Nouvel Audit
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Select value={filterYear} onValueChange={setFilterYear}>
+            <SelectTrigger className="w-32" data-testid="filter-year">
+              <SelectValue placeholder="Année" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Toutes</SelectItem>
+              {availableYears.map((year) => (
+                <SelectItem key={year} value={year.toString()}>
+                  {year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            onClick={() => {
+              form.reset();
+              setAuditeurCodesInput("");
+              setIsDialogOpen(true);
+            }}
+            data-testid="button-create-audit"
+            className="flex-1 sm:flex-none"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Nouvel Audit
+          </Button>
+        </div>
       </div>
 
       <Card>

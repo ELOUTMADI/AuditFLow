@@ -5,6 +5,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   Calendar, 
   MapPin, 
@@ -42,15 +49,22 @@ interface AuditWithDetails extends Audit {
 export default function AuditeurHomePage() {
   const { user } = useAuth();
   const [filter, setFilter] = useState<string>("tous");
+  const [yearFilter, setYearFilter] = useState<string>("all");
 
   const { data: audits, isLoading, refetch, isRefetching } = useQuery<AuditWithDetails[]>({
     queryKey: ["/api/auditeurs/me/audits"],
   });
 
-  // Filter all audits by type
+  // Get available years from audits
+  const availableYears = Array.from(
+    new Set(audits?.map(a => new Date(a.dateAudit).getFullYear()) || [])
+  ).sort((a, b) => b - a);
+
+  // Filter all audits by type and year
   const filteredAudits = audits?.filter((a) => {
-    if (filter === "tous") return true;
-    return a.statutAudit === filter;
+    const matchesType = filter === "tous" || a.statutAudit === filter;
+    const matchesYear = yearFilter === "all" || new Date(a.dateAudit).getFullYear().toString() === yearFilter;
+    return matchesType && matchesYear;
   }) || [];
 
   const getStatusBadge = (statut: string) => {
@@ -224,6 +238,21 @@ export default function AuditeurHomePage() {
               {tab.label}
             </Button>
           ))}
+          
+          {/* Year Filter */}
+          <Select value={yearFilter} onValueChange={setYearFilter}>
+            <SelectTrigger className="h-8 w-24 text-xs" data-testid="filter-year">
+              <SelectValue placeholder="Année" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Toutes</SelectItem>
+              {availableYears.map((year) => (
+                <SelectItem key={year} value={year.toString()}>
+                  {year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         {/* Audits List */}

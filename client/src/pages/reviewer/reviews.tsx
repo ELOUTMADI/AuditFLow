@@ -34,6 +34,13 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -161,6 +168,7 @@ export default function ReviewerReviewsPage() {
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
   const [reviewComment, setReviewComment] = useState("");
+  const [yearFilter, setYearFilter] = useState<string>("all");
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -253,13 +261,33 @@ export default function ReviewerReviewsPage() {
     },
   });
 
+  // Get available years from reviews and audits
+  const availableYears = Array.from(
+    new Set([
+      ...(reviews?.map(r => r.dateFinAudit ? new Date(r.dateFinAudit).getFullYear() : null).filter(Boolean) || []),
+      ...(assignedAudits?.map(a => new Date(a.dateAudit).getFullYear()) || [])
+    ] as number[])
+  ).sort((a, b) => b - a);
+
   const filteredRows = unifiedRows.filter((row) => {
     const searchLower = searchTerm.toLowerCase();
-    return !searchTerm || 
+    const matchesSearch = !searchTerm || 
       (row.auditCode ?? "").toLowerCase().includes(searchLower) ||
       (row.auditeurName ?? "").toLowerCase().includes(searchLower) ||
       (row.operateurName ?? "").toLowerCase().includes(searchLower) ||
       (row.siteName ?? "").toLowerCase().includes(searchLower);
+    
+    // Year filter
+    let matchesYear = yearFilter === "all";
+    if (!matchesYear) {
+      if (row.phase === "review" && row.dateExecution) {
+        matchesYear = new Date(row.dateExecution).getFullYear().toString() === yearFilter;
+      } else if (row.phase === "pending_audit" && row.audit?.dateAudit) {
+        matchesYear = new Date(row.audit.dateAudit).getFullYear().toString() === yearFilter;
+      }
+    }
+    
+    return matchesSearch && matchesYear;
   });
 
   const handleOpenReviewDialog = (reviewId: string) => {
@@ -361,15 +389,30 @@ export default function ReviewerReviewsPage() {
           <CardHeader>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <CardTitle>Suivi des audits et reviews</CardTitle>
-              <div className="relative w-full md:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Rechercher..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                  data-testid="input-search-reviews"
-                />
+              <div className="flex items-center gap-2">
+                <Select value={yearFilter} onValueChange={setYearFilter}>
+                  <SelectTrigger className="w-28" data-testid="filter-year">
+                    <SelectValue placeholder="Année" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Toutes</SelectItem>
+                    {availableYears.map((year) => (
+                      <SelectItem key={year} value={year.toString()}>
+                        {year}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <div className="relative w-full md:w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Rechercher..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10"
+                    data-testid="input-search-reviews"
+                  />
+                </div>
               </div>
             </div>
           </CardHeader>
