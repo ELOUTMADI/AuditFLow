@@ -913,6 +913,38 @@ export default function AuditDetailsPage() {
                       </Badge>
                     </div>
                   )}
+                  {auditDetails.operateur.dateSignatureContrat && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Contract Start up date</span>
+                      <span className="text-sm font-medium" data-testid="text-operateur-date-contrat">
+                        {format(new Date(auditDetails.operateur.dateSignatureContrat), "d MMMM yyyy", { locale: fr })}
+                      </span>
+                    </div>
+                  )}
+                  {auditDetails.operateur.deliberationRequested && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Délibération demandée</span>
+                      <Badge variant={auditDetails.operateur.deliberationRequested === "yes" ? "default" : "secondary"} className="text-xs" data-testid="badge-operateur-deliberation">
+                        {auditDetails.operateur.deliberationRequested === "yes" ? "Oui" : "Non"}
+                      </Badge>
+                    </div>
+                  )}
+                  {auditDetails.operateur.adresse && (
+                    <div className="py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground block mb-1">Adresse</span>
+                      <span className="text-sm font-medium" data-testid="text-operateur-adresse">
+                        {auditDetails.operateur.adresse}
+                      </span>
+                    </div>
+                  )}
+                  {auditDetails.operateur.city && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Ville</span>
+                      <span className="text-sm font-medium" data-testid="text-operateur-ville">
+                        {auditDetails.operateur.city}
+                      </span>
+                    </div>
+                  )}
                   {auditDetails.operateur.telephone && (
                     <div className="flex justify-between items-center py-1.5 border-t">
                       <span className="text-xs text-muted-foreground flex items-center gap-1">
