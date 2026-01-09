@@ -1088,7 +1088,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         substanceRecherche,
         multiresidue,
         dateEchantillonnage,
-        typeEchantillon
+        typeEchantillon,
+        // Nouveaux champs texte pour l'auditeur
+        simple,
+        numberOfSamples,
+        product,
+        laboratory: laboratoryText
       } = req.body;
       
       const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
@@ -1164,6 +1169,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (typeEchantillon === "ppca" || typeEchantillon === "auditeur") {
           updateData.typeEchantillon = typeEchantillon;
         }
+      }
+      
+      // Nouveaux champs texte pour l'auditeur
+      if (simple !== undefined) {
+        updateData.simple = simple;
+      }
+      if (numberOfSamples !== undefined) {
+        updateData.numberOfSamples = numberOfSamples;
+      }
+      if (product !== undefined) {
+        updateData.product = product;
+      }
+      if (laboratoryText !== undefined) {
+        updateData.laboratory = laboratoryText;
       }
 
       // Mettre à jour l'audit
