@@ -798,6 +798,14 @@ export default function AuditDetailsPage() {
                       {auditDetails.typeVisite === "A" ? "Annoncée" : "Non annoncée"}
                     </span>
                   </div>
+                  {auditDetails.sampling && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Sampling</span>
+                      <span className="text-sm font-medium" data-testid="text-sampling">
+                        {auditDetails.sampling}
+                      </span>
+                    </div>
+                  )}
                   {auditDetails.observations && (
                     <div className="py-1.5 border-b">
                       <span className="text-xs text-muted-foreground block mb-1">Observations</span>
