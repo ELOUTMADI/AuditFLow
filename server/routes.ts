@@ -1867,6 +1867,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Assign reviewer to an audit (for pending audits without reviews yet)
+  app.patch("/api/audits/:id/assign-reviewer", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const { reviewerUserId } = req.body;
+      
+      if (!reviewerUserId) {
+        return res.status(400).json({ message: "reviewerUserId est requis" });
+      }
+
+      // Verify the reviewer exists and is in the same organisation
+      const reviewerUser = await storage.getUser(reviewerUserId);
+      if (!reviewerUser || reviewerUser.idOrganisation !== organisationId) {
+        return res.status(404).json({ message: "Reviewer non trouvé" });
+      }
+
+      if (reviewerUser.role !== "reviewer") {
+        return res.status(400).json({ message: "L'utilisateur n'est pas un reviewer" });
+      }
+
+      // Update the audit's reviewerUserIds
+      const audit = await storage.updateAudit(req.params.id, { 
+        reviewerUserIds: [reviewerUserId] 
+      }, organisationId);
+      
+      res.json(audit);
+    } catch (error) {
+      console.error("Error assigning reviewer to audit:", error);
+      res.status(500).json({ message: "Erreur lors de l'assignation du reviewer à l'audit" });
+    }
+  });
+
   // Delete review
   app.delete("/api/reviews/:id", isAuthenticated, isAdmin, async (req: any, res) => {
     try {

@@ -198,6 +198,7 @@ export default function ReviewsPage() {
   const [filterReviewer, setFilterReviewer] = useState<string>("all");
   const [filterStatut, setFilterStatut] = useState<string>("all");
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
+  const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedReviewerUserId, setSelectedReviewerUserId] = useState<string>("");
@@ -231,13 +232,13 @@ export default function ReviewsPage() {
   const unifiedRows: UnifiedRow[] = (() => {
     const rows: UnifiedRow[] = [];
     
-    // Ajouter les audits en attente d'exécution (avec reviewer assigné mais pas encore exécutés)
+    // Ajouter les audits en attente d'exécution (pas encore exécutés, avec ou sans reviewer)
     audits?.forEach(audit => {
-      const hasReviewerAssigned = audit.reviewerUserIds && audit.reviewerUserIds.length > 0;
       const hasReview = reviews?.some(r => r.idAudit === audit.id);
       const isNotExecuted = !audit.dateExecution;
       
-      if (hasReviewerAssigned && !hasReview && isNotExecuted) {
+      if (!hasReview && isNotExecuted) {
+        const hasReviewerAssigned = audit.reviewerUserIds && audit.reviewerUserIds.length > 0;
         const assignedReviewers = reviewerUsers?.filter(r => 
           audit.reviewerUserIds?.includes(r.id)
         ) || [];
@@ -330,7 +331,7 @@ export default function ReviewsPage() {
     },
   });
 
-  const assignReviewerMutation = useMutation({
+  const assignReviewerToReviewMutation = useMutation({
     mutationFn: async ({ reviewId, reviewerUserId }: { reviewId: string; reviewerUserId: string }) => {
       return await apiRequest("PATCH", `/api/reviews/${reviewId}/assign-reviewer`, {
         reviewerUserId,
@@ -355,18 +356,51 @@ export default function ReviewsPage() {
     },
   });
 
-  const handleOpenAssignDialog = (reviewId: string, currentReviewerUserId?: string | null) => {
+  const assignReviewerToAuditMutation = useMutation({
+    mutationFn: async ({ auditId, reviewerUserId }: { auditId: string; reviewerUserId: string }) => {
+      return await apiRequest("PATCH", `/api/audits/${auditId}/assign-reviewer`, {
+        reviewerUserId,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/audits"] });
+      setIsAssignDialogOpen(false);
+      setSelectedAuditId(null);
+      setSelectedReviewerUserId("");
+      toast({
+        title: "Reviewer assigné",
+        description: "Le reviewer a été assigné à l'audit avec succès.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erreur",
+        description: "Impossible d'assigner le reviewer à l'audit.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleOpenAssignDialog = (reviewId: string | null, auditId: string | null, currentReviewerUserId?: string | null) => {
     setSelectedReviewId(reviewId);
+    setSelectedAuditId(auditId);
     setSelectedReviewerUserId(currentReviewerUserId || "");
     setIsAssignDialogOpen(true);
   };
 
   const handleAssignReviewer = () => {
-    if (selectedReviewId && selectedReviewerUserId) {
-      assignReviewerMutation.mutate({
-        reviewId: selectedReviewId,
-        reviewerUserId: selectedReviewerUserId,
-      });
+    if (selectedReviewerUserId) {
+      if (selectedReviewId) {
+        assignReviewerToReviewMutation.mutate({
+          reviewId: selectedReviewId,
+          reviewerUserId: selectedReviewerUserId,
+        });
+      } else if (selectedAuditId) {
+        assignReviewerToAuditMutation.mutate({
+          auditId: selectedAuditId,
+          reviewerUserId: selectedReviewerUserId,
+        });
+      }
     }
   };
 
@@ -1015,17 +1049,27 @@ export default function ReviewsPage() {
                             ) : (
                               <span className="text-sm text-muted-foreground">-</span>
                             )}
-                            {!isPending && row.review && (
+                            {isPending && row.audit ? (
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                onClick={() => handleOpenAssignDialog(row.review!.id, row.reviewerUserId)}
+                                onClick={() => handleOpenAssignDialog(null, row.audit!.id, row.reviewerUserIds?.[0] || null)}
+                                data-testid={`button-assign-reviewer-${row.id}`}
+                                title={row.reviewerName ? "Changer le reviewer" : "Assigner un reviewer"}
+                              >
+                                <UserCheck className="w-4 h-4 text-muted-foreground" />
+                              </Button>
+                            ) : row.review ? (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => handleOpenAssignDialog(row.review!.id, null, row.reviewerUserId)}
                                 data-testid={`button-assign-reviewer-${row.id}`}
                                 title={row.reviewerUserId ? "Changer le reviewer" : "Assigner un reviewer"}
                               >
                                 <UserCheck className="w-4 h-4 text-muted-foreground" />
                               </Button>
-                            )}
+                            ) : null}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -1285,10 +1329,10 @@ export default function ReviewsPage() {
             </Button>
             <Button
               onClick={handleAssignReviewer}
-              disabled={!selectedReviewerUserId || assignReviewerMutation.isPending}
+              disabled={!selectedReviewerUserId || assignReviewerToReviewMutation.isPending || assignReviewerToAuditMutation.isPending}
               data-testid="button-confirm-assign"
             >
-              {assignReviewerMutation.isPending ? "Assignation..." : "Assigner"}
+              {(assignReviewerToReviewMutation.isPending || assignReviewerToAuditMutation.isPending) ? "Assignation..." : "Assigner"}
             </Button>
           </DialogFooter>
         </DialogContent>
