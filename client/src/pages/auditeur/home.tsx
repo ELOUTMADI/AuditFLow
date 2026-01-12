@@ -98,18 +98,28 @@ export default function AuditeurHomePage() {
     return audit.dateExecution && audit.rapportDeclare === "oui";
   };
 
+  // Helper to check if audit is executed but awaiting report
+  const isAwaitingReport = (audit: AuditWithDetails) => {
+    return audit.dateExecution && audit.rapportDeclare !== "oui";
+  };
+
   // Organize audits into groups
-  // An audit is only "Terminé" if it has dateExecution AND rapportDeclare === "oui"
+  // - "Terminé" = dateExecution AND rapportDeclare === "oui"
+  // - "En attente rapport" = dateExecution but rapportDeclare !== "oui"
+  // - "En retard/Aujourd'hui/À venir" = NO dateExecution (not yet executed)
   const organizedAudits = {
     enRetard: filteredAudits
-      .filter(a => !isAuditCompleted(a) && isLate(a.dateAudit))
+      .filter(a => !a.dateExecution && isLate(a.dateAudit))
       .sort((a, b) => new Date(b.dateAudit).getTime() - new Date(a.dateAudit).getTime()),
     aujourdhui: filteredAudits
-      .filter(a => !isAuditCompleted(a) && isToday(a.dateAudit))
+      .filter(a => !a.dateExecution && isToday(a.dateAudit))
       .sort((a, b) => new Date(b.dateAudit).getTime() - new Date(a.dateAudit).getTime()),
     aVenir: filteredAudits
-      .filter(a => !isAuditCompleted(a) && !isLate(a.dateAudit) && !isToday(a.dateAudit))
+      .filter(a => !a.dateExecution && !isLate(a.dateAudit) && !isToday(a.dateAudit))
       .sort((a, b) => new Date(a.dateAudit).getTime() - new Date(b.dateAudit).getTime()),
+    enAttenteRapport: filteredAudits
+      .filter(a => isAwaitingReport(a))
+      .sort((a, b) => new Date(b.dateExecution!).getTime() - new Date(a.dateExecution!).getTime()),
     termines: filteredAudits
       .filter(a => isAuditCompleted(a))
       .sort((a, b) => new Date(b.dateExecution!).getTime() - new Date(a.dateExecution!).getTime()),
@@ -316,6 +326,21 @@ export default function AuditeurHomePage() {
                   </div>
                   <div className="space-y-2">
                     {organizedAudits.aVenir.map((audit) => renderAuditCard(audit, "primary"))}
+                  </div>
+                </div>
+              )}
+
+              {/* Section: En attente rapport */}
+              {organizedAudits.enAttenteRapport.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-orange-500" />
+                    <h3 className="text-sm font-semibold text-orange-600 dark:text-orange-400">
+                      En attente rapport ({organizedAudits.enAttenteRapport.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {organizedAudits.enAttenteRapport.map((audit) => renderAuditCard(audit, "orange"))}
                   </div>
                 </div>
               )}
