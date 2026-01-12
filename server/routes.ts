@@ -926,13 +926,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const organisationId = getOrganisationId(req.currentUser);
       const audits = await storage.getAuditsByAuditeur(auditeur.id, organisationId);
       
-      // Enrichir les audits avec les informations de l'opérateur et du site
+      // Enrichir les audits avec les informations de l'opérateur, du site, et du statut du rapport
       const auditsWithDetails = await Promise.all(audits.map(async (audit) => {
         const operateur = await storage.getOperateur(audit.idOperateur, organisationId);
         const site = audit.idSiteAudit ? await storage.getSite(audit.idSiteAudit, organisationId) : null;
         
+        // Si l'audit a une dateExecution, récupérer la review pour savoir si le rapport est déclaré
+        let rapportDeclare: "oui" | "non" | null = null;
+        if (audit.dateExecution) {
+          const review = await storage.getReviewByAudit(audit.id, organisationId);
+          if (review) {
+            rapportDeclare = review.rapportDeclare as "oui" | "non" | null;
+          }
+        }
+        
         return {
           ...audit,
+          rapportDeclare,
           operateur: operateur ? {
             raisonSociale: operateur.nomOperateur,
             codeOperateur: operateur.code,

@@ -36,6 +36,7 @@ import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 import { GPSTracker } from "@/components/auditeur/gps-tracker";
 
 interface AuditWithDetails extends Audit {
+  rapportDeclare?: "oui" | "non" | null;
   operateur?: {
     raisonSociale: string;
     codeOperateur: string;
@@ -92,19 +93,25 @@ export default function AuditeurHomePage() {
     return auditDate.getTime() === today.getTime();
   };
 
+  // Helper to check if audit is truly completed (dateExecution + rapportDeclare === "oui")
+  const isAuditCompleted = (audit: AuditWithDetails) => {
+    return audit.dateExecution && audit.rapportDeclare === "oui";
+  };
+
   // Organize audits into groups
+  // An audit is only "Terminé" if it has dateExecution AND rapportDeclare === "oui"
   const organizedAudits = {
     enRetard: filteredAudits
-      .filter(a => !a.dateExecution && isLate(a.dateAudit))
+      .filter(a => !isAuditCompleted(a) && isLate(a.dateAudit))
       .sort((a, b) => new Date(b.dateAudit).getTime() - new Date(a.dateAudit).getTime()),
     aujourdhui: filteredAudits
-      .filter(a => !a.dateExecution && isToday(a.dateAudit))
+      .filter(a => !isAuditCompleted(a) && isToday(a.dateAudit))
       .sort((a, b) => new Date(b.dateAudit).getTime() - new Date(a.dateAudit).getTime()),
     aVenir: filteredAudits
-      .filter(a => !a.dateExecution && !isLate(a.dateAudit) && !isToday(a.dateAudit))
+      .filter(a => !isAuditCompleted(a) && !isLate(a.dateAudit) && !isToday(a.dateAudit))
       .sort((a, b) => new Date(a.dateAudit).getTime() - new Date(b.dateAudit).getTime()),
     termines: filteredAudits
-      .filter(a => a.dateExecution)
+      .filter(a => isAuditCompleted(a))
       .sort((a, b) => new Date(b.dateExecution!).getTime() - new Date(a.dateExecution!).getTime()),
   };
 
@@ -134,10 +141,15 @@ export default function AuditeurHomePage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-2">
                     {getStatusBadge(audit.statutAudit)}
-                    {audit.dateExecution ? (
+                    {isAuditCompleted(audit) ? (
                       <Badge variant="outline" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs">
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                         Terminé
+                      </Badge>
+                    ) : audit.dateExecution && audit.rapportDeclare !== "oui" ? (
+                      <Badge variant="outline" className="bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300 border-orange-200 dark:border-orange-800 text-xs">
+                        <Clock className="w-3 h-3 mr-1" />
+                        En attente rapport
                       </Badge>
                     ) : isLate(audit.dateAudit) ? (
                       <Badge variant="outline" className="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-800 text-xs">
