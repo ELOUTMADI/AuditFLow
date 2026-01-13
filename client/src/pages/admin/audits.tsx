@@ -602,29 +602,21 @@ export default function AuditsPage() {
             <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto px-1">
               <FormField
                 control={form.control}
-                name="code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Code d'audit *</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Ex: AUD-2025-001"
-                        {...field}
-                        data-testid="input-code-audit"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
                 name="idOperateur"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Opérateur *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select 
+                      onValueChange={(value) => {
+                        field.onChange(value);
+                        // Auto-fill code with operator code
+                        const selectedOp = operateurs?.find(op => op.id === value);
+                        if (selectedOp) {
+                          form.setValue("code", selectedOp.code);
+                        }
+                      }} 
+                      value={field.value}
+                    >
                       <FormControl>
                         <SelectTrigger data-testid="select-operateur">
                           <SelectValue placeholder="Sélectionner un opérateur..." />
@@ -633,11 +625,32 @@ export default function AuditsPage() {
                       <SelectContent>
                         {operateurs?.map((op) => (
                           <SelectItem key={op.id} value={op.id}>
-                            {op.nomOperateur}
+                            {op.nomOperateur} ({op.code})
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Code d'audit</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Sélectionnez un opérateur..."
+                        {...field}
+                        disabled
+                        className="bg-muted"
+                        data-testid="input-code-audit"
+                      />
+                    </FormControl>
+                    <p className="text-xs text-muted-foreground">Le code est automatiquement celui de l'opérateur</p>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -1034,14 +1047,17 @@ export default function AuditsPage() {
                   name="code"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Code d'audit *</FormLabel>
+                      <FormLabel>Code d'audit</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="Ex: AUD-2025-001"
+                          placeholder="Code de l'opérateur"
                           {...field}
+                          disabled
+                          className="bg-muted"
                           data-testid="input-edit-code-audit"
                         />
                       </FormControl>
+                      <p className="text-xs text-muted-foreground">Le code est celui de l'opérateur</p>
                       <FormMessage />
                     </FormItem>
                   )}
