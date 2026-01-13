@@ -898,7 +898,7 @@ export default function AuditsPage() {
 
                   return (
                     <FormItem>
-                      <FormLabel>Reviewers (optionnel)</FormLabel>
+                      <FormLabel>Reviewers *</FormLabel>
                       <div className="relative">
                         <FormControl>
                           <Input
@@ -1324,7 +1324,7 @@ export default function AuditsPage() {
 
                     return (
                       <FormItem>
-                        <FormLabel>Reviewers (optionnel)</FormLabel>
+                        <FormLabel>Reviewers *</FormLabel>
                         <div className="relative">
                           <FormControl>
                             <Input
