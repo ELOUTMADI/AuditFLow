@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Operateur, InsertOperateur } from "@shared/schema";
@@ -74,7 +75,7 @@ export default function OperateursPage() {
       fax: null,
       dateSignatureContrat: null,
       certificateProgramme: "",
-      activite: "" as any,
+      activites: [],
       alreadyCertified: "no",
       deliberationRequested: null,
       statutPaiement: null,
@@ -193,7 +194,7 @@ export default function OperateursPage() {
       fax: operateur.fax || null,
       dateSignatureContrat: operateur.dateSignatureContrat || null,
       certificateProgramme: operateur.certificateProgramme || "",
-      activite: (operateur.activite as "A" | "B" | "C" | "D" | "E" | "F") || "" as any,
+      activites: (operateur.activites as string[]) || [],
       alreadyCertified: (operateur.alreadyCertified as "yes" | "no") || "no",
       deliberationRequested: (operateur.deliberationRequested as "yes" | "no" | null) || null,
       statutPaiement: (operateur.statutPaiement as "Payé" | "Partiel" | "En attente" | null) || null,
@@ -601,28 +602,35 @@ export default function OperateursPage() {
                 )}
               />
 
-              {/* 12. Activity */}
+              {/* 12. Activities (Multiple selection) */}
               <FormField
                 control={form.control}
-                name="activite"
+                name="activites"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Activité *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value || undefined}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-type-audit">
-                          <SelectValue placeholder="Sélectionnez l'activité..." />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="A">A</SelectItem>
-                        <SelectItem value="B">B</SelectItem>
-                        <SelectItem value="C">C</SelectItem>
-                        <SelectItem value="D">D</SelectItem>
-                        <SelectItem value="E">E</SelectItem>
-                        <SelectItem value="F">F</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <FormLabel>Activités *</FormLabel>
+                    <div className="flex flex-wrap gap-3">
+                      {["A", "B", "C", "D", "E", "F"].map((activity) => (
+                        <label
+                          key={activity}
+                          className="flex items-center gap-2 cursor-pointer"
+                        >
+                          <Checkbox
+                            data-testid={`checkbox-activity-${activity}`}
+                            checked={(field.value || []).includes(activity)}
+                            onCheckedChange={(checked) => {
+                              const currentValues = field.value || [];
+                              if (checked) {
+                                field.onChange([...currentValues, activity]);
+                              } else {
+                                field.onChange(currentValues.filter((v: string) => v !== activity));
+                              }
+                            }}
+                          />
+                          <span className="text-sm font-medium">{activity}</span>
+                        </label>
+                      ))}
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -1009,9 +1017,11 @@ export default function OperateursPage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">Activité</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">Activités</h4>
                     <p data-testid="text-activity">
-                      {viewingOperateur.activite || "-"}
+                      {viewingOperateur.activites && viewingOperateur.activites.length > 0 
+                        ? viewingOperateur.activites.join(", ") 
+                        : "-"}
                     </p>
                   </div>
                 </div>
