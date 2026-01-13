@@ -53,8 +53,8 @@ export default function ReferencesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Références</h1>
-        <p className="text-sm sm:text-base text-muted-foreground">
+        <h1 className="text-xl font-semibold mb-1">Références</h1>
+        <p className="text-xs text-muted-foreground">
           Signification des codes et symboles utilisés dans le système
         </p>
       </div>

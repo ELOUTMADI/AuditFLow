@@ -54,8 +54,8 @@ export default function KilometragesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Kilométrages</h1>
-        <p className="text-sm sm:text-base text-muted-foreground">
+        <h1 className="text-xl font-semibold mb-1">Kilométrages</h1>
+        <p className="text-xs text-muted-foreground">
           Consultez les distances parcourues par les auditeurs
         </p>
       </div>
@@ -73,7 +73,7 @@ export default function KilometragesPage() {
               <Skeleton className="h-8 w-24" />
             ) : (
               <>
-                <div className="text-3xl font-bold">{totalKm.toFixed(2)}</div>
+                <div className="text-2xl font-bold">{totalKm.toFixed(2)}</div>
                 <p className="text-xs text-muted-foreground mt-1">kilomètres</p>
               </>
             )}
@@ -88,7 +88,7 @@ export default function KilometragesPage() {
             <Calendar className="w-5 h-5 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">
+            <div className="text-2xl font-bold">
               {new Set(kilometrages?.map(k => k.idAuditeur)).size || 0}
             </div>
             <p className="text-xs text-muted-foreground mt-1">auditeurs</p>
@@ -103,7 +103,7 @@ export default function KilometragesPage() {
             <TrendingUp className="w-5 h-5 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">
+            <div className="text-2xl font-bold">
               {kilometrages && kilometrages.length > 0
                 ? (totalKm / kilometrages.length).toFixed(2)
                 : "0.00"}

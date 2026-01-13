@@ -236,8 +236,8 @@ export default function OperateursPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Opérateurs</h1>
-          <p className="text-sm sm:text-base text-muted-foreground">
+          <h1 className="text-xl font-semibold mb-1">Opérateurs</h1>
+          <p className="text-xs text-muted-foreground">
             Gérez les opérateurs et leurs sites
           </p>
         </div>
@@ -744,7 +744,7 @@ export default function OperateursPage() {
 
               {/* Section de paiement */}
               <div className="space-y-4 pt-4 border-t">
-                <h3 className="text-lg font-semibold">Informations de paiement</h3>
+                <h3 className="text-sm font-semibold">Informations de paiement</h3>
                 
                 {/* 16. Statut de paiement */}
                 <FormField
@@ -825,7 +825,7 @@ export default function OperateursPage() {
                   <div className="p-3 bg-muted rounded-md">
                     <div className="flex justify-between items-center">
                       <span className="text-sm font-medium">Reste à payer:</span>
-                      <span className="text-lg font-bold text-primary">
+                      <span className="text-base font-bold text-primary">
                         {((form.watch("montantTotal") || 0) - (form.watch("montantPaye") || 0)).toFixed(2)} MAD
                       </span>
                     </div>
@@ -883,7 +883,7 @@ export default function OperateursPage() {
             <div className="space-y-6" data-testid="content-operateur-details">
               {/* Section 1: Informations principales */}
               <div>
-                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
                   <FileCheck className="w-4 h-4" />
                   Informations principales
                 </h3>
@@ -921,7 +921,7 @@ export default function OperateursPage() {
 
               {/* Section 2: Adresse & Localisation */}
               <div>
-                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
                   <MapPin className="w-4 h-4" />
                   Adresse & Localisation
                 </h3>
@@ -945,7 +945,7 @@ export default function OperateursPage() {
 
               {/* Section 3: Contact */}
               <div>
-                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
                   <Mail className="w-4 h-4" />
                   Contact
                 </h3>
@@ -969,7 +969,7 @@ export default function OperateursPage() {
 
               {/* Section 4: Certification & Audit */}
               <div>
-                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
                   <Award className="w-4 h-4" />
                   Certification & Audit
                 </h3>
@@ -1028,7 +1028,7 @@ export default function OperateursPage() {
 
                 {/* Section de paiement */}
                 <div className="space-y-4 pt-4 border-t">
-                  <h3 className="text-lg font-semibold">Informations de paiement</h3>
+                  <h3 className="text-sm font-semibold">Informations de paiement</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <h4 className="text-sm font-medium text-muted-foreground">Statut de paiement</h4>
@@ -1047,21 +1047,21 @@ export default function OperateursPage() {
                     
                     <div className="space-y-2">
                       <h4 className="text-sm font-medium text-muted-foreground">Montant total</h4>
-                      <p className="text-lg font-semibold" data-testid="text-montant-total">
+                      <p className="text-base font-semibold" data-testid="text-montant-total">
                         {viewingOperateur.montantTotal ? `${parseFloat(viewingOperateur.montantTotal as string).toFixed(2)} MAD` : '0.00 MAD'}
                       </p>
                     </div>
 
                     <div className="space-y-2">
                       <h4 className="text-sm font-medium text-muted-foreground">Montant payé</h4>
-                      <p className="text-lg font-semibold text-green-600 dark:text-green-400" data-testid="text-montant-paye">
+                      <p className="text-base font-semibold text-green-600 dark:text-green-400" data-testid="text-montant-paye">
                         {viewingOperateur.montantPaye ? `${parseFloat(viewingOperateur.montantPaye as string).toFixed(2)} MAD` : '0.00 MAD'}
                       </p>
                     </div>
 
                     <div className="space-y-2">
                       <h4 className="text-sm font-medium text-muted-foreground">Reste à payer</h4>
-                      <p className="text-lg font-bold text-primary" data-testid="text-reste-payer">
+                      <p className="text-base font-bold text-primary" data-testid="text-reste-payer">
                         {(() => {
                           const total = viewingOperateur.montantTotal ? parseFloat(viewingOperateur.montantTotal as string) : 0;
                           const paye = viewingOperateur.montantPaye ? parseFloat(viewingOperateur.montantPaye as string) : 0;

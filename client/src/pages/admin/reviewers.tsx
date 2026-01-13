@@ -195,8 +195,8 @@ export default function ReviewersPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Reviewers</h1>
-          <p className="text-sm sm:text-base text-muted-foreground">
+          <h1 className="text-xl font-semibold mb-1">Reviewers</h1>
+          <p className="text-xs text-muted-foreground">
             Gérez les comptes reviewers pour les validations d'audits
           </p>
         </div>

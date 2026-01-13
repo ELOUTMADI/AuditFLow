@@ -50,8 +50,8 @@ export default function CartePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold mb-2">Carte en direct</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-xl font-semibold mb-1">Carte en direct</h1>
+        <p className="text-xs text-muted-foreground">
           Suivez la position en temps réel de vos auditeurs actifs
         </p>
       </div>
@@ -107,7 +107,7 @@ export default function CartePage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-1">{activeAuditeurs.length}</div>
+              <div className="text-2xl font-bold mb-1">{activeAuditeurs.length}</div>
               <p className="text-sm text-muted-foreground">En déplacement</p>
             </CardContent>
           </Card>

@@ -73,8 +73,8 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold mb-2">Tableau de bord</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-xl font-semibold mb-1">Tableau de bord</h1>
+        <p className="text-xs text-muted-foreground">
           Vue d'ensemble de vos audits et activités
         </p>
       </div>
@@ -95,7 +95,7 @@ export default function AdminDashboard() {
               {isLoading ? (
                 <Skeleton className="h-8 w-16" />
               ) : (
-                <div className="text-3xl font-bold">{stat.value}</div>
+                <div className="text-2xl font-bold">{stat.value}</div>
               )}
             </CardContent>
           </Card>
