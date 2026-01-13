@@ -620,9 +620,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error creating operateur:", error);
       
-      if (error.code === '23505' && error.constraint === 'operateurs_code_nom_operateur_unique') {
+      // Handle custom code uniqueness error
+      if (error.message === "Un opérateur avec ce code existe déjà") {
+        return res.status(409).json({ error: error.message });
+      }
+      
+      if (error.code === '23505') {
         return res.status(409).json({ 
-          error: "Un opérateur avec ce code et ce nom existe déjà. Veuillez utiliser une combinaison unique." 
+          error: "Un opérateur avec ce code existe déjà" 
         });
       }
       
@@ -645,9 +650,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error updating operateur:", error);
       
-      if (error.code === '23505' && error.constraint === 'operateurs_code_nom_operateur_unique') {
+      // Handle custom code uniqueness error
+      if (error.message === "Un opérateur avec ce code existe déjà") {
+        return res.status(409).json({ error: error.message });
+      }
+      
+      if (error.code === '23505') {
         return res.status(409).json({ 
-          error: "Un opérateur avec ce code et ce nom existe déjà. Veuillez utiliser une combinaison unique." 
+          error: "Un opérateur avec ce code existe déjà" 
         });
       }
       
