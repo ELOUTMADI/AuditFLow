@@ -39,7 +39,7 @@ import {
   type InsertReview,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte, desc, inArray } from "drizzle-orm";
+import { eq, and, gte, lte, desc, inArray, sql } from "drizzle-orm";
 import { randomBytes } from "crypto";
 
 export type AuditWithDetails = Audit & {
@@ -195,7 +195,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
+    // Case-insensitive email comparison
+    const [user] = await db.select().from(users).where(sql`LOWER(${users.email}) = LOWER(${email})`);
     return user;
   }
 
@@ -329,10 +330,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAuditeurByCode(code: string, organisationId: string): Promise<Auditeur | undefined> {
+    // Case-insensitive code comparison
     const [auditeur] = await db
       .select()
       .from(auditeurs)
-      .where(and(eq(auditeurs.code, code), eq(auditeurs.idOrganisation, organisationId)));
+      .where(and(sql`LOWER(${auditeurs.code}) = LOWER(${code})`, eq(auditeurs.idOrganisation, organisationId)));
     return auditeur;
   }
 
