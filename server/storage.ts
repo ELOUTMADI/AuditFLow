@@ -671,9 +671,26 @@ export class DatabaseStorage implements IStorage {
         }
       }
       
+      // Get operator code and use it as audit code
+      const [operateur] = await tx
+        .select()
+        .from(operateurs)
+        .where(eq(operateurs.id, auditFields.idOperateur));
+      
+      if (!operateur) {
+        throw new Error("Opérateur introuvable");
+      }
+      
+      // Use operator code as audit code
+      const auditFieldsWithCode = {
+        ...auditFields,
+        code: operateur.code,
+        idOrganisation,
+      };
+      
       const [audit] = await tx
         .insert(audits)
-        .values([{ ...auditFields, idOrganisation } as InsertAudit])
+        .values([auditFieldsWithCode as InsertAudit])
         .returning();
 
       if (idAuditeurs && idAuditeurs.length > 0) {

@@ -215,7 +215,7 @@ export const operateurs = pgTable("operateurs", {
   montantPaye: decimal("montant_paye", { precision: 10, scale: 2 }).default("0"),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
-  uniqueCodeNom: unique().on(table.code, table.nomOperateur),
+  uniqueCodePerOrg: unique().on(table.code, table.idOrganisation),
 }));
 
 export const operateursRelations = relations(operateurs, ({ one, many }) => ({
