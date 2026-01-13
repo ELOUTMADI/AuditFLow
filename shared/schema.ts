@@ -98,6 +98,96 @@ export const insertUserSchema = createInsertSchema(users).omit({
 export type InsertUser = z.infer<typeof insertUserSchema>;
 
 // ============================================================
+// REFERENCE TABLES (Dynamically managed by admin)
+// ============================================================
+
+// Table: Programmes de Certification
+export const programmesCertification = pgTable("programmes_certification", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  nom: varchar("nom").notNull(),
+  description: text("description"),
+  statut: varchar("statut", { enum: ["actif", "inactif"] })
+    .notNull()
+    .default("actif"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const programmesCertificationRelations = relations(programmesCertification, ({ one }) => ({
+  organisation: one(organisations, {
+    fields: [programmesCertification.idOrganisation],
+    references: [organisations.id],
+  }),
+}));
+
+export const insertProgrammeCertificationSchema = createInsertSchema(programmesCertification).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertProgrammeCertification = z.infer<typeof insertProgrammeCertificationSchema>;
+export type ProgrammeCertification = typeof programmesCertification.$inferSelect;
+
+// Table: Types de Non-Conformité
+export const typesNonConformite = pgTable("types_non_conformite", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  nom: varchar("nom").notNull(),
+  description: text("description"),
+  statut: varchar("statut", { enum: ["actif", "inactif"] })
+    .notNull()
+    .default("actif"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const typesNonConformiteRelations = relations(typesNonConformite, ({ one }) => ({
+  organisation: one(organisations, {
+    fields: [typesNonConformite.idOrganisation],
+    references: [organisations.id],
+  }),
+}));
+
+export const insertTypeNonConformiteSchema = createInsertSchema(typesNonConformite).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertTypeNonConformite = z.infer<typeof insertTypeNonConformiteSchema>;
+export type TypeNonConformite = typeof typesNonConformite.$inferSelect;
+
+// Table: Laboratoires
+export const laboratoires = pgTable("laboratoires", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  nom: varchar("nom").notNull(),
+  adresse: text("adresse"),
+  telephone: varchar("telephone"),
+  email: varchar("email"),
+  statut: varchar("statut", { enum: ["actif", "inactif"] })
+    .notNull()
+    .default("actif"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const laboratoiresRelations = relations(laboratoires, ({ one }) => ({
+  organisation: one(organisations, {
+    fields: [laboratoires.idOrganisation],
+    references: [organisations.id],
+  }),
+}));
+
+export const insertLaboratoireSchema = createInsertSchema(laboratoires).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertLaboratoire = z.infer<typeof insertLaboratoireSchema>;
+export type Laboratoire = typeof laboratoires.$inferSelect;
+
+// ============================================================
 // AUDIT MANAGEMENT TABLES
 // ============================================================
 

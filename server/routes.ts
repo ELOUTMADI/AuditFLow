@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupEmailPasswordAuth, isAuthenticated, isAdmin, isSuperAdmin, isReviewer, isAdminOrReviewer, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import { ObjectStorageService } from "./objectStorage";
-import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, createAuditWithAuditeursSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema, insertReviewSchema, updateReviewAuditeurSchema, updateReviewReviewerSchema } from "@shared/schema";
+import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, createAuditWithAuditeursSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema, insertReviewSchema, updateReviewAuditeurSchema, updateReviewReviewerSchema, insertProgrammeCertificationSchema, insertTypeNonConformiteSchema, insertLaboratoireSchema, programmesCertification, typesNonConformite, laboratoires } from "@shared/schema";
 import distance from "@turf/distance";
 import { point } from "@turf/helpers";
 import { z } from "zod";
@@ -584,6 +584,205 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error seeding audit types:", error);
       res.status(500).json({ message: "Failed to seed audit types" });
+    }
+  });
+
+  // ============================================================
+  // REFERENCES ROUTES (Programmes, Types NC, Laboratoires)
+  // ============================================================
+
+  // Programmes de Certification
+  app.get("/api/programmes-certification", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const programmes = await db
+        .select()
+        .from(programmesCertification)
+        .where(eq(programmesCertification.idOrganisation, organisationId))
+        .orderBy(programmesCertification.nom);
+      res.json(programmes);
+    } catch (error) {
+      console.error("Error fetching programmes certification:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/programmes-certification", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validated = insertProgrammeCertificationSchema.parse(req.body);
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Accès non autorisé" });
+      }
+      const [programme] = await db.insert(programmesCertification).values(validated).returning();
+      res.json(programme);
+    } catch (error) {
+      console.error("Error creating programme certification:", error);
+      res.status(400).json({ error: "Invalid data" });
+    }
+  });
+
+  app.patch("/api/programmes-certification/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const [programme] = await db
+        .update(programmesCertification)
+        .set({ ...req.body, idOrganisation: organisationId })
+        .where(and(
+          eq(programmesCertification.id, req.params.id),
+          eq(programmesCertification.idOrganisation, organisationId)
+        ))
+        .returning();
+      if (!programme) return res.status(404).json({ error: "Programme non trouvé" });
+      res.json(programme);
+    } catch (error) {
+      console.error("Error updating programme certification:", error);
+      res.status(400).json({ error: "Invalid data" });
+    }
+  });
+
+  app.delete("/api/programmes-certification/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      await db
+        .delete(programmesCertification)
+        .where(and(
+          eq(programmesCertification.id, req.params.id),
+          eq(programmesCertification.idOrganisation, organisationId)
+        ));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting programme certification:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Types de Non-Conformité
+  app.get("/api/types-non-conformite", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const types = await db
+        .select()
+        .from(typesNonConformite)
+        .where(eq(typesNonConformite.idOrganisation, organisationId))
+        .orderBy(typesNonConformite.nom);
+      res.json(types);
+    } catch (error) {
+      console.error("Error fetching types non-conformite:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/types-non-conformite", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validated = insertTypeNonConformiteSchema.parse(req.body);
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Accès non autorisé" });
+      }
+      const [type] = await db.insert(typesNonConformite).values(validated).returning();
+      res.json(type);
+    } catch (error) {
+      console.error("Error creating type non-conformite:", error);
+      res.status(400).json({ error: "Invalid data" });
+    }
+  });
+
+  app.patch("/api/types-non-conformite/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const [type] = await db
+        .update(typesNonConformite)
+        .set({ ...req.body, idOrganisation: organisationId })
+        .where(and(
+          eq(typesNonConformite.id, req.params.id),
+          eq(typesNonConformite.idOrganisation, organisationId)
+        ))
+        .returning();
+      if (!type) return res.status(404).json({ error: "Type non trouvé" });
+      res.json(type);
+    } catch (error) {
+      console.error("Error updating type non-conformite:", error);
+      res.status(400).json({ error: "Invalid data" });
+    }
+  });
+
+  app.delete("/api/types-non-conformite/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      await db
+        .delete(typesNonConformite)
+        .where(and(
+          eq(typesNonConformite.id, req.params.id),
+          eq(typesNonConformite.idOrganisation, organisationId)
+        ));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting type non-conformite:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Laboratoires
+  app.get("/api/laboratoires", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const labs = await db
+        .select()
+        .from(laboratoires)
+        .where(eq(laboratoires.idOrganisation, organisationId))
+        .orderBy(laboratoires.nom);
+      res.json(labs);
+    } catch (error) {
+      console.error("Error fetching laboratoires:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/laboratoires", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validated = insertLaboratoireSchema.parse(req.body);
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Accès non autorisé" });
+      }
+      const [lab] = await db.insert(laboratoires).values(validated).returning();
+      res.json(lab);
+    } catch (error) {
+      console.error("Error creating laboratoire:", error);
+      res.status(400).json({ error: "Invalid data" });
+    }
+  });
+
+  app.patch("/api/laboratoires/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const [lab] = await db
+        .update(laboratoires)
+        .set({ ...req.body, idOrganisation: organisationId })
+        .where(and(
+          eq(laboratoires.id, req.params.id),
+          eq(laboratoires.idOrganisation, organisationId)
+        ))
+        .returning();
+      if (!lab) return res.status(404).json({ error: "Laboratoire non trouvé" });
+      res.json(lab);
+    } catch (error) {
+      console.error("Error updating laboratoire:", error);
+      res.status(400).json({ error: "Invalid data" });
+    }
+  });
+
+  app.delete("/api/laboratoires/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      await db
+        .delete(laboratoires)
+        .where(and(
+          eq(laboratoires.id, req.params.id),
+          eq(laboratoires.idOrganisation, organisationId)
+        ));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting laboratoire:", error);
+      res.status(500).json({ error: "Internal server error" });
     }
   });
 
