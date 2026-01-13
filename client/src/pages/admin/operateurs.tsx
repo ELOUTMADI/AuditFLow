@@ -31,7 +31,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Operateur, InsertOperateur } from "@shared/schema";
+import type { Operateur, InsertOperateur, ProgrammeCertification } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,6 +58,10 @@ export default function OperateursPage() {
 
   const { data: operateurs, isLoading } = useQuery<Operateur[]>({
     queryKey: ["/api/operateurs"],
+  });
+
+  const { data: programmesCertification } = useQuery<ProgrammeCertification[]>({
+    queryKey: ["/api/programmes-certification"],
   });
 
   const form = useForm<InsertOperateur>({
@@ -650,35 +654,12 @@ export default function OperateursPage() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="LAW 39 12">LAW 39 12</SelectItem>
-                        <SelectItem value="EU EQ">EU EQ</SelectItem>
-                        <SelectItem value="EU EQ NOP">EU EQ NOP</SelectItem>
-                        <SelectItem value="EU EQ LAW 39 12">EU EQ LAW 39 12</SelectItem>
-                        <SelectItem value="EU EQ 39 12">EU EQ 39 12</SelectItem>
-                        <SelectItem value="EU EQ Biosuisse">EU EQ Biosuisse</SelectItem>
-                        <SelectItem value="EU EQ 39 12 NOP">EU EQ 39 12 NOP</SelectItem>
-                        <SelectItem value="AOP">AOP</SelectItem>
-                        <SelectItem value="NOP">NOP</SelectItem>
-                        <SelectItem value="IGP">IGP</SelectItem>
-                        <SelectItem value="LA">LA</SelectItem>
-                        <SelectItem value="DTP 10">DTP 10</SelectItem>
-                        <SelectItem value="DTP 29">DTP 29</SelectItem>
-                        <SelectItem value="INTRANTS">INTRANTS</SelectItem>
-                        <SelectItem value="GLOBAL GAP">GLOBAL GAP</SelectItem>
-                        <SelectItem value="BRC">BRC</SelectItem>
-                        <SelectItem value="DTP10 DTP29">DTP10 DTP29</SelectItem>
-                        <SelectItem value="Know your meal">Know your meal</SelectItem>
-                        <SelectItem value="DTP10 DTP29 IGP">DTP10 DTP29 IGP</SelectItem>
-                        <SelectItem value="EU EQ LAW 39 12 DTP10 DTP29">EU EQ LAW 39 12 DTP10 DTP29</SelectItem>
-                        <SelectItem value="EU EQ LAW 39 12 DTP29">EU EQ LAW 39 12 DTP29</SelectItem>
-                        <SelectItem value="LAW 39 12 SDOQ">LAW 39 12 SDOQ</SelectItem>
-                        <SelectItem value="SDOQ">SDOQ</SelectItem>
-                        <SelectItem value="GACP">GACP</SelectItem>
-                        <SelectItem value="GMP">GMP</SelectItem>
-                        <SelectItem value="GACP GMP">GACP GMP</SelectItem>
-                        <SelectItem value="DTS03">DTS03</SelectItem>
-                        <SelectItem value="EU EQ DTP29">EU EQ DTP29</SelectItem>
-                        <SelectItem value="NOP LOI 39 12 REG 848 18 BIOSUISSE">NOP LOI 39 12 REG 848 18 BIOSUISSE</SelectItem>
+                        {programmesCertification?.filter(prog => prog.statut === "actif").map(prog => (
+                          <SelectItem key={prog.id} value={prog.nom}>{prog.nom}</SelectItem>
+                        ))}
+                        {(!programmesCertification || programmesCertification.filter(prog => prog.statut === "actif").length === 0) && (
+                          <SelectItem value="" disabled>Aucun programme disponible - Ajoutez-en dans Références</SelectItem>
+                        )}
                       </SelectContent>
                     </Select>
                     <FormMessage />

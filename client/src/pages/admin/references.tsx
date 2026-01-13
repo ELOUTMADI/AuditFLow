@@ -124,10 +124,7 @@ export default function ReferencesPage() {
   // Mutations - Programmes
   const createProgrammeMutation = useMutation({
     mutationFn: (data: z.infer<typeof programmeSchema>) =>
-      apiRequest("/api/programmes-certification", {
-        method: "POST",
-        body: JSON.stringify({ ...data, idOrganisation: currentUser?.idOrganisation }),
-      }),
+      apiRequest("POST", "/api/programmes-certification", { ...data, idOrganisation: currentUser?.idOrganisation }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/programmes-certification"] });
       setIsProgrammeDialogOpen(false);
@@ -139,10 +136,7 @@ export default function ReferencesPage() {
 
   const updateProgrammeMutation = useMutation({
     mutationFn: (data: z.infer<typeof programmeSchema> & { id: string }) =>
-      apiRequest(`/api/programmes-certification/${data.id}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      }),
+      apiRequest("PATCH", `/api/programmes-certification/${data.id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/programmes-certification"] });
       setIsProgrammeDialogOpen(false);
@@ -155,7 +149,7 @@ export default function ReferencesPage() {
 
   const deleteProgrammeMutation = useMutation({
     mutationFn: (id: string) =>
-      apiRequest(`/api/programmes-certification/${id}`, { method: "DELETE" }),
+      apiRequest("DELETE", `/api/programmes-certification/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/programmes-certification"] });
       toast({ title: "Programme supprimé" });
@@ -166,10 +160,7 @@ export default function ReferencesPage() {
   // Mutations - Types NC
   const createTypeNCMutation = useMutation({
     mutationFn: (data: z.infer<typeof typeNCSchema>) =>
-      apiRequest("/api/types-non-conformite", {
-        method: "POST",
-        body: JSON.stringify({ ...data, idOrganisation: currentUser?.idOrganisation }),
-      }),
+      apiRequest("POST", "/api/types-non-conformite", { ...data, idOrganisation: currentUser?.idOrganisation }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/types-non-conformite"] });
       setIsTypeNCDialogOpen(false);
@@ -181,10 +172,7 @@ export default function ReferencesPage() {
 
   const updateTypeNCMutation = useMutation({
     mutationFn: (data: z.infer<typeof typeNCSchema> & { id: string }) =>
-      apiRequest(`/api/types-non-conformite/${data.id}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      }),
+      apiRequest("PATCH", `/api/types-non-conformite/${data.id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/types-non-conformite"] });
       setIsTypeNCDialogOpen(false);
@@ -197,7 +185,7 @@ export default function ReferencesPage() {
 
   const deleteTypeNCMutation = useMutation({
     mutationFn: (id: string) =>
-      apiRequest(`/api/types-non-conformite/${id}`, { method: "DELETE" }),
+      apiRequest("DELETE", `/api/types-non-conformite/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/types-non-conformite"] });
       toast({ title: "Type supprimé" });
@@ -208,10 +196,7 @@ export default function ReferencesPage() {
   // Mutations - Laboratoires
   const createLabMutation = useMutation({
     mutationFn: (data: z.infer<typeof laboratoireSchema>) =>
-      apiRequest("/api/laboratoires", {
-        method: "POST",
-        body: JSON.stringify({ ...data, idOrganisation: currentUser?.idOrganisation }),
-      }),
+      apiRequest("POST", "/api/laboratoires", { ...data, idOrganisation: currentUser?.idOrganisation }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/laboratoires"] });
       setIsLabDialogOpen(false);
@@ -223,10 +208,7 @@ export default function ReferencesPage() {
 
   const updateLabMutation = useMutation({
     mutationFn: (data: z.infer<typeof laboratoireSchema> & { id: string }) =>
-      apiRequest(`/api/laboratoires/${data.id}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      }),
+      apiRequest("PATCH", `/api/laboratoires/${data.id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/laboratoires"] });
       setIsLabDialogOpen(false);
@@ -239,7 +221,7 @@ export default function ReferencesPage() {
 
   const deleteLabMutation = useMutation({
     mutationFn: (id: string) =>
-      apiRequest(`/api/laboratoires/${id}`, { method: "DELETE" }),
+      apiRequest("DELETE", `/api/laboratoires/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/laboratoires"] });
       toast({ title: "Laboratoire supprimé" });

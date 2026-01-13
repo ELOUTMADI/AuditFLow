@@ -31,7 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Audit, InsertAudit, CreateAuditWithAuditeurs, UpdateAuditWithAuditeurs, Auditeur, SiteAudit, TypeAudit, PhotoAudit, Operateur, User } from "@shared/schema";
+import type { Audit, InsertAudit, CreateAuditWithAuditeurs, UpdateAuditWithAuditeurs, Auditeur, SiteAudit, TypeAudit, PhotoAudit, Operateur, User, Laboratoire } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -120,6 +120,10 @@ export default function AuditsPage() {
 
   const { data: reviewers } = useQuery<User[]>({
     queryKey: ["/api/reviewers"],
+  });
+
+  const { data: laboratoires } = useQuery<Laboratoire[]>({
+    queryKey: ["/api/laboratoires"],
   });
 
   const { data: auditDetails, isLoading: isLoadingDetails, isError: isErrorDetails } = useQuery<AuditDetails>({
@@ -988,10 +992,12 @@ export default function AuditsPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="AGQ Maroc">AGQ Maroc</SelectItem>
-                            <SelectItem value="LC2A">LC2A</SelectItem>
-                            <SelectItem value="CLIC LAB">CLIC LAB</SelectItem>
-                            <SelectItem value="AGQ Maroc - LC2A - CLIC LAB">AGQ Maroc - LC2A - CLIC LAB</SelectItem>
+                            {laboratoires?.filter(lab => lab.statut === "actif").map(lab => (
+                              <SelectItem key={lab.id} value={lab.nom}>{lab.nom}</SelectItem>
+                            ))}
+                            {(!laboratoires || laboratoires.filter(lab => lab.statut === "actif").length === 0) && (
+                              <SelectItem value="" disabled>Aucun laboratoire disponible</SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -1457,10 +1463,12 @@ export default function AuditsPage() {
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              <SelectItem value="AGQ Maroc">AGQ Maroc</SelectItem>
-                              <SelectItem value="LC2A">LC2A</SelectItem>
-                              <SelectItem value="CLIC LAB">CLIC LAB</SelectItem>
-                              <SelectItem value="AGQ Maroc - LC2A - CLIC LAB">AGQ Maroc - LC2A - CLIC LAB</SelectItem>
+                              {laboratoires?.filter(lab => lab.statut === "actif").map(lab => (
+                                <SelectItem key={lab.id} value={lab.nom}>{lab.nom}</SelectItem>
+                              ))}
+                              {(!laboratoires || laboratoires.filter(lab => lab.statut === "actif").length === 0) && (
+                                <SelectItem value="" disabled>Aucun laboratoire disponible</SelectItem>
+                              )}
                             </SelectContent>
                           </Select>
                           <FormMessage />
