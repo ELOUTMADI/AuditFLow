@@ -952,31 +952,6 @@ export default function AuditsPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
-                    name="echantillonnage"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Échantillonnage</FormLabel>
-                        <Select 
-                          onValueChange={field.onChange} 
-                          value={field.value || undefined}
-                        >
-                          <FormControl>
-                            <SelectTrigger data-testid="select-echantillonnage">
-                              <SelectValue placeholder="Sélectionner..." />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="Oui">Oui</SelectItem>
-                            <SelectItem value="Non">Non</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
                     name="nombreEchantillons"
                     render={({ field }) => (
                       <FormItem>
