@@ -947,6 +947,84 @@ export default function AuditsPage() {
                 }}
               />
 
+              <div className="border-t pt-4 mt-4">
+                <h4 className="text-sm font-medium mb-3">Échantillons</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="echantillonnage"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Échantillonnage</FormLabel>
+                        <Select 
+                          onValueChange={field.onChange} 
+                          value={field.value || undefined}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-echantillonnage">
+                              <SelectValue placeholder="Sélectionner..." />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Oui">Oui</SelectItem>
+                            <SelectItem value="Non">Non</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="nombreEchantillons"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nombre d'échantillons</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            placeholder="Ex: 5"
+                            {...field}
+                            value={field.value ?? ""}
+                            onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
+                            data-testid="input-nombre-echantillons"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="laboratoire"
+                    render={({ field }) => (
+                      <FormItem className="col-span-2">
+                        <FormLabel>Laboratoire</FormLabel>
+                        <Select 
+                          onValueChange={field.onChange} 
+                          value={field.value || undefined}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-laboratoire">
+                              <SelectValue placeholder="Sélectionner un laboratoire..." />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="AGQ Maroc">AGQ Maroc</SelectItem>
+                            <SelectItem value="LC2A">LC2A</SelectItem>
+                            <SelectItem value="CLIC LAB">CLIC LAB</SelectItem>
+                            <SelectItem value="AGQ Maroc - LC2A - CLIC LAB">AGQ Maroc - LC2A - CLIC LAB</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
               <FormField
                 control={form.control}
                 name="imageUrl"
