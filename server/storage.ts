@@ -439,7 +439,29 @@ export class DatabaseStorage implements IStorage {
     return operateur;
   }
 
+  async checkOperateurCodeExists(code: string, organisationId: string, excludeId?: string): Promise<boolean> {
+    const conditions = [
+      sql`LOWER(${operateurs.code}) = LOWER(${code})`,
+      eq(operateurs.idOrganisation, organisationId)
+    ];
+    if (excludeId) {
+      conditions.push(sql`${operateurs.id} != ${excludeId}`);
+    }
+    const [existing] = await db
+      .select({ id: operateurs.id })
+      .from(operateurs)
+      .where(and(...conditions));
+    return !!existing;
+  }
+
   async createOperateur(operateurData: InsertOperateur): Promise<Operateur> {
+    // Check for case-insensitive code uniqueness
+    if (operateurData.code && operateurData.idOrganisation) {
+      const exists = await this.checkOperateurCodeExists(operateurData.code, operateurData.idOrganisation);
+      if (exists) {
+        throw new Error("Un opérateur avec ce code existe déjà");
+      }
+    }
     const [operateur] = await db
       .insert(operateurs)
       .values([operateurData])
@@ -448,6 +470,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateOperateur(id: string, operateurData: Partial<InsertOperateur>, organisationId?: string): Promise<Operateur> {
+    // Check for case-insensitive code uniqueness on update
+    if (operateurData.code && organisationId) {
+      const exists = await this.checkOperateurCodeExists(operateurData.code, organisationId, id);
+      if (exists) {
+        throw new Error("Un opérateur avec ce code existe déjà");
+      }
+    }
     if (organisationId) {
       const [operateur] = await db
         .update(operateurs)
