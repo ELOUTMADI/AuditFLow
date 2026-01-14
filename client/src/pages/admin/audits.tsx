@@ -1599,22 +1599,12 @@ export default function AuditsPage() {
                   </div>
                 )}
 
-                {/* Sampling */}
-                {auditDetails.sampling && (
-                  <div className="space-y-2">
-                    <h3 className="font-semibold">Sampling</h3>
-                    <p className="text-sm text-muted-foreground" data-testid="text-audit-sampling">
-                      {auditDetails.sampling}
-                    </p>
-                  </div>
-                )}
-
               </div>
 
               {/* Section Échantillonnage - Données soumises par l'auditeur */}
               {(auditDetails.echantillonnage || auditDetails.nombreEchantillons || auditDetails.produit || 
                 auditDetails.laboratoire || auditDetails.substanceRecherche || auditDetails.multiresidue || 
-                auditDetails.dateEchantillonnage || auditDetails.typeEchantillon) && (
+                auditDetails.dateEchantillonnage || auditDetails.typeEchantillon || auditDetails.sampling) && (
                 <div className="space-y-3 p-4 rounded-lg bg-muted/50">
                   <h3 className="font-semibold text-base flex items-center gap-2">
                     <FlaskConical className="w-4 h-4" />
@@ -1683,6 +1673,14 @@ export default function AuditsPage() {
                         <Badge variant="outline" data-testid="badge-audit-type-echantillon">
                           {auditDetails.typeEchantillon === "ppca" ? "PPCA" : "Auditeur"}
                         </Badge>
+                      </div>
+                    )}
+                    {auditDetails.sampling && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Sampling</p>
+                        <p className="text-sm font-medium" data-testid="text-audit-sampling">
+                          {auditDetails.sampling}
+                        </p>
                       </div>
                     )}
                   </div>
