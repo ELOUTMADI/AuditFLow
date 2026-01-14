@@ -256,10 +256,10 @@ export default function AuditExecutionPage() {
                 </p>
               </div>
 
-              {/* Note explicative obligatoire si type d'observation sélectionné */}
-              {typeObservation && (
-                <div className="space-y-2">
-                  <Label htmlFor="noteObservation" className="text-sm font-medium">
+              {/* Note explicative - toujours visible quand type sélectionné */}
+              {typeObservation && typeObservation.length > 0 && (
+                <div className="space-y-2 p-3 bg-amber-50 dark:bg-amber-950/30 rounded-md border border-amber-200 dark:border-amber-800">
+                  <Label htmlFor="noteObservation" className="text-sm font-medium text-amber-800 dark:text-amber-200">
                     Note explicative *
                   </Label>
                   <Textarea
@@ -268,10 +268,10 @@ export default function AuditExecutionPage() {
                     value={noteObservation}
                     onChange={(e) => setNoteObservation(e.target.value)}
                     rows={3}
-                    className="resize-none text-sm"
+                    className="resize-none text-sm bg-white dark:bg-gray-900"
                     data-testid="input-note-observation"
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
                     Cette note est obligatoire pour justifier le type d'observation choisi
                   </p>
                 </div>
