@@ -529,7 +529,8 @@ export const insertAuditSchema = createInsertSchema(audits)
     echantillonnage: z.string().optional().nullable(),
     laboratoire: z.enum(["AGQ Maroc", "LC2A", "CLIC LAB", "AGQ Maroc - LC2A - CLIC LAB"]).optional().nullable(),
     dateAudit: z.coerce.date(),
-    typeInspection: z.enum(["Phase initiale", "Surveillance", "Investigation", "Additionnel"]).optional().nullable(),
+    typeInspection: z.enum(["Phase initiale", "Surveillance", "Investigation", "Additionnel"], { required_error: "Le type d'inspection est requis" }),
+    typeVisite: z.enum(["A", "NA"], { required_error: "Le type de visite est requis" }),
     statutAudit: z.enum(["new operator", "variation", "phase de surveillance", "investigation"]).default("new operator"),
     imageUrl: z.union([z.string().url("URL invalide"), z.literal(""), z.null()]).optional(),
     latitude: z.coerce.string().optional().nullable(),
@@ -555,6 +556,8 @@ export const updateAuditWithAuditeursSchema = insertAuditSchema.partial().extend
   idOperateur: z.string(),
   dateAudit: z.coerce.date(),
   statutAudit: z.enum(["new operator", "variation", "phase de surveillance", "investigation"]),
+  typeInspection: z.enum(["Phase initiale", "Surveillance", "Investigation", "Additionnel"]).optional(),
+  typeVisite: z.enum(["A", "NA"]).optional(),
 });
 export type UpdateAuditWithAuditeurs = z.infer<typeof updateAuditWithAuditeursSchema>;
 
