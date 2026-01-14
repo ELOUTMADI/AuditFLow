@@ -1056,7 +1056,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         fetchPromises.push(Promise.resolve(null));
       }
 
-      const [photos, auditeurs, site, typeAudit, operateur] = await Promise.all(fetchPromises);
+      // Récupérer la review associée à l'audit
+      fetchPromises.push(storage.getReviewByAudit(req.params.id, organisationId));
+
+      const [photos, auditeurs, site, typeAudit, operateur, review] = await Promise.all(fetchPromises);
 
       res.json({
         ...audit,
@@ -1065,6 +1068,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         site,
         typeAudit,
         operateur,
+        review,
       });
     } catch (error) {
       console.error("Error fetching audit details:", error);

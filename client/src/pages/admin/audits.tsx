@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Search, Calendar as CalendarIcon, MapPin, FileText, Image as ImageIcon, ChevronDown, FlaskConical, X } from "lucide-react";
+import { Plus, Search, Calendar as CalendarIcon, MapPin, FileText, Image as ImageIcon, ChevronDown, FlaskConical, X, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -63,12 +63,34 @@ const translateRiskLevel = (riskLevel: string | undefined | null): string => {
   return translations[riskLevel] || riskLevel;
 };
 
+// Fonction pour traduire les types d'observation
+const translateTypeObservation = (type: string | undefined | null): string => {
+  if (!type) return "-";
+  const translations: Record<string, string> = {
+    "AucunNC": "Aucun Non-conformité (NC)",
+    "InobservationNCMineure": "Inobservation ou NC mineure",
+    "IrregulariteInfraction": "Irrégularité / Infraction"
+  };
+  return translations[type] || type;
+};
+
+type ReviewInfo = {
+  id: string;
+  typeObservation?: string | null;
+  noteObservation?: string | null;
+  rapportDeclare?: string | null;
+  dateDeclarationRapport?: Date | string | null;
+  statutDelaiAuditeur?: string | null;
+  dateLimiteDeclarationRapport?: Date | string | null;
+};
+
 type AuditDetails = Audit & {
   photos: PhotoAudit[];
   site?: SiteAudit | null;
   typeAudit?: TypeAudit | null;
   auditeurs?: Auditeur[];
   operateur?: Operateur | null;
+  review?: ReviewInfo | null;
 };
 
 export default function AuditsPage() {
@@ -1755,6 +1777,83 @@ export default function AuditsPage() {
                       </div>
                     )}
                   </div>
+                </div>
+              )}
+
+              {/* Section Déclaration d'audit - Informations soumises par l'auditeur */}
+              {auditDetails.review && (
+                <div className="space-y-3 p-4 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900">
+                  <h3 className="font-semibold text-base flex items-center gap-2">
+                    <CheckCircle className="w-4 h-4" />
+                    Déclaration d'audit (soumis par l'auditeur)
+                  </h3>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {auditDetails.review.typeObservation && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Type d'observation</p>
+                        <Badge variant="outline" data-testid="badge-type-observation">
+                          {translateTypeObservation(auditDetails.review.typeObservation)}
+                        </Badge>
+                      </div>
+                    )}
+                    {auditDetails.review.rapportDeclare && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Rapport déclaré</p>
+                        <Badge 
+                          variant={auditDetails.review.rapportDeclare === "oui" ? "default" : "secondary"}
+                          className={auditDetails.review.rapportDeclare === "oui" 
+                            ? "bg-green-600 hover:bg-green-700 text-white" 
+                            : ""}
+                          data-testid="badge-rapport-declare"
+                        >
+                          {auditDetails.review.rapportDeclare === "oui" ? "Oui" : "Non"}
+                        </Badge>
+                      </div>
+                    )}
+                    {auditDetails.review.dateLimiteDeclarationRapport && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Date limite de déclaration</p>
+                        <p className="text-sm font-medium" data-testid="text-date-limite">
+                          {format(new Date(auditDetails.review.dateLimiteDeclarationRapport), "dd/MM/yyyy", { locale: fr })}
+                        </p>
+                      </div>
+                    )}
+                    {auditDetails.review.dateDeclarationRapport && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Date de déclaration</p>
+                        <p className="text-sm font-medium" data-testid="text-date-declaration">
+                          {format(new Date(auditDetails.review.dateDeclarationRapport), "dd/MM/yyyy à HH:mm", { locale: fr })}
+                        </p>
+                      </div>
+                    )}
+                    {auditDetails.review.statutDelaiAuditeur && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Statut délai auditeur</p>
+                        <Badge 
+                          className={
+                            auditDetails.review.statutDelaiAuditeur === "a_temps" 
+                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                              : auditDetails.review.statutDelaiAuditeur === "hors_delai"
+                              ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                              : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
+                          }
+                          data-testid="badge-statut-delai-auditeur"
+                        >
+                          {auditDetails.review.statutDelaiAuditeur === "a_temps" ? "À temps" 
+                            : auditDetails.review.statutDelaiAuditeur === "hors_delai" ? "Hors délai" 
+                            : "En cours"}
+                        </Badge>
+                      </div>
+                    )}
+                  </div>
+                  {auditDetails.review.noteObservation && (
+                    <div className="mt-3 pt-3 border-t border-green-200 dark:border-green-800">
+                      <p className="text-xs text-muted-foreground mb-1">Note explicative</p>
+                      <p className="text-sm bg-white dark:bg-gray-900 p-3 rounded border" data-testid="text-note-observation">
+                        {auditDetails.review.noteObservation}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
