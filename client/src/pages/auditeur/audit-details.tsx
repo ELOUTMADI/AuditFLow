@@ -89,7 +89,6 @@ export default function AuditDetailsPage() {
 
   const [isEditingSampling, setIsEditingSampling] = useState(false);
   const [isEditingDetails, setIsEditingDetails] = useState(false);
-  const [isEditingAuditInfo, setIsEditingAuditInfo] = useState(false);
   const [samplingData, setSamplingData] = useState({
     echantillonnage: "",
     nombreEchantillons: "",
@@ -99,12 +98,6 @@ export default function AuditDetailsPage() {
     multiresidue: "",
     dateEchantillonnage: "",
     typeEchantillon: "",
-  });
-  const [auditInfoData, setAuditInfoData] = useState({
-    simple: "",
-    numberOfSamples: "",
-    product: "",
-    laboratory: "",
   });
 
   // Execution states
@@ -330,71 +323,6 @@ export default function AuditDetailsPage() {
       });
     }
     setIsEditingSampling(false);
-  };
-
-  // Audit info mutations
-  const saveAuditInfoMutation = useMutation({
-    mutationFn: async (data: typeof auditInfoData) => {
-      const payload: Record<string, any> = {};
-      
-      if (data.simple.trim()) {
-        payload.simple = data.simple.trim();
-      }
-      if (data.numberOfSamples.trim()) {
-        payload.numberOfSamples = data.numberOfSamples.trim();
-      }
-      if (data.product.trim()) {
-        payload.product = data.product.trim();
-      }
-      if (data.laboratory.trim()) {
-        payload.laboratory = data.laboratory.trim();
-      }
-
-      return await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, payload);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auditeurs/me/audits", auditId] });
-      toast({
-        title: "Succès",
-        description: "Les informations ont été enregistrées",
-      });
-      setIsEditingAuditInfo(false);
-    },
-    onError: () => {
-      toast({
-        title: "Erreur",
-        description: "Impossible d'enregistrer les informations",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const initAuditInfoForm = () => {
-    if (auditDetails) {
-      setAuditInfoData({
-        simple: (auditDetails as any).simple || "",
-        numberOfSamples: (auditDetails as any).numberOfSamples || "",
-        product: (auditDetails as any).product || "",
-        laboratory: (auditDetails as any).laboratory || "",
-      });
-    }
-    setIsEditingAuditInfo(true);
-  };
-
-  const handleSaveAuditInfo = () => {
-    saveAuditInfoMutation.mutate(auditInfoData);
-  };
-
-  const handleCancelAuditInfo = () => {
-    if (auditDetails) {
-      setAuditInfoData({
-        simple: (auditDetails as any).simple || "",
-        numberOfSamples: (auditDetails as any).numberOfSamples || "",
-        product: (auditDetails as any).product || "",
-        laboratory: (auditDetails as any).laboratory || "",
-      });
-    }
-    setIsEditingAuditInfo(false);
   };
 
   const getStatusConfig = (statut: string) => {
@@ -1208,122 +1136,6 @@ export default function AuditDetailsPage() {
                     <div className="flex justify-between items-center py-1.5">
                       <span className="text-xs text-muted-foreground">Substance</span>
                       <span className="text-sm font-medium">{auditDetails.substanceRecherche || "-"}</span>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Audit Info - editable by auditeur */}
-            <Card className="mt-3">
-              <CardHeader className="p-3 pb-2 flex flex-row items-center justify-between">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4" />
-                  Informations complémentaires
-                </CardTitle>
-                {!isEditingAuditInfo ? (
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="h-7 text-xs"
-                    onClick={initAuditInfoForm}
-                    data-testid="button-edit-audit-info-form"
-                  >
-                    <Edit2 className="w-3 h-3 mr-1" />
-                    Modifier
-                  </Button>
-                ) : (
-                  <div className="flex gap-1">
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className="h-7 text-xs"
-                      onClick={handleCancelAuditInfo}
-                    >
-                      Annuler
-                    </Button>
-                    <Button 
-                      size="sm" 
-                      className="h-7 text-xs"
-                      onClick={handleSaveAuditInfo}
-                      disabled={saveAuditInfoMutation.isPending}
-                      data-testid="button-save-audit-info"
-                    >
-                      <Save className="w-3 h-3 mr-1" />
-                      Sauver
-                    </Button>
-                  </div>
-                )}
-              </CardHeader>
-              <CardContent className="p-3 pt-0">
-                {isEditingAuditInfo ? (
-                  <div className="space-y-3">
-                    <div>
-                      <Label className="text-xs">Sample</Label>
-                      <Input
-                        className="h-9 text-sm"
-                        value={auditInfoData.simple}
-                        onChange={(e) => setAuditInfoData({ ...auditInfoData, simple: e.target.value })}
-                        placeholder="Sample"
-                        data-testid="input-simple"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Le Nombre des samples</Label>
-                      <Input
-                        className="h-9 text-sm"
-                        value={auditInfoData.numberOfSamples}
-                        onChange={(e) => setAuditInfoData({ ...auditInfoData, numberOfSamples: e.target.value })}
-                        placeholder="Le Nombre des samples"
-                        data-testid="input-number-of-samples"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Produit</Label>
-                      <Input
-                        className="h-9 text-sm"
-                        value={auditInfoData.product}
-                        onChange={(e) => setAuditInfoData({ ...auditInfoData, product: e.target.value })}
-                        placeholder="Produit"
-                        data-testid="input-product"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Laboratoire</Label>
-                      <Input
-                        className="h-9 text-sm"
-                        value={auditInfoData.laboratory}
-                        onChange={(e) => setAuditInfoData({ ...auditInfoData, laboratory: e.target.value })}
-                        placeholder="Laboratoire"
-                        data-testid="input-laboratory"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Sample</span>
-                      <span className="text-sm font-medium" data-testid="text-simple">
-                        {(auditDetails as any).simple || "-"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Le Nombre des samples</span>
-                      <span className="text-sm font-medium" data-testid="text-number-of-samples">
-                        {(auditDetails as any).numberOfSamples || "-"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Produit</span>
-                      <span className="text-sm font-medium" data-testid="text-product">
-                        {(auditDetails as any).product || "-"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center py-1.5">
-                      <span className="text-xs text-muted-foreground">Laboratoire</span>
-                      <span className="text-sm font-medium" data-testid="text-laboratory">
-                        {(auditDetails as any).laboratory || "-"}
-                      </span>
                     </div>
                   </div>
                 )}
