@@ -41,6 +41,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { formatDateInspection, calculateAuditDeadline } from "@/lib/utils";
 
 type AuditWithDetails = Audit & {
   nomSite?: string;
@@ -93,6 +94,7 @@ export default function AuditsPage() {
     typeInspection: "",
     typeVisite: "",
     dateInspection: "",
+    statutDelai: "",
     dateExecution: "",
     certificateProgramme: "",
   });
@@ -337,9 +339,14 @@ export default function AuditsPage() {
     const matchesTypeVisite = columnFilters.typeVisite === "" || 
       a.typeVisite === columnFilters.typeVisite;
     
-    const dateInspectionStr = a.dateAudit ? format(new Date(a.dateAudit), "dd/MM/yyyy", { locale: fr }) : "";
+    const dateInspectionStr = a.dateAudit ? formatDateInspection(a.dateAudit) : "";
     const matchesDateInspection = columnFilters.dateInspection === "" || 
-      dateInspectionStr.includes(columnFilters.dateInspection);
+      dateInspectionStr.toLowerCase().includes(columnFilters.dateInspection.toLowerCase());
+    
+    // Filtre par statut de délai (rapportDeclare non disponible dans la liste, on passe null)
+    const deadlineInfo = a.dateAudit ? calculateAuditDeadline(a.dateAudit, a.dateExecution, null) : null;
+    const matchesStatutDelai = columnFilters.statutDelai === "" || 
+      deadlineInfo?.status === columnFilters.statutDelai;
     
     const dateExecutionStr = a.dateExecution ? format(new Date(a.dateExecution), "dd/MM/yyyy", { locale: fr }) : "";
     const matchesDateExecution = columnFilters.dateExecution === "" || 
@@ -350,7 +357,7 @@ export default function AuditsPage() {
     
     return matchesYear && matchesCode && matchesOperateur && matchesAuditeurs && matchesRisk && 
            matchesTypeInspection && matchesTypeVisite && matchesDateInspection && 
-           matchesDateExecution && matchesCertificate;
+           matchesStatutDelai && matchesDateExecution && matchesCertificate;
   });
 
   const getStatusBadge = (statut: string) => {
@@ -422,6 +429,8 @@ export default function AuditsPage() {
                     <TableHead>Type d'inspection</TableHead>
                     <TableHead>Type de visite</TableHead>
                     <TableHead>Date d'inspection</TableHead>
+                    <TableHead>Date limite</TableHead>
+                    <TableHead>Statut délai</TableHead>
                     <TableHead>Date d'exécution</TableHead>
                     <TableHead>Programme de certification</TableHead>
                   </TableRow>
@@ -512,6 +521,24 @@ export default function AuditsPage() {
                       />
                     </TableHead>
                     <TableHead className="py-2">
+                    </TableHead>
+                    <TableHead className="py-2">
+                      <Select
+                        value={columnFilters.statutDelai || "all"}
+                        onValueChange={(value) => setColumnFilters({...columnFilters, statutDelai: value === "all" ? "" : value})}
+                      >
+                        <SelectTrigger className="h-8 text-xs" data-testid="filter-statut-delai">
+                          <SelectValue placeholder="Tous" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Tous</SelectItem>
+                          <SelectItem value="a_temps">À temps</SelectItem>
+                          <SelectItem value="en_attente">En attente</SelectItem>
+                          <SelectItem value="hors_delai">Hors délai</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </TableHead>
+                    <TableHead className="py-2">
                       <Input
                         placeholder="Filtrer..."
                         value={columnFilters.dateExecution}
@@ -573,8 +600,29 @@ export default function AuditsPage() {
                           </Badge>
                         ) : "-"}
                       </TableCell>
+                      <TableCell className="font-mono text-sm capitalize">
+                        {formatDateInspection(audit.dateAudit)}
+                      </TableCell>
                       <TableCell className="font-mono text-sm">
-                        {format(new Date(audit.dateAudit), "dd/MM/yyyy", { locale: fr })}
+                        {(() => {
+                          const info = calculateAuditDeadline(audit.dateAudit, audit.dateExecution, null);
+                          return info.formattedDeadline;
+                        })()}
+                      </TableCell>
+                      <TableCell>
+                        {(() => {
+                          const info = calculateAuditDeadline(audit.dateAudit, audit.dateExecution, null);
+                          const variants: Record<string, string> = {
+                            "a_temps": "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+                            "en_attente": "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
+                            "hors_delai": "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+                          };
+                          return (
+                            <Badge className={variants[info.status]}>
+                              {info.statusLabel}
+                            </Badge>
+                          );
+                        })()}
                       </TableCell>
                       <TableCell className="font-mono text-sm">
                         {audit.dateExecution ? (

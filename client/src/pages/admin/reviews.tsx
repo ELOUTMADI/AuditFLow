@@ -51,6 +51,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format, differenceInDays, differenceInHours, isPast, startOfMonth, getMonth, getYear } from "date-fns";
+import { formatDateInspection, calculateAuditDeadline } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { fr } from "date-fns/locale";
 import { 
@@ -176,6 +177,9 @@ type UnifiedRow = {
   auditeurName: string | null;
   auditeurId: string | null;
   typeObservation: string | null;
+  dateInspection: Date | string | null;
+  dateLimiteAudit: Date | string | null;
+  statutDelaiAudit: string | null;
   dateExecution: Date | string | null;
   dateLimiteRapport: Date | string | null;
   dateDeclaration: Date | string | null;
@@ -245,6 +249,9 @@ export default function ReviewsPage() {
         const reviewerNames = assignedReviewers.map(r => `${r.firstName} ${r.lastName}`).join(", ");
         const primaryAuditeur = audit.auditeurs?.[0];
         
+        // Calculer les délais pour l'audit en attente
+        const deadlineInfo = calculateAuditDeadline(audit.dateAudit, null, null);
+        
         rows.push({
           id: `pending-${audit.id}`,
           phase: "pending_audit",
@@ -254,6 +261,9 @@ export default function ReviewsPage() {
           auditeurName: primaryAuditeur ? `${primaryAuditeur.prenom} ${primaryAuditeur.nom}` : null,
           auditeurId: primaryAuditeur?.id || null,
           typeObservation: null,
+          dateInspection: audit.dateAudit,
+          dateLimiteAudit: deadlineInfo.deadline,
+          statutDelaiAudit: deadlineInfo.status,
           dateExecution: null,
           dateLimiteRapport: null,
           dateDeclaration: null,
@@ -272,6 +282,11 @@ export default function ReviewsPage() {
     
     // Ajouter les reviews existantes
     reviews?.forEach(review => {
+      // Calculer les délais pour l'audit exécuté
+      const deadlineInfo = review.audit?.dateAudit 
+        ? calculateAuditDeadline(review.audit.dateAudit, review.dateFinAudit, review.rapportDeclare)
+        : null;
+      
       rows.push({
         id: review.id,
         phase: "review",
@@ -281,6 +296,9 @@ export default function ReviewsPage() {
         auditeurName: review.auditeur ? `${review.auditeur.prenom} ${review.auditeur.nom}` : null,
         auditeurId: review.idAuditeur,
         typeObservation: review.typeObservation,
+        dateInspection: review.audit?.dateAudit || null,
+        dateLimiteAudit: deadlineInfo?.deadline || null,
+        statutDelaiAudit: deadlineInfo?.status || null,
         dateExecution: review.dateFinAudit,
         dateLimiteRapport: review.dateLimiteDeclarationRapport,
         dateDeclaration: review.dateDeclarationRapport,
@@ -922,6 +940,9 @@ export default function ReviewsPage() {
                   <TableHead>Audit</TableHead>
                   <TableHead>Opérateur</TableHead>
                   <TableHead>Auditeur</TableHead>
+                  <TableHead>Date inspection</TableHead>
+                  <TableHead>Limite audit</TableHead>
+                  <TableHead>Statut audit</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Fin audit</TableHead>
                   <TableHead>Délai rapport</TableHead>
@@ -935,7 +956,7 @@ export default function ReviewsPage() {
               <TableBody>
                 {filteredRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={15} className="text-center py-8 text-muted-foreground">
                       Aucune entrée trouvée
                     </TableCell>
                   </TableRow>
@@ -978,6 +999,32 @@ export default function ReviewsPage() {
                           <span className="text-sm">
                             {row.auditeurName || "-"}
                           </span>
+                        </TableCell>
+                        <TableCell className="font-mono text-sm capitalize">
+                          {row.dateInspection 
+                            ? formatDateInspection(row.dateInspection)
+                            : "-"
+                          }
+                        </TableCell>
+                        <TableCell className="font-mono text-sm">
+                          {row.dateLimiteAudit 
+                            ? format(new Date(row.dateLimiteAudit), "dd/MM/yyyy", { locale: fr })
+                            : "-"
+                          }
+                        </TableCell>
+                        <TableCell>
+                          {row.statutDelaiAudit ? (
+                            <Badge className={
+                              row.statutDelaiAudit === "a_temps" ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" :
+                              row.statutDelaiAudit === "en_attente" ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200" :
+                              "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                            }>
+                              {row.statutDelaiAudit === "a_temps" ? "À temps" : 
+                               row.statutDelaiAudit === "en_attente" ? "En attente" : "Hors délai"}
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           {isPending ? (
