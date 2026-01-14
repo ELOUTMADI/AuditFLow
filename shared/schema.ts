@@ -527,6 +527,7 @@ export const insertAuditSchema = createInsertSchema(audits)
     idSiteAudit: z.string().optional().nullable(),
     idTypeAudit: z.string().optional().nullable(),
     echantillonnage: z.string().optional().nullable(),
+    nombreEchantillons: z.coerce.number().int().positive("Le nombre d'échantillons doit être positif").optional().nullable(),
     laboratoire: z.string().optional().nullable(),
     dateAudit: z.coerce.date(),
     typeInspection: z.enum(["Phase initiale", "Surveillance", "Investigation", "Additionnel"], { required_error: "Le type d'inspection est requis" }),
