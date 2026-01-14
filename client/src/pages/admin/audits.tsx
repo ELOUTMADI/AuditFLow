@@ -48,6 +48,7 @@ type AuditWithDetails = Audit & {
   nomTypeAudit?: string;
   operateur?: Operateur;
   auditeurs?: Auditeur[];
+  rapportDeclare?: string;
 };
 
 // Fonction pour traduire les niveaux de risque en français
@@ -343,8 +344,8 @@ export default function AuditsPage() {
     const matchesDateInspection = columnFilters.dateInspection === "" || 
       dateInspectionStr.toLowerCase().includes(columnFilters.dateInspection.toLowerCase());
     
-    // Filtre par statut de délai (rapportDeclare non disponible dans la liste, on passe null)
-    const deadlineInfo = a.dateAudit ? calculateAuditDeadline(a.dateAudit, a.dateExecution, null) : null;
+    // Filtre par statut de délai
+    const deadlineInfo = a.dateAudit ? calculateAuditDeadline(a.dateAudit, a.dateExecution, a.rapportDeclare) : null;
     const matchesStatutDelai = columnFilters.statutDelai === "" || 
       deadlineInfo?.status === columnFilters.statutDelai;
     
@@ -605,13 +606,13 @@ export default function AuditsPage() {
                       </TableCell>
                       <TableCell className="font-mono text-sm">
                         {(() => {
-                          const info = calculateAuditDeadline(audit.dateAudit, audit.dateExecution, null);
+                          const info = calculateAuditDeadline(audit.dateAudit, audit.dateExecution, audit.rapportDeclare);
                           return info.formattedDeadline;
                         })()}
                       </TableCell>
                       <TableCell>
                         {(() => {
-                          const info = calculateAuditDeadline(audit.dateAudit, audit.dateExecution, null);
+                          const info = calculateAuditDeadline(audit.dateAudit, audit.dateExecution, audit.rapportDeclare);
                           const variants: Record<string, string> = {
                             "a_temps": "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
                             "en_attente": "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",

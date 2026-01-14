@@ -47,6 +47,7 @@ export type AuditWithDetails = Audit & {
   nomTypeAudit?: string;
   operateur?: Operateur;
   auditeurs?: Auditeur[];
+  rapportDeclare?: string;
 };
 
 export type ReviewWithDetails = Review & {
@@ -558,7 +559,7 @@ export class DatabaseStorage implements IStorage {
 
   // Audit operations
   async getAudits(organisationId?: string): Promise<AuditWithDetails[]> {
-    // Build base query with all joins
+    // Build base query with all joins including reviews for rapportDeclare
     const query = db
       .select({
         audit: audits,
@@ -566,13 +567,15 @@ export class DatabaseStorage implements IStorage {
         nomTypeAudit: typesAudit.typeAudit,
         operateur: operateurs,
         auditeur: auditeurs,
+        rapportDeclare: reviews.rapportDeclare,
       })
       .from(audits)
       .leftJoin(sitesAudit, eq(audits.idSiteAudit, sitesAudit.id))
       .leftJoin(typesAudit, eq(audits.idTypeAudit, typesAudit.id))
       .leftJoin(operateurs, eq(audits.idOperateur, operateurs.id))
       .leftJoin(auditsAuditeurs, eq(audits.id, auditsAuditeurs.idAudit))
-      .leftJoin(auditeurs, eq(auditsAuditeurs.idAuditeur, auditeurs.id));
+      .leftJoin(auditeurs, eq(auditsAuditeurs.idAuditeur, auditeurs.id))
+      .leftJoin(reviews, eq(audits.id, reviews.idAudit));
 
     const results = organisationId
       ? await query.where(eq(audits.idOrganisation, organisationId)).orderBy(desc(audits.dateAudit))
@@ -589,6 +592,7 @@ export class DatabaseStorage implements IStorage {
           nomTypeAudit: row.nomTypeAudit ?? undefined,
           operateur: row.operateur ?? undefined,
           auditeurs: [],
+          rapportDeclare: row.rapportDeclare ?? undefined,
         });
       }
       
