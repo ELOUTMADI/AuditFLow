@@ -664,11 +664,12 @@ export default function OperateursPage() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {programmesCertification?.filter(prog => prog.statut === "actif").map(prog => (
-                          <SelectItem key={prog.id} value={prog.nom}>{prog.nom}</SelectItem>
-                        ))}
-                        {(!programmesCertification || programmesCertification.filter(prog => prog.statut === "actif").length === 0) && (
-                          <SelectItem value="" disabled>Aucun programme disponible - Ajoutez-en dans Références</SelectItem>
+                        {programmesCertification?.filter(prog => prog.statut === "actif").length === 0 ? (
+                          <div className="py-2 px-3 text-sm text-muted-foreground">Aucun programme disponible - Ajoutez-en dans Références</div>
+                        ) : (
+                          programmesCertification?.filter(prog => prog.statut === "actif").map(prog => (
+                            <SelectItem key={prog.id} value={prog.nom}>{prog.nom}</SelectItem>
+                          ))
                         )}
                       </SelectContent>
                     </Select>

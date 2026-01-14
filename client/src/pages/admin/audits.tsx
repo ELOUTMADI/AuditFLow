@@ -992,11 +992,12 @@ export default function AuditsPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {laboratoires?.filter(lab => lab.statut === "actif").map(lab => (
-                              <SelectItem key={lab.id} value={lab.nom}>{lab.nom}</SelectItem>
-                            ))}
-                            {(!laboratoires || laboratoires.filter(lab => lab.statut === "actif").length === 0) && (
-                              <SelectItem value="" disabled>Aucun laboratoire disponible</SelectItem>
+                            {laboratoires?.filter(lab => lab.statut === "actif").length === 0 ? (
+                              <div className="py-2 px-3 text-sm text-muted-foreground">Aucun laboratoire disponible</div>
+                            ) : (
+                              laboratoires?.filter(lab => lab.statut === "actif").map(lab => (
+                                <SelectItem key={lab.id} value={lab.nom}>{lab.nom}</SelectItem>
+                              ))
                             )}
                           </SelectContent>
                         </Select>
@@ -1463,11 +1464,12 @@ export default function AuditsPage() {
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              {laboratoires?.filter(lab => lab.statut === "actif").map(lab => (
-                                <SelectItem key={lab.id} value={lab.nom}>{lab.nom}</SelectItem>
-                              ))}
-                              {(!laboratoires || laboratoires.filter(lab => lab.statut === "actif").length === 0) && (
-                                <SelectItem value="" disabled>Aucun laboratoire disponible</SelectItem>
+                              {laboratoires?.filter(lab => lab.statut === "actif").length === 0 ? (
+                                <div className="py-2 px-3 text-sm text-muted-foreground">Aucun laboratoire disponible</div>
+                              ) : (
+                                laboratoires?.filter(lab => lab.statut === "actif").map(lab => (
+                                  <SelectItem key={lab.id} value={lab.nom}>{lab.nom}</SelectItem>
+                                ))
                               )}
                             </SelectContent>
                           </Select>
