@@ -1360,6 +1360,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dateExecution, 
         imageUrl,
         typeObservation,
+        noteObservation,
         rapportDeclare,
         // Champs d'échantillonnage
         echantillonnage,
@@ -1479,6 +1480,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
         
+        // Valider que noteObservation est fourni quand typeObservation est sélectionné
+        if (!noteObservation || typeof noteObservation !== 'string' || noteObservation.trim() === '') {
+          return res.status(400).json({ 
+            error: "Une note explicative est requise pour justifier le type d'observation choisi" 
+          });
+        }
+        
         try {
           // Vérifier qu'une review n'existe pas déjà
           const existingReview = await storage.getReviewByAudit(auditId, organisationId);
@@ -1509,6 +1517,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               idAuditeur: auditeur.id,
               dateFinAudit,
               typeObservation: typeObservation || null,
+              noteObservation: noteObservation?.trim() || null,
               delaiAuditeurJours,
               dateLimiteDeclarationRapport,
               rapportDeclare: isRapportDeclareOui ? "oui" : "non",

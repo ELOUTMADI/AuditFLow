@@ -25,6 +25,7 @@ export default function AuditExecutionPage() {
   const auditId = params?.id;
   const [observations, setObservations] = useState("");
   const [typeObservation, setTypeObservation] = useState<string>("");
+  const [noteObservation, setNoteObservation] = useState<string>("");
   const [rapportDeclare, setRapportDeclare] = useState<"oui" | "non" | null>(null);
   const { toast } = useToast();
   const { currentPosition } = useGPSStore();
@@ -60,6 +61,7 @@ export default function AuditExecutionPage() {
       await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
         dateExecution: new Date().toISOString(),
         typeObservation: typeObservation || null,
+        noteObservation: noteObservation || null,
         rapportDeclare: rapportDeclare || null,
       });
     },
@@ -254,6 +256,27 @@ export default function AuditExecutionPage() {
                 </p>
               </div>
 
+              {/* Note explicative obligatoire si type d'observation sélectionné */}
+              {typeObservation && (
+                <div className="space-y-2">
+                  <Label htmlFor="noteObservation" className="text-sm font-medium">
+                    Note explicative *
+                  </Label>
+                  <Textarea
+                    id="noteObservation"
+                    placeholder="Expliquez le type d'observation sélectionné..."
+                    value={noteObservation}
+                    onChange={(e) => setNoteObservation(e.target.value)}
+                    rows={3}
+                    className="resize-none text-sm"
+                    data-testid="input-note-observation"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Cette note est obligatoire pour justifier le type d'observation choisi
+                  </p>
+                </div>
+              )}
+
               {/* Section déclaration du rapport */}
               <div className="space-y-3 pt-4 border-t">
                 <Label className="text-sm font-medium">
@@ -298,7 +321,7 @@ export default function AuditExecutionPage() {
                 className="w-full h-auto py-3 md:py-4 bg-green-600 hover:bg-green-700"
                 size="lg"
                 onClick={() => completeAuditMutation.mutate()}
-                disabled={completeAuditMutation.isPending || !typeObservation || !rapportDeclare}
+                disabled={completeAuditMutation.isPending || !typeObservation || !rapportDeclare || !noteObservation.trim()}
                 data-testid="button-complete-audit"
               >
                 <Check className="w-5 h-5 mr-2" />

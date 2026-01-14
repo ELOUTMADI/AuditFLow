@@ -720,6 +720,7 @@ export const reviews = pgTable("reviews", {
   typeObservation: varchar("type_observation", {
     enum: ["AucunNC", "InobservationNCMineure", "IrregulariteInfraction"],
   }),
+  noteObservation: text("note_observation"),
   
   delaiAuditeurJours: integer("delai_auditeur_jours").notNull().default(30),
   dateLimiteDeclarationRapport: timestamp("date_limite_declaration_rapport").notNull(),
@@ -776,6 +777,7 @@ export const insertReviewSchema = createInsertSchema(reviews).omit({
   idOrganisation: z.string().optional(),
   dateFinAudit: z.coerce.date(),
   typeObservation: z.enum(["AucunNC", "InobservationNCMineure", "IrregulariteInfraction"]).optional().nullable(),
+  noteObservation: z.string().max(5000).optional().nullable(),
   delaiAuditeurJours: z.number().int().positive().default(30),
   dateLimiteDeclarationRapport: z.coerce.date(),
   rapportDeclare: z.enum(["oui", "non"]).default("non"),
@@ -796,6 +798,7 @@ export type Review = typeof reviews.$inferSelect;
 export const updateReviewAuditeurSchema = z.object({
   rapportDeclare: z.enum(["oui", "non"]),
   typeObservation: z.enum(["AucunNC", "InobservationNCMineure", "IrregulariteInfraction"]).optional().nullable(),
+  noteObservation: z.string().max(5000).optional().nullable(),
 });
 export type UpdateReviewAuditeur = z.infer<typeof updateReviewAuditeurSchema>;
 
