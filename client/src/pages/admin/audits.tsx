@@ -1601,10 +1601,46 @@ export default function AuditsPage() {
 
               </div>
 
+              {/* Section Échantillons prévus - Données saisies par l'admin */}
+              {(auditDetails.nombreEchantillons || auditDetails.laboratoire || auditDetails.sampling) && (
+                <div className="space-y-3 p-4 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
+                  <h3 className="font-semibold text-base flex items-center gap-2">
+                    <FlaskConical className="w-4 h-4" />
+                    Échantillons prévus (saisis à la création)
+                  </h3>
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {auditDetails.nombreEchantillons && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Nombre d'échantillons</p>
+                        <p className="text-sm font-medium" data-testid="text-audit-nombre-echantillons">
+                          {auditDetails.nombreEchantillons}
+                        </p>
+                      </div>
+                    )}
+                    {auditDetails.laboratoire && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Laboratoire</p>
+                        <p className="text-sm font-medium" data-testid="text-audit-laboratoire">
+                          {auditDetails.laboratoire}
+                        </p>
+                      </div>
+                    )}
+                    {auditDetails.sampling && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Sampling</p>
+                        <p className="text-sm font-medium" data-testid="text-audit-sampling">
+                          {auditDetails.sampling}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Section Échantillonnage - Données soumises par l'auditeur */}
-              {(auditDetails.echantillonnage || auditDetails.nombreEchantillons || auditDetails.produit || 
-                auditDetails.laboratoire || auditDetails.substanceRecherche || auditDetails.multiresidue || 
-                auditDetails.dateEchantillonnage || auditDetails.typeEchantillon || auditDetails.sampling) && (
+              {(auditDetails.echantillonnage || auditDetails.produit || 
+                auditDetails.substanceRecherche || auditDetails.multiresidue || 
+                auditDetails.dateEchantillonnage || auditDetails.typeEchantillon) && (
                 <div className="space-y-3 p-4 rounded-lg bg-muted/50">
                   <h3 className="font-semibold text-base flex items-center gap-2">
                     <FlaskConical className="w-4 h-4" />
@@ -1619,27 +1655,11 @@ export default function AuditsPage() {
                         </p>
                       </div>
                     )}
-                    {auditDetails.nombreEchantillons && (
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1">Nombre d'échantillons</p>
-                        <p className="text-sm font-medium" data-testid="text-audit-nombre-echantillons">
-                          {auditDetails.nombreEchantillons}
-                        </p>
-                      </div>
-                    )}
                     {auditDetails.produit && (
                       <div>
                         <p className="text-xs text-muted-foreground mb-1">Produit</p>
                         <p className="text-sm font-medium" data-testid="text-audit-produit">
                           {auditDetails.produit}
-                        </p>
-                      </div>
-                    )}
-                    {auditDetails.laboratoire && (
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1">Laboratoire</p>
-                        <p className="text-sm font-medium" data-testid="text-audit-laboratoire">
-                          {auditDetails.laboratoire}
                         </p>
                       </div>
                     )}
@@ -1673,14 +1693,6 @@ export default function AuditsPage() {
                         <Badge variant="outline" data-testid="badge-audit-type-echantillon">
                           {auditDetails.typeEchantillon === "ppca" ? "PPCA" : "Auditeur"}
                         </Badge>
-                      </div>
-                    )}
-                    {auditDetails.sampling && (
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1">Sampling</p>
-                        <p className="text-sm font-medium" data-testid="text-audit-sampling">
-                          {auditDetails.sampling}
-                        </p>
                       </div>
                     )}
                   </div>
