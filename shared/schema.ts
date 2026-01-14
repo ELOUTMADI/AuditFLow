@@ -527,7 +527,7 @@ export const insertAuditSchema = createInsertSchema(audits)
     idSiteAudit: z.string().optional().nullable(),
     idTypeAudit: z.string().optional().nullable(),
     echantillonnage: z.string().optional().nullable(),
-    laboratoire: z.enum(["AGQ Maroc", "LC2A", "CLIC LAB", "AGQ Maroc - LC2A - CLIC LAB"]).optional().nullable(),
+    laboratoire: z.string().optional().nullable(),
     dateAudit: z.coerce.date(),
     typeInspection: z.enum(["Phase initiale", "Surveillance", "Investigation", "Additionnel"], { required_error: "Le type d'inspection est requis" }),
     typeVisite: z.enum(["A", "NA"], { required_error: "Le type de visite est requis" }),
