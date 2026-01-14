@@ -129,6 +129,34 @@ export const insertProgrammeCertificationSchema = createInsertSchema(programmesC
 export type InsertProgrammeCertification = z.infer<typeof insertProgrammeCertificationSchema>;
 export type ProgrammeCertification = typeof programmesCertification.$inferSelect;
 
+// Table: Activités (Codes d'activité des opérateurs)
+export const activites = pgTable("activites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  idOrganisation: varchar("id_organisation")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  code: varchar("code").notNull(),
+  description: text("description"),
+  statut: varchar("statut", { enum: ["actif", "inactif"] })
+    .notNull()
+    .default("actif"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const activitesRelations = relations(activites, ({ one }) => ({
+  organisation: one(organisations, {
+    fields: [activites.idOrganisation],
+    references: [organisations.id],
+  }),
+}));
+
+export const insertActiviteSchema = createInsertSchema(activites).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertActivite = z.infer<typeof insertActiviteSchema>;
+export type Activite = typeof activites.$inferSelect;
+
 // Table: Types de Non-Conformité
 export const typesNonConformite = pgTable("types_non_conformite", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -341,7 +369,7 @@ export const insertOperateurSchema = createInsertSchema(operateurs)
     dateSignatureContrat: z.coerce.date().optional().nullable(),
     idTypeAudit: z.string().optional().nullable(),
     certificateProgramme: z.string().min(1, "Certificate Programme is required"),
-    activites: z.array(z.enum(["A", "B", "C", "D", "E", "F"])).min(1, "Au moins une activité est requise"),
+    activites: z.array(z.string()).min(1, "Au moins une activité est requise"),
     alreadyCertified: z.enum(["yes", "no"], { required_error: "Already certified operator is required" }),
     deliberationRequested: z.enum(["yes", "no"]).optional().nullable(),
     statutPaiement: z.enum(["Payé", "Partiel", "En attente"]).optional().nullable(),

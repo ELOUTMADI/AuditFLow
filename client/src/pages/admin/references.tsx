@@ -43,13 +43,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { ProgrammeCertification, TypeNonConformite, Laboratoire } from "@shared/schema";
+import type { ProgrammeCertification, TypeNonConformite, Laboratoire, Activite } from "@shared/schema";
 
-type Reference = {
-  code: string;
-  description: string;
-  category: string;
-};
+const activiteSchema = z.object({
+  code: z.string().min(1, "Le code est requis"),
+  description: z.string().optional(),
+  statut: z.enum(["actif", "inactif"]).default("actif"),
+});
 
 const programmeSchema = z.object({
   nom: z.string().min(1, "Le nom est requis"),
@@ -75,6 +75,10 @@ export default function ReferencesPage() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("activites");
   
+  // Activités
+  const [isActiviteDialogOpen, setIsActiviteDialogOpen] = useState(false);
+  const [editingActivite, setEditingActivite] = useState<Activite | null>(null);
+  
   // Programmes de Certification
   const [isProgrammeDialogOpen, setIsProgrammeDialogOpen] = useState(false);
   const [editingProgramme, setEditingProgramme] = useState<ProgrammeCertification | null>(null);
@@ -93,6 +97,10 @@ export default function ReferencesPage() {
   });
 
   // Queries
+  const { data: activitesData, isLoading: isLoadingActivites } = useQuery<Activite[]>({
+    queryKey: ["/api/activites"],
+  });
+
   const { data: programmes, isLoading: isLoadingProgrammes } = useQuery<ProgrammeCertification[]>({
     queryKey: ["/api/programmes-certification"],
   });
@@ -106,6 +114,11 @@ export default function ReferencesPage() {
   });
 
   // Forms
+  const activiteForm = useForm<z.infer<typeof activiteSchema>>({
+    resolver: zodResolver(activiteSchema),
+    defaultValues: { code: "", description: "", statut: "actif" },
+  });
+
   const programmeForm = useForm<z.infer<typeof programmeSchema>>({
     resolver: zodResolver(programmeSchema),
     defaultValues: { nom: "", description: "", statut: "actif" },
@@ -119,6 +132,42 @@ export default function ReferencesPage() {
   const labForm = useForm<z.infer<typeof laboratoireSchema>>({
     resolver: zodResolver(laboratoireSchema),
     defaultValues: { nom: "", adresse: "", telephone: "", email: "", statut: "actif" },
+  });
+
+  // Mutations - Activités
+  const createActiviteMutation = useMutation({
+    mutationFn: (data: z.infer<typeof activiteSchema>) =>
+      apiRequest("POST", "/api/activites", { ...data, idOrganisation: currentUser?.idOrganisation }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/activites"] });
+      setIsActiviteDialogOpen(false);
+      activiteForm.reset();
+      toast({ title: "Activité créée avec succès" });
+    },
+    onError: () => toast({ title: "Erreur lors de la création", variant: "destructive" }),
+  });
+
+  const updateActiviteMutation = useMutation({
+    mutationFn: (data: z.infer<typeof activiteSchema> & { id: string }) =>
+      apiRequest("PATCH", `/api/activites/${data.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/activites"] });
+      setIsActiviteDialogOpen(false);
+      setEditingActivite(null);
+      activiteForm.reset();
+      toast({ title: "Activité modifiée avec succès" });
+    },
+    onError: () => toast({ title: "Erreur lors de la modification", variant: "destructive" }),
+  });
+
+  const deleteActiviteMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest("DELETE", `/api/activites/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/activites"] });
+      toast({ title: "Activité supprimée" });
+    },
+    onError: () => toast({ title: "Erreur lors de la suppression", variant: "destructive" }),
   });
 
   // Mutations - Programmes
@@ -229,17 +278,25 @@ export default function ReferencesPage() {
     onError: () => toast({ title: "Erreur lors de la suppression", variant: "destructive" }),
   });
 
-  // Static activity references
-  const activityReferences: Reference[] = [
-    { code: "A", description: "Production végétale y compris la récolte spontanée", category: "Activité" },
-    { code: "B", description: "La production animale y compris l'apiculture", category: "Activité" },
-    { code: "C", description: "Aquaculture", category: "Activité" },
-    { code: "D", description: "Produits agricoles transformés destinés à l'alimentation humaine", category: "Activité" },
-    { code: "E", description: "Produits agricoles transformés destinés à l'alimentation animale", category: "Activité" },
-    { code: "F", description: "Matériel de reproduction végétative et semences utilisés à des fins de culture", category: "Activité" },
-  ];
-
   // Handlers
+  const openEditActivite = (activite: Activite) => {
+    setEditingActivite(activite);
+    activiteForm.reset({
+      code: activite.code,
+      description: activite.description || "",
+      statut: activite.statut as "actif" | "inactif",
+    });
+    setIsActiviteDialogOpen(true);
+  };
+
+  const handleActiviteSubmit = (data: z.infer<typeof activiteSchema>) => {
+    if (editingActivite) {
+      updateActiviteMutation.mutate({ ...data, id: editingActivite.id });
+    } else {
+      createActiviteMutation.mutate(data);
+    }
+  };
+
   const openEditProgramme = (programme: ProgrammeCertification) => {
     setEditingProgramme(programme);
     programmeForm.reset({
@@ -329,41 +386,89 @@ export default function ReferencesPage() {
         <TabsContent value="activites">
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
-                  <BookOpen className="w-5 h-5 text-primary" />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
+                    <BookOpen className="w-5 h-5 text-primary" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">Codes d'Activité</CardTitle>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Codes utilisés pour identifier les types d'activités des opérateurs
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <CardTitle className="text-base">Codes d'Activité</CardTitle>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Codes utilisés pour identifier les types d'activités des opérateurs
-                  </p>
-                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditingActivite(null);
+                    activiteForm.reset({ code: "", description: "", statut: "actif" });
+                    setIsActiviteDialogOpen(true);
+                  }}
+                  data-testid="button-add-activite"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Ajouter
+                </Button>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-24">Code</TableHead>
-                      <TableHead>Description</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {activityReferences.map((ref) => (
-                      <TableRow key={ref.code} data-testid={`row-reference-${ref.code}`}>
-                        <TableCell>
-                          <Badge variant="outline" className="font-mono text-base px-3 py-1">
-                            {ref.code}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm">{ref.description}</TableCell>
+              {isLoadingActivites ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin" />
+                </div>
+              ) : activitesData && activitesData.length > 0 ? (
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-24">Code</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead className="w-24">Statut</TableHead>
+                        <TableHead className="w-24">Actions</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                    </TableHeader>
+                    <TableBody>
+                      {activitesData.map((activite) => (
+                        <TableRow key={activite.id} data-testid={`row-activite-${activite.id}`}>
+                          <TableCell>
+                            <Badge variant="outline" className="font-mono text-base px-3 py-1">
+                              {activite.code}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{activite.description || "-"}</TableCell>
+                          <TableCell>
+                            <Badge variant={activite.statut === "actif" ? "default" : "secondary"}>
+                              {activite.statut}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-1">
+                              <Button size="icon" variant="ghost" onClick={() => openEditActivite(activite)}>
+                                <Pencil className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="text-destructive"
+                                onClick={() => deleteActiviteMutation.mutate(activite.id)}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <BookOpen className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>Aucune activité configurée</p>
+                  <p className="text-sm">Cliquez sur "Ajouter" pour créer une activité</p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -635,6 +740,77 @@ export default function ReferencesPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Activité Dialog */}
+      <Dialog open={isActiviteDialogOpen} onOpenChange={setIsActiviteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingActivite ? "Modifier l'activité" : "Nouvelle activité"}</DialogTitle>
+            <DialogDescription>
+              {editingActivite ? "Modifiez les informations de l'activité" : "Créez un nouveau code d'activité"}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...activiteForm}>
+            <form onSubmit={activiteForm.handleSubmit(handleActiviteSubmit)} className="space-y-4">
+              <FormField
+                control={activiteForm.control}
+                name="code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Code *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ex: A" {...field} data-testid="input-activite-code" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={activiteForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Description de l'activité..." {...field} data-testid="input-activite-description" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={activiteForm.control}
+                name="statut"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Statut</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-activite-statut">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="actif">Actif</SelectItem>
+                        <SelectItem value="inactif">Inactif</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setIsActiviteDialogOpen(false)}>
+                  Annuler
+                </Button>
+                <Button type="submit" disabled={createActiviteMutation.isPending || updateActiviteMutation.isPending}>
+                  {editingActivite ? "Modifier" : "Créer"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
 
       {/* Programme Dialog */}
       <Dialog open={isProgrammeDialogOpen} onOpenChange={setIsProgrammeDialogOpen}>

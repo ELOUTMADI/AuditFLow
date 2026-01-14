@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupEmailPasswordAuth, isAuthenticated, isAdmin, isSuperAdmin, isReviewer, isAdminOrReviewer, hashPassword, verifyPassword, validatePassword, generateInvitationLink } from "./passwordAuth";
 import { ObjectStorageService } from "./objectStorage";
-import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, createAuditWithAuditeursSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema, insertReviewSchema, updateReviewAuditeurSchema, updateReviewReviewerSchema, insertProgrammeCertificationSchema, insertTypeNonConformiteSchema, insertLaboratoireSchema, programmesCertification, typesNonConformite, laboratoires } from "@shared/schema";
+import { insertOrganisationSchema, insertUserSchema, insertAuditeurSchema, InsertAuditeur, insertOperateurSchema, insertSiteAuditSchema, insertAuditSchema, createAuditWithAuditeursSchema, insertPhotoAuditSchema, updateAuditStatusSchema, createAuditeurWithAccountSchema, insertReviewSchema, updateReviewAuditeurSchema, updateReviewReviewerSchema, insertProgrammeCertificationSchema, insertTypeNonConformiteSchema, insertLaboratoireSchema, insertActiviteSchema, programmesCertification, typesNonConformite, laboratoires, activites } from "@shared/schema";
 import distance from "@turf/distance";
 import { point } from "@turf/helpers";
 import { z } from "zod";
@@ -588,8 +588,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================
-  // REFERENCES ROUTES (Programmes, Types NC, Laboratoires)
+  // REFERENCES ROUTES (Activités, Programmes, Types NC, Laboratoires)
   // ============================================================
+
+  // Activités
+  app.get("/api/activites", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const activitesList = await db
+        .select()
+        .from(activites)
+        .where(eq(activites.idOrganisation, organisationId))
+        .orderBy(activites.code);
+      res.json(activitesList);
+    } catch (error) {
+      console.error("Error fetching activites:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/activites", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validated = insertActiviteSchema.parse(req.body);
+      if (!validateOrganisationInBody(req.currentUser, validated.idOrganisation)) {
+        return res.status(403).json({ error: "Accès non autorisé" });
+      }
+      const [created] = await db.insert(activites).values(validated).returning();
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Error creating activite:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.patch("/api/activites/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const organisationId = getOrganisationId(req.currentUser);
+      const existing = await db.select().from(activites).where(and(eq(activites.id, id), eq(activites.idOrganisation, organisationId)));
+      if (existing.length === 0) {
+        return res.status(404).json({ error: "Activité non trouvée" });
+      }
+      const [updated] = await db.update(activites).set(req.body).where(eq(activites.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating activite:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/activites/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const organisationId = getOrganisationId(req.currentUser);
+      const existing = await db.select().from(activites).where(and(eq(activites.id, id), eq(activites.idOrganisation, organisationId)));
+      if (existing.length === 0) {
+        return res.status(404).json({ error: "Activité non trouvée" });
+      }
+      await db.delete(activites).where(eq(activites.id, id));
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting activite:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
 
   // Programmes de Certification
   app.get("/api/programmes-certification", isAuthenticated, isAdmin, async (req: any, res) => {

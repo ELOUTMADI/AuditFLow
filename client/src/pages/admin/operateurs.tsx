@@ -31,7 +31,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Operateur, InsertOperateur, ProgrammeCertification } from "@shared/schema";
+import type { Operateur, InsertOperateur, ProgrammeCertification, Activite } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -62,6 +62,10 @@ export default function OperateursPage() {
 
   const { data: programmesCertification } = useQuery<ProgrammeCertification[]>({
     queryKey: ["/api/programmes-certification"],
+  });
+
+  const { data: activitesData } = useQuery<Activite[]>({
+    queryKey: ["/api/activites"],
   });
 
   const form = useForm<InsertOperateur>({
@@ -614,26 +618,32 @@ export default function OperateursPage() {
                   <FormItem>
                     <FormLabel>Activités *</FormLabel>
                     <div className="flex flex-wrap gap-3">
-                      {["A", "B", "C", "D", "E", "F"].map((activity) => (
+                      {activitesData?.filter(act => act.statut === "actif").map((activity) => (
                         <label
-                          key={activity}
+                          key={activity.id}
                           className="flex items-center gap-2 cursor-pointer"
                         >
                           <Checkbox
-                            data-testid={`checkbox-activity-${activity}`}
-                            checked={(field.value || []).includes(activity)}
+                            data-testid={`checkbox-activity-${activity.code}`}
+                            checked={(field.value || []).includes(activity.code)}
                             onCheckedChange={(checked) => {
                               const currentValues = field.value || [];
                               if (checked) {
-                                field.onChange([...currentValues, activity]);
+                                field.onChange([...currentValues, activity.code]);
                               } else {
-                                field.onChange(currentValues.filter((v: string) => v !== activity));
+                                field.onChange(currentValues.filter((v: string) => v !== activity.code));
                               }
                             }}
                           />
-                          <span className="text-sm font-medium">{activity}</span>
+                          <span className="text-sm font-medium">{activity.code}</span>
+                          {activity.description && (
+                            <span className="text-xs text-muted-foreground">({activity.description})</span>
+                          )}
                         </label>
                       ))}
+                      {(!activitesData || activitesData.filter(act => act.statut === "actif").length === 0) && (
+                        <span className="text-sm text-muted-foreground">Aucune activité disponible - Ajoutez-en dans Références</span>
+                      )}
                     </div>
                     <FormMessage />
                   </FormItem>
