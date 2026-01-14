@@ -610,44 +610,86 @@ export default function OperateursPage() {
                 )}
               />
 
-              {/* 12. Activities (Multiple selection) */}
+              {/* 12. Activities (Multiple selection with dropdown) */}
               <FormField
                 control={form.control}
                 name="activites"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Activités *</FormLabel>
-                    <div className="flex flex-wrap gap-3">
-                      {activitesData?.filter(act => act.statut === "actif").map((activity) => (
-                        <label
-                          key={activity.id}
-                          className="flex items-center gap-2 cursor-pointer"
-                        >
-                          <Checkbox
-                            data-testid={`checkbox-activity-${activity.code}`}
-                            checked={(field.value || []).includes(activity.code)}
-                            onCheckedChange={(checked) => {
-                              const currentValues = field.value || [];
-                              if (checked) {
-                                field.onChange([...currentValues, activity.code]);
-                              } else {
-                                field.onChange(currentValues.filter((v: string) => v !== activity.code));
-                              }
-                            }}
-                          />
-                          <span className="text-sm font-medium">{activity.code}</span>
-                          {activity.description && (
-                            <span className="text-xs text-muted-foreground">({activity.description})</span>
+                render={({ field }) => {
+                  const activeActivites = activitesData?.filter(act => act.statut === "actif") || [];
+                  const selectedCodes = field.value || [];
+                  return (
+                    <FormItem>
+                      <FormLabel>Activités *</FormLabel>
+                      <Select
+                        onValueChange={(value) => {
+                          const currentValues = field.value || [];
+                          if (currentValues.includes(value)) {
+                            field.onChange(currentValues.filter((v: string) => v !== value));
+                          } else {
+                            field.onChange([...currentValues, value]);
+                          }
+                        }}
+                        value=""
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-activites">
+                            <SelectValue placeholder={
+                              selectedCodes.length > 0 
+                                ? `${selectedCodes.length} activité(s) sélectionnée(s)` 
+                                : "Sélectionner les activités..."
+                            } />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {activeActivites.length === 0 ? (
+                            <div className="py-2 px-3 text-sm text-muted-foreground">Aucune activité disponible</div>
+                          ) : (
+                            activeActivites.map((activity) => (
+                              <div
+                                key={activity.id}
+                                className="flex items-center gap-2 px-2 py-1.5 cursor-pointer hover:bg-accent rounded-sm"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  const currentValues = field.value || [];
+                                  if (currentValues.includes(activity.code)) {
+                                    field.onChange(currentValues.filter((v: string) => v !== activity.code));
+                                  } else {
+                                    field.onChange([...currentValues, activity.code]);
+                                  }
+                                }}
+                              >
+                                <Checkbox
+                                  checked={selectedCodes.includes(activity.code)}
+                                  onCheckedChange={() => {}}
+                                  data-testid={`checkbox-activity-${activity.code}`}
+                                />
+                                <span className="text-sm font-medium">{activity.code}</span>
+                                <span className="text-xs text-muted-foreground truncate">({activity.description})</span>
+                              </div>
+                            ))
                           )}
-                        </label>
-                      ))}
-                      {(!activitesData || activitesData.filter(act => act.statut === "actif").length === 0) && (
-                        <span className="text-sm text-muted-foreground">Aucune activité disponible - Ajoutez-en dans Références</span>
+                        </SelectContent>
+                      </Select>
+                      {selectedCodes.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {selectedCodes.map((code: string) => (
+                            <span key={code} className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-md">
+                              {code}
+                              <button
+                                type="button"
+                                onClick={() => field.onChange(selectedCodes.filter((v: string) => v !== code))}
+                                className="hover:text-destructive"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
                       )}
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
 
               {/* 13. Certificate Programme (Required) */}
