@@ -41,7 +41,8 @@ import {
   X,
   ArrowLeft,
   Check,
-  Camera
+  Camera,
+  ClipboardCheck
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { differenceInDays, differenceInHours } from "date-fns";
