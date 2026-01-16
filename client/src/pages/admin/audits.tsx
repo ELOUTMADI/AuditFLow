@@ -735,28 +735,61 @@ export default function AuditsPage() {
               <FormField
                 control={form.control}
                 name="dateAudit"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date d'inspection (mois/année) *</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="month"
-                        {...field}
-                        value={field.value instanceof Date 
-                          ? `${field.value.getFullYear()}-${String(field.value.getMonth() + 1).padStart(2, '0')}`
-                          : ""}
-                        onChange={(e) => {
-                          // Créer une date au 1er du mois sélectionné
-                          const [year, month] = e.target.value.split("-");
-                          field.onChange(new Date(parseInt(year), parseInt(month) - 1, 1));
-                        }}
-                        data-testid="input-date-inspection"
-                      />
-                    </FormControl>
-                    <p className="text-xs text-muted-foreground">Sélectionnez le mois prévu pour l'inspection</p>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                render={({ field }) => {
+                  const currentDate = field.value instanceof Date ? field.value : new Date();
+                  const selectedMonth = currentDate.getMonth();
+                  const selectedYear = currentDate.getFullYear();
+                  const currentYear = new Date().getFullYear();
+                  const years = Array.from({ length: 10 }, (_, i) => currentYear - 2 + i);
+                  const months = [
+                    "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+                    "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
+                  ];
+                  
+                  return (
+                    <FormItem>
+                      <FormLabel>Date d'inspection (mois/année) *</FormLabel>
+                      <div className="flex gap-2">
+                        <Select
+                          value={String(selectedMonth)}
+                          onValueChange={(value) => {
+                            field.onChange(new Date(selectedYear, parseInt(value), 1));
+                          }}
+                        >
+                          <SelectTrigger className="flex-1" data-testid="select-month-inspection">
+                            <SelectValue placeholder="Mois" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {months.map((month, index) => (
+                              <SelectItem key={index} value={String(index)}>
+                                {month}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Select
+                          value={String(selectedYear)}
+                          onValueChange={(value) => {
+                            field.onChange(new Date(parseInt(value), selectedMonth, 1));
+                          }}
+                        >
+                          <SelectTrigger className="w-24" data-testid="select-year-inspection">
+                            <SelectValue placeholder="Année" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {years.map((year) => (
+                              <SelectItem key={year} value={String(year)}>
+                                {year}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <p className="text-xs text-muted-foreground">Sélectionnez le mois prévu pour l'inspection</p>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
 
               <div className="grid grid-cols-3 gap-4">
@@ -1221,25 +1254,55 @@ export default function AuditsPage() {
                   control={editForm.control}
                   name="dateAudit"
                   render={({ field }) => {
-                    const dateValue = field.value ? new Date(field.value) : null;
+                    const dateValue = field.value ? new Date(field.value) : new Date();
+                    const selectedMonth = dateValue.getMonth();
+                    const selectedYear = dateValue.getFullYear();
+                    const currentYear = new Date().getFullYear();
+                    const years = Array.from({ length: 10 }, (_, i) => currentYear - 2 + i);
+                    const months = [
+                      "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+                      "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
+                    ];
+                    
                     return (
                       <FormItem>
                         <FormLabel>Date d'inspection (mois/année) *</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="month"
-                            {...field}
-                            value={dateValue 
-                              ? `${dateValue.getFullYear()}-${String(dateValue.getMonth() + 1).padStart(2, '0')}`
-                              : ""}
-                            onChange={(e) => {
-                              // Créer une date au 1er du mois sélectionné
-                              const [year, month] = e.target.value.split("-");
-                              field.onChange(new Date(parseInt(year), parseInt(month) - 1, 1).toISOString());
+                        <div className="flex gap-2">
+                          <Select
+                            value={String(selectedMonth)}
+                            onValueChange={(value) => {
+                              field.onChange(new Date(selectedYear, parseInt(value), 1).toISOString());
                             }}
-                            data-testid="input-edit-date-audit"
-                          />
-                        </FormControl>
+                          >
+                            <SelectTrigger className="flex-1" data-testid="select-edit-month-audit">
+                              <SelectValue placeholder="Mois" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {months.map((month, index) => (
+                                <SelectItem key={index} value={String(index)}>
+                                  {month}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Select
+                            value={String(selectedYear)}
+                            onValueChange={(value) => {
+                              field.onChange(new Date(parseInt(value), selectedMonth, 1).toISOString());
+                            }}
+                          >
+                            <SelectTrigger className="w-24" data-testid="select-edit-year-audit">
+                              <SelectValue placeholder="Année" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {years.map((year) => (
+                                <SelectItem key={year} value={String(year)}>
+                                  {year}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                         <p className="text-xs text-muted-foreground">Sélectionnez le mois prévu pour l'inspection</p>
                         <FormMessage />
                       </FormItem>
