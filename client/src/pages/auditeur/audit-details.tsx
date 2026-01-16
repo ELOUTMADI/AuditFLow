@@ -398,6 +398,19 @@ export default function AuditDetailsPage() {
   const statusConfig = getStatusConfig(auditDetails.statutAudit);
   const riskConfig = getRiskConfig(auditDetails.operateur?.riskLevel || "pas encore affecté");
   const isCompleted = !!auditDetails.dateExecution;
+  
+  // Vérifier si l'échantillonnage est rempli (champs obligatoires)
+  const isSamplingComplete = !!(
+    auditDetails.echantillonnage && 
+    auditDetails.nombreEchantillons && 
+    auditDetails.nombreEchantillons > 0 &&
+    auditDetails.produit &&
+    auditDetails.laboratoire &&
+    auditDetails.multiresidue &&
+    auditDetails.dateEchantillonnage &&
+    // Si multirésidu = non, substanceRecherche est obligatoire
+    (auditDetails.multiresidue === "oui" || (auditDetails.multiresidue === "non" && auditDetails.substanceRecherche))
+  );
 
   const getDeadlineInfo = () => {
     if (!review || !review.dateLimiteDeclarationRapport) return null;
@@ -656,10 +669,17 @@ export default function AuditDetailsPage() {
                     </div>
                   </div>
 
+                  {!isSamplingComplete && (
+                    <div className="p-3 mb-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                      <p className="text-xs text-amber-700 dark:text-amber-300">
+                        Vous devez remplir la section Échantillonnage avant de terminer l'audit.
+                      </p>
+                    </div>
+                  )}
                   <Button
                     className="w-full h-10 bg-green-600 hover:bg-green-700"
                     onClick={() => completeAuditMutation.mutate()}
-                    disabled={completeAuditMutation.isPending || !typeObservation || !rapportDeclare}
+                    disabled={completeAuditMutation.isPending || !typeObservation || !rapportDeclare || !isSamplingComplete}
                     data-testid="button-complete-audit"
                   >
                     <Check className="w-4 h-4 mr-2" />
