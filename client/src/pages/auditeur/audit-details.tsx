@@ -304,6 +304,15 @@ export default function AuditDetailsPage() {
   };
 
   const handleSaveSampling = () => {
+    // Validation: si multirésidu = non, la substance recherchée est obligatoire
+    if (samplingData.multiresidue === "non" && !samplingData.substanceRecherche.trim()) {
+      toast({
+        title: "Champ obligatoire",
+        description: "La substance recherchée est obligatoire si Multirésidu est 'Non'",
+        variant: "destructive",
+      });
+      return;
+    }
     saveSamplingMutation.mutate(samplingData);
   };
 
@@ -1073,7 +1082,11 @@ export default function AuditDetailsPage() {
                         <Label className="text-xs">Multirésidu</Label>
                         <Select
                           value={samplingData.multiresidue}
-                          onValueChange={(v) => setSamplingData({ ...samplingData, multiresidue: v })}
+                          onValueChange={(v) => setSamplingData({ 
+                            ...samplingData, 
+                            multiresidue: v,
+                            substanceRecherche: v === "oui" ? "" : samplingData.substanceRecherche 
+                          })}
                         >
                           <SelectTrigger className="h-9 text-sm">
                             <SelectValue placeholder="Multi." />
@@ -1094,14 +1107,19 @@ export default function AuditDetailsPage() {
                         />
                       </div>
                     </div>
-                    <div>
-                      <Label className="text-xs">Substance recherchée</Label>
-                      <Input
-                        className="h-9 text-sm"
-                        value={samplingData.substanceRecherche}
-                        onChange={(e) => setSamplingData({ ...samplingData, substanceRecherche: e.target.value })}
-                      />
-                    </div>
+                    {samplingData.multiresidue === "non" && (
+                      <div>
+                        <Label className="text-xs">
+                          Substance recherchée <span className="text-red-500">*</span>
+                        </Label>
+                        <Input
+                          className="h-9 text-sm"
+                          value={samplingData.substanceRecherche}
+                          onChange={(e) => setSamplingData({ ...samplingData, substanceRecherche: e.target.value })}
+                          placeholder="Obligatoire si non multirésidu"
+                        />
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1125,7 +1143,7 @@ export default function AuditDetailsPage() {
                       <span className="text-xs text-muted-foreground">Multirésidu</span>
                       <span className="text-sm font-medium">{auditDetails.multiresidue === "oui" ? "Oui" : auditDetails.multiresidue === "non" ? "Non" : "-"}</span>
                     </div>
-                    <div className="flex justify-between items-center py-1.5 border-b">
+                    <div className={`flex justify-between items-center py-1.5 ${auditDetails.multiresidue === "non" ? "border-b" : ""}`}>
                       <span className="text-xs text-muted-foreground">Date</span>
                       <span className="text-sm font-medium">
                         {auditDetails.dateEchantillonnage 
@@ -1133,10 +1151,12 @@ export default function AuditDetailsPage() {
                           : "-"}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center py-1.5">
-                      <span className="text-xs text-muted-foreground">Substance</span>
-                      <span className="text-sm font-medium">{auditDetails.substanceRecherche || "-"}</span>
-                    </div>
+                    {auditDetails.multiresidue === "non" && (
+                      <div className="flex justify-between items-center py-1.5">
+                        <span className="text-xs text-muted-foreground">Substance</span>
+                        <span className="text-sm font-medium">{auditDetails.substanceRecherche || "-"}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
