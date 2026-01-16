@@ -894,11 +894,19 @@ export default function AuditDetailsPage() {
                     </div>
                   )}
                   {review?.typeObservation && (
-                    <div className="flex justify-between items-center py-1.5">
+                    <div className="flex justify-between items-center py-1.5 border-b">
                       <span className="text-xs text-muted-foreground">Type observation</span>
                       <Badge variant="outline" className="text-xs">
                         {review.typeObservation}
                       </Badge>
+                    </div>
+                  )}
+                  {review?.idProgrammeCertification && (
+                    <div className="flex justify-between items-center py-1.5">
+                      <span className="text-xs text-muted-foreground">Programme certification</span>
+                      <span className="text-sm font-medium" data-testid="text-programme-certification">
+                        {programmesCertification?.find(p => p.id === review.idProgrammeCertification)?.nom || review.idProgrammeCertification}
+                      </span>
                     </div>
                   )}
                   {isCompleted && (
