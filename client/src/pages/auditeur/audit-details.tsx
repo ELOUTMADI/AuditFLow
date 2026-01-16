@@ -399,11 +399,9 @@ export default function AuditDetailsPage() {
   const riskConfig = getRiskConfig(auditDetails.operateur?.riskLevel || "pas encore affecté");
   const isCompleted = !!auditDetails.dateExecution;
   
-  // Vérifier si l'échantillonnage est rempli (champs obligatoires)
+  // Vérifier si l'échantillonnage est rempli (champs obligatoires minimaux)
   const isSamplingComplete = !!(
     auditDetails.echantillonnage && 
-    auditDetails.nombreEchantillons && 
-    auditDetails.nombreEchantillons > 0 &&
     auditDetails.produit &&
     auditDetails.laboratoire &&
     auditDetails.multiresidue &&
