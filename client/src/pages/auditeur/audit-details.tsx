@@ -103,6 +103,7 @@ export default function AuditDetailsPage() {
   // Execution states
   const [observations, setObservations] = useState("");
   const [typeObservation, setTypeObservation] = useState<string>("");
+  const [noteObservation, setNoteObservation] = useState<string>("");
   const [rapportDeclare, setRapportDeclare] = useState<"oui" | "non" | null>(null);
   
   // Edit details states for completed audits
@@ -168,6 +169,7 @@ export default function AuditDetailsPage() {
       await apiRequest("PATCH", `/api/auditeurs/me/audits/${auditId}`, {
         dateExecution: new Date().toISOString(),
         typeObservation: typeObservation || null,
+        noteObservation: noteObservation.trim() || null,
         rapportDeclare: rapportDeclare || null,
       });
     },
@@ -633,6 +635,26 @@ export default function AuditDetailsPage() {
                     </Select>
                   </div>
 
+                  {typeObservation && (
+                    <div className="space-y-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                      <Label htmlFor="noteObservation" className="text-sm font-medium text-amber-800 dark:text-amber-200">
+                        Note explicative * <span className="text-xs font-normal">(obligatoire, max 5000 caractères)</span>
+                      </Label>
+                      <Textarea
+                        id="noteObservation"
+                        placeholder="Décrivez en détail les observations constatées lors de l'audit..."
+                        value={noteObservation}
+                        onChange={(e) => setNoteObservation(e.target.value)}
+                        className="min-h-[120px] bg-white dark:bg-gray-900"
+                        maxLength={5000}
+                        data-testid="textarea-note-observation"
+                      />
+                      <p className="text-xs text-amber-600 dark:text-amber-400">
+                        {noteObservation.length}/5000 caractères
+                      </p>
+                    </div>
+                  )}
+
                   <div className="space-y-2 pt-2 border-t">
                     <Label className="text-xs font-medium">
                       Rapport inséré dans la base externe ? *
@@ -677,7 +699,7 @@ export default function AuditDetailsPage() {
                   <Button
                     className="w-full h-10 bg-green-600 hover:bg-green-700"
                     onClick={() => completeAuditMutation.mutate()}
-                    disabled={completeAuditMutation.isPending || !typeObservation || !rapportDeclare || !isSamplingComplete}
+                    disabled={completeAuditMutation.isPending || !typeObservation || !noteObservation.trim() || !rapportDeclare || !isSamplingComplete}
                     data-testid="button-complete-audit"
                   >
                     <Check className="w-4 h-4 mr-2" />
