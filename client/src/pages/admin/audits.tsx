@@ -742,7 +742,9 @@ export default function AuditsPage() {
                       <Input
                         type="month"
                         {...field}
-                        value={field.value instanceof Date ? field.value.toISOString().slice(0, 7) : ""}
+                        value={field.value instanceof Date 
+                          ? `${field.value.getFullYear()}-${String(field.value.getMonth() + 1).padStart(2, '0')}`
+                          : ""}
                         onChange={(e) => {
                           // Créer une date au 1er du mois sélectionné
                           const [year, month] = e.target.value.split("-");
@@ -1218,26 +1220,31 @@ export default function AuditsPage() {
                 <FormField
                   control={editForm.control}
                   name="dateAudit"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Date d'inspection (mois/année) *</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="month"
-                          {...field}
-                          value={field.value ? format(new Date(field.value), "yyyy-MM") : ""}
-                          onChange={(e) => {
-                            // Créer une date au 1er du mois sélectionné
-                            const [year, month] = e.target.value.split("-");
-                            field.onChange(new Date(parseInt(year), parseInt(month) - 1, 1).toISOString());
-                          }}
-                          data-testid="input-edit-date-audit"
-                        />
-                      </FormControl>
-                      <p className="text-xs text-muted-foreground">Sélectionnez le mois prévu pour l'inspection</p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                  render={({ field }) => {
+                    const dateValue = field.value ? new Date(field.value) : null;
+                    return (
+                      <FormItem>
+                        <FormLabel>Date d'inspection (mois/année) *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="month"
+                            {...field}
+                            value={dateValue 
+                              ? `${dateValue.getFullYear()}-${String(dateValue.getMonth() + 1).padStart(2, '0')}`
+                              : ""}
+                            onChange={(e) => {
+                              // Créer une date au 1er du mois sélectionné
+                              const [year, month] = e.target.value.split("-");
+                              field.onChange(new Date(parseInt(year), parseInt(month) - 1, 1).toISOString());
+                            }}
+                            data-testid="input-edit-date-audit"
+                          />
+                        </FormControl>
+                        <p className="text-xs text-muted-foreground">Sélectionnez le mois prévu pour l'inspection</p>
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }}
                 />
 
                 <div className="grid grid-cols-3 gap-4">
