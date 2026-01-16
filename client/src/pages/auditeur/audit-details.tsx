@@ -1075,9 +1075,9 @@ export default function AuditDetailsPage() {
                             <SelectValue placeholder="Type" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="PPCA">PPCA</SelectItem>
-                            <SelectItem value="Audit">Audit</SelectItem>
-                            <SelectItem value="Investigation">Investigation</SelectItem>
+                            <SelectItem value="ppca">PPCA</SelectItem>
+                            <SelectItem value="inspecteur">Inspecteur</SelectItem>
+                            <SelectItem value="autres">Autres</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -1165,7 +1165,12 @@ export default function AuditDetailsPage() {
                   <div className="space-y-2">
                     <div className="flex justify-between items-center py-1.5 border-b">
                       <span className="text-xs text-muted-foreground">Type</span>
-                      <span className="text-sm font-medium">{auditDetails.echantillonnage || "-"}</span>
+                      <span className="text-sm font-medium">
+                        {auditDetails.echantillonnage === "ppca" ? "PPCA" : 
+                         auditDetails.echantillonnage === "inspecteur" ? "Inspecteur" : 
+                         auditDetails.echantillonnage === "autres" ? "Autres" : 
+                         auditDetails.echantillonnage || "-"}
+                      </span>
                     </div>
                     <div className="flex justify-between items-center py-1.5 border-b">
                       <span className="text-xs text-muted-foreground">Nombre</span>
