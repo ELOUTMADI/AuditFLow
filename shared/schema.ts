@@ -728,6 +728,8 @@ export const reviews = pgTable("reviews", {
     .notNull()
     .default("non"),
   dateDeclarationRapport: timestamp("date_declaration_rapport"),
+  idProgrammeCertification: varchar("id_programme_certification")
+    .references(() => programmesCertification.id, { onDelete: "set null" }),
   statutDelaiAuditeur: varchar("statut_delai_auditeur", {
     enum: ["en_cours", "a_temps", "hors_delai"],
   })
@@ -766,6 +768,10 @@ export const reviewsRelations = relations(reviews, ({ one }) => ({
   reviewer: one(auditeurs, {
     fields: [reviews.idReviewer],
     references: [auditeurs.id],
+  }),
+  programmeCertification: one(programmesCertification, {
+    fields: [reviews.idProgrammeCertification],
+    references: [programmesCertification.id],
   }),
 }));
 

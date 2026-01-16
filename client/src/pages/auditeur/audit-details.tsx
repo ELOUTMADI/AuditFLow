@@ -106,6 +106,7 @@ export default function AuditDetailsPage() {
   const [typeObservation, setTypeObservation] = useState<string>("");
   const [noteObservation, setNoteObservation] = useState<string>("");
   const [rapportDeclare, setRapportDeclare] = useState<"oui" | "non" | null>(null);
+  const [selectedProgramme, setSelectedProgramme] = useState<string>("");
   
   // Edit details states for completed audits
   const [editTypeObservation, setEditTypeObservation] = useState<string>("");
@@ -120,6 +121,11 @@ export default function AuditDetailsPage() {
   const { data: review } = useQuery<Review>({
     queryKey: ["/api/auditeurs/me/audits", auditId, "review"],
     enabled: !!auditId && !!auditDetails?.dateExecution,
+  });
+
+  // Récupérer les programmes de certification
+  const { data: programmesCertification } = useQuery<Array<{ id: string; nom: string }>>({
+    queryKey: ["/api/auditeurs/me/programmes-certification"],
   });
 
   // Initialize observations from audit data
@@ -172,6 +178,7 @@ export default function AuditDetailsPage() {
         typeObservation: typeObservation || null,
         noteObservation: noteObservation.trim() || null,
         rapportDeclare: rapportDeclare || null,
+        idProgrammeCertification: selectedProgramme || null,
       });
     },
     onSuccess: () => {
@@ -691,6 +698,30 @@ export default function AuditDetailsPage() {
                     </div>
                   </div>
 
+                  {/* Sélection du programme de certification - affiché uniquement si rapport = oui */}
+                  {rapportDeclare === "oui" && (
+                    <div className="space-y-2 pt-2 border-t">
+                      <Label className="text-xs font-medium">
+                        Programme de certification *
+                      </Label>
+                      <Select
+                        value={selectedProgramme}
+                        onValueChange={setSelectedProgramme}
+                      >
+                        <SelectTrigger data-testid="select-programme-certification">
+                          <SelectValue placeholder="Sélectionner un programme" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {programmesCertification?.map((programme) => (
+                            <SelectItem key={programme.id} value={programme.id}>
+                              {programme.nom}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
                   {!isSamplingComplete && (
                     <div className="p-3 mb-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
                       <p className="text-xs text-amber-700 dark:text-amber-300">
@@ -701,7 +732,7 @@ export default function AuditDetailsPage() {
                   <Button
                     className="w-full h-10 bg-green-600 hover:bg-green-700"
                     onClick={() => completeAuditMutation.mutate()}
-                    disabled={completeAuditMutation.isPending || !typeObservation || !noteObservation.trim() || !rapportDeclare || !isSamplingComplete}
+                    disabled={completeAuditMutation.isPending || !typeObservation || !noteObservation.trim() || !rapportDeclare || !isSamplingComplete || (rapportDeclare === "oui" && !selectedProgramme)}
                     data-testid="button-complete-audit"
                   >
                     <Check className="w-4 h-4 mr-2" />

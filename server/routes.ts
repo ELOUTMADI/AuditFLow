@@ -1366,6 +1366,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         typeObservation,
         noteObservation,
         rapportDeclare,
+        idProgrammeCertification,
         // Champs d'échantillonnage
         echantillonnage,
         nombreEchantillons,
@@ -1522,6 +1523,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               dateFinAudit,
               typeObservation: typeObservation || null,
               noteObservation: noteObservation?.trim() || null,
+              idProgrammeCertification: idProgrammeCertification || null,
               delaiAuditeurJours,
               dateLimiteDeclarationRapport,
               rapportDeclare: isRapportDeclareOui ? "oui" : "non",
@@ -1577,6 +1579,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Route pour récupérer les programmes de certification (pour auditeur)
+  app.get("/api/auditeurs/me/programmes-certification", isAuthenticated, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      
+      const programmes = await db
+        .select()
+        .from(programmesCertification)
+        .where(eq(programmesCertification.idOrganisation, organisationId))
+        .orderBy(programmesCertification.nom);
+      
+      res.json(programmes);
+    } catch (error) {
+      console.error("Error fetching programmes certification:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Route pour récupérer la review d'un audit spécifique (pour auditeur)
   app.get("/api/auditeurs/me/audits/:id/review", isAuthenticated, async (req: any, res) => {
     try {
@@ -1609,7 +1629,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/auditeurs/me/audits/:id/declare-report", isAuthenticated, async (req: any, res) => {
     try {
       const auditId = req.params.id;
-      const { rapportDeclare: newStatus, typeObservation: newTypeObservation } = req.body;
+      const { rapportDeclare: newStatus, typeObservation: newTypeObservation, idProgrammeCertification } = req.body;
       const auditeur = await storage.getAuditeurByUserId(req.currentUser.id);
       if (!auditeur) {
         return res.status(403).json({ error: "Profil auditeur non trouvé" });
@@ -1740,6 +1760,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           delaiReviewerJours,
           dateLimiteReview,
           statutDelaiReviewer: "en_cours",
+          ...(idProgrammeCertification && { idProgrammeCertification }),
         });
       } else if (newStatus === "non") {
         // Si on déclare "non" (retirer la soumission)
