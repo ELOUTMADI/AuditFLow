@@ -29,11 +29,12 @@ import {
 import type { Audit } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format, isAfter, isBefore, startOfDay } from "date-fns";
+import { format, startOfDay } from "date-fns";
 import { fr } from "date-fns/locale";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
 import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 import { GPSTracker } from "@/components/auditeur/gps-tracker";
+import { calculateAuditDeadline } from "@/lib/utils";
 
 interface AuditWithDetails extends Audit {
   rapportDeclare?: "oui" | "non" | null;
@@ -83,8 +84,10 @@ export default function AuditeurHomePage() {
     );
   };
 
-  const isLate = (date: Date) => {
-    return isBefore(new Date(date), startOfDay(new Date()));
+  // Utilise le système de deadline avec les 15 jours
+  const isLate = (audit: AuditWithDetails) => {
+    const deadlineInfo = calculateAuditDeadline(audit.dateAudit, audit.dateExecution, audit.rapportDeclare);
+    return deadlineInfo.status === "hors_delai";
   };
 
   const isToday = (date: Date) => {
@@ -109,13 +112,13 @@ export default function AuditeurHomePage() {
   // - "En retard/Aujourd'hui/À venir" = NO dateExecution (not yet executed)
   const organizedAudits = {
     enRetard: filteredAudits
-      .filter(a => !a.dateExecution && isLate(a.dateAudit))
+      .filter(a => !a.dateExecution && isLate(a))
       .sort((a, b) => new Date(b.dateAudit).getTime() - new Date(a.dateAudit).getTime()),
     aujourdhui: filteredAudits
       .filter(a => !a.dateExecution && isToday(a.dateAudit))
       .sort((a, b) => new Date(b.dateAudit).getTime() - new Date(a.dateAudit).getTime()),
     aVenir: filteredAudits
-      .filter(a => !a.dateExecution && !isLate(a.dateAudit) && !isToday(a.dateAudit))
+      .filter(a => !a.dateExecution && !isLate(a) && !isToday(a.dateAudit))
       .sort((a, b) => new Date(a.dateAudit).getTime() - new Date(b.dateAudit).getTime()),
     enAttenteRapport: filteredAudits
       .filter(a => isAwaitingReport(a))
@@ -161,7 +164,7 @@ export default function AuditeurHomePage() {
                         <Clock className="w-3 h-3 mr-1" />
                         En attente rapport
                       </Badge>
-                    ) : isLate(audit.dateAudit) ? (
+                    ) : isLate(audit) ? (
                       <Badge variant="outline" className="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-800 text-xs">
                         <AlertCircle className="w-3 h-3 mr-1" />
                         En retard
