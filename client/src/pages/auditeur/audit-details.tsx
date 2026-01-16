@@ -552,22 +552,23 @@ export default function AuditDetailsPage() {
         )}
 
         {/* Tabbed Content */}
-        <Tabs defaultValue={isCompleted ? "details" : "execution"} className="w-full">
-          <TabsList className={`w-full grid h-9 ${isCompleted ? "grid-cols-3" : "grid-cols-4"}`}>
-            {!isCompleted && (
-              <TabsTrigger value="execution" className="text-xs" data-testid="tab-execution">
-                <Play className="w-3 h-3 mr-1" />
-                Exécution
-              </TabsTrigger>
-            )}
-            <TabsTrigger value="details" className="text-xs" data-testid="tab-details">Détails</TabsTrigger>
-            <TabsTrigger value="operateur" className="text-xs" data-testid="tab-operateur">Opérateur</TabsTrigger>
-            <TabsTrigger value="echantillons" className="text-xs" data-testid="tab-echantillons">Échantillons</TabsTrigger>
+        <Tabs defaultValue="audit" className="w-full">
+          <TabsList className="w-full grid h-9 grid-cols-2">
+            <TabsTrigger value="audit" className="text-xs" data-testid="tab-audit">
+              <ClipboardCheck className="w-3 h-3 mr-1" />
+              Audit
+            </TabsTrigger>
+            <TabsTrigger value="operateur" className="text-xs" data-testid="tab-operateur">
+              <Building2 className="w-3 h-3 mr-1" />
+              Opérateur
+            </TabsTrigger>
           </TabsList>
 
-          {/* Execution Tab */}
-          {!isCompleted && (
-            <TabsContent value="execution" className="mt-3 space-y-3">
+          {/* Audit Tab - combines Execution, Details, and Samples */}
+          <TabsContent value="audit" className="mt-3 space-y-3">
+            {/* Execution Section - only for non-completed audits */}
+            {!isCompleted && (
+              <>
               {/* Photo Upload */}
               <Card>
                 <CardHeader className="p-3 pb-2">
@@ -707,11 +708,10 @@ export default function AuditDetailsPage() {
                   </Button>
                 </CardContent>
               </Card>
-            </TabsContent>
-          )}
+              </>
+            )}
 
-          {/* Details Tab */}
-          <TabsContent value="details" className="mt-3 space-y-3">
+            {/* Details Section */}
             {isEditingDetails && isCompleted ? (
               <Card className="border-blue-200 dark:border-blue-800">
                 <CardHeader className="p-3 pb-2">
@@ -921,106 +921,8 @@ export default function AuditDetailsPage() {
                 </CardContent>
               </Card>
             )}
-          </TabsContent>
 
-          {/* Operator Tab */}
-          <TabsContent value="operateur" className="mt-3 space-y-3">
-            {auditDetails.operateur && (
-              <Card>
-                <CardHeader className="p-3 pb-2">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <Building2 className="w-4 h-4" />
-                    {auditDetails.operateur.nomOperateur}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-3 pt-0 space-y-2">
-                  <div className="flex justify-between items-center py-1.5 border-b">
-                    <span className="text-xs text-muted-foreground">Code</span>
-                    <span className="text-sm font-mono" data-testid="text-code-operateur">
-                      {auditDetails.operateur.code}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1.5 border-b">
-                    <span className="text-xs text-muted-foreground">Niveau risque</span>
-                    <Badge variant="outline" className={`text-xs ${riskConfig.className}`}>
-                      {translateRiskLevel(auditDetails.operateur.riskLevel)}
-                    </Badge>
-                  </div>
-                  {auditDetails.operateur.activite && (
-                    <div className="py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground block mb-1">Activité</span>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {auditDetails.operateur.activite} - {getActivityLabel(auditDetails.operateur.activite)}
-                      </Badge>
-                    </div>
-                  )}
-                  {auditDetails.operateur.certificateProgramme && (
-                    <div className="py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground block mb-1">Certification</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {auditDetails.operateur.certificateProgramme}
-                      </Badge>
-                    </div>
-                  )}
-                  {auditDetails.operateur.dateSignatureContrat && (
-                    <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Contract Start up date</span>
-                      <span className="text-sm font-medium" data-testid="text-operateur-date-contrat">
-                        {format(new Date(auditDetails.operateur.dateSignatureContrat), "d MMMM yyyy", { locale: fr })}
-                      </span>
-                    </div>
-                  )}
-                  {auditDetails.operateur.deliberationRequested && (
-                    <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Délibération demandée</span>
-                      <Badge variant={auditDetails.operateur.deliberationRequested === "yes" ? "default" : "secondary"} className="text-xs" data-testid="badge-operateur-deliberation">
-                        {auditDetails.operateur.deliberationRequested === "yes" ? "Oui" : "Non"}
-                      </Badge>
-                    </div>
-                  )}
-                  {auditDetails.operateur.adresse && (
-                    <div className="py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground block mb-1">Adresse</span>
-                      <span className="text-sm font-medium" data-testid="text-operateur-adresse">
-                        {auditDetails.operateur.adresse}
-                      </span>
-                    </div>
-                  )}
-                  {auditDetails.operateur.city && (
-                    <div className="flex justify-between items-center py-1.5 border-b">
-                      <span className="text-xs text-muted-foreground">Ville</span>
-                      <span className="text-sm font-medium" data-testid="text-operateur-ville">
-                        {auditDetails.operateur.city}
-                      </span>
-                    </div>
-                  )}
-                  {auditDetails.operateur.telephone && (
-                    <div className="flex justify-between items-center py-1.5 border-t">
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Phone className="w-3 h-3" /> Téléphone
-                      </span>
-                      <a href={`tel:${auditDetails.operateur.telephone}`} className="text-sm font-medium text-primary">
-                        {auditDetails.operateur.telephone}
-                      </a>
-                    </div>
-                  )}
-                  {auditDetails.operateur.courriel && (
-                    <div className="flex justify-between items-center py-1.5">
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Mail className="w-3 h-3" /> Email
-                      </span>
-                      <a href={`mailto:${auditDetails.operateur.courriel}`} className="text-sm font-medium text-primary truncate max-w-[180px]">
-                        {auditDetails.operateur.courriel}
-                      </a>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-
-          {/* Samples Tab */}
-          <TabsContent value="echantillons" className="mt-3">
+            {/* Samples Section */}
             <Card>
               <CardHeader className="p-3 pb-2 flex flex-row items-center justify-between">
                 <CardTitle className="text-sm flex items-center gap-2">
@@ -1206,6 +1108,102 @@ export default function AuditDetailsPage() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Operator Tab */}
+          <TabsContent value="operateur" className="mt-3 space-y-3">
+            {auditDetails.operateur && (
+              <Card>
+                <CardHeader className="p-3 pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Building2 className="w-4 h-4" />
+                    {auditDetails.operateur.nomOperateur}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 space-y-2">
+                  <div className="flex justify-between items-center py-1.5 border-b">
+                    <span className="text-xs text-muted-foreground">Code</span>
+                    <span className="text-sm font-mono" data-testid="text-code-operateur">
+                      {auditDetails.operateur.code}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-1.5 border-b">
+                    <span className="text-xs text-muted-foreground">Niveau risque</span>
+                    <Badge variant="outline" className={`text-xs ${riskConfig.className}`}>
+                      {translateRiskLevel(auditDetails.operateur.riskLevel)}
+                    </Badge>
+                  </div>
+                  {auditDetails.operateur.activite && (
+                    <div className="py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground block mb-1">Activité</span>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {auditDetails.operateur.activite} - {getActivityLabel(auditDetails.operateur.activite)}
+                      </Badge>
+                    </div>
+                  )}
+                  {auditDetails.operateur.certificateProgramme && (
+                    <div className="py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground block mb-1">Certification</span>
+                      <Badge variant="outline" className="text-[10px]">
+                        {auditDetails.operateur.certificateProgramme}
+                      </Badge>
+                    </div>
+                  )}
+                  {auditDetails.operateur.dateSignatureContrat && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Contract Start up date</span>
+                      <span className="text-sm font-medium" data-testid="text-operateur-date-contrat">
+                        {format(new Date(auditDetails.operateur.dateSignatureContrat), "d MMMM yyyy", { locale: fr })}
+                      </span>
+                    </div>
+                  )}
+                  {auditDetails.operateur.deliberationRequested && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Délibération demandée</span>
+                      <Badge variant={auditDetails.operateur.deliberationRequested === "yes" ? "default" : "secondary"} className="text-xs" data-testid="badge-operateur-deliberation">
+                        {auditDetails.operateur.deliberationRequested === "yes" ? "Oui" : "Non"}
+                      </Badge>
+                    </div>
+                  )}
+                  {auditDetails.operateur.adresse && (
+                    <div className="py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground block mb-1">Adresse</span>
+                      <span className="text-sm font-medium" data-testid="text-operateur-adresse">
+                        {auditDetails.operateur.adresse}
+                      </span>
+                    </div>
+                  )}
+                  {auditDetails.operateur.city && (
+                    <div className="flex justify-between items-center py-1.5 border-b">
+                      <span className="text-xs text-muted-foreground">Ville</span>
+                      <span className="text-sm font-medium" data-testid="text-operateur-ville">
+                        {auditDetails.operateur.city}
+                      </span>
+                    </div>
+                  )}
+                  {auditDetails.operateur.telephone && (
+                    <div className="flex justify-between items-center py-1.5 border-t">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> Téléphone
+                      </span>
+                      <a href={`tel:${auditDetails.operateur.telephone}`} className="text-sm font-medium text-primary">
+                        {auditDetails.operateur.telephone}
+                      </a>
+                    </div>
+                  )}
+                  {auditDetails.operateur.courriel && (
+                    <div className="flex justify-between items-center py-1.5">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Mail className="w-3 h-3" /> Email
+                      </span>
+                      <a href={`mailto:${auditDetails.operateur.courriel}`} className="text-sm font-medium text-primary truncate max-w-[180px]">
+                        {auditDetails.operateur.courriel}
+                      </a>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
         </Tabs>
         </div>
