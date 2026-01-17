@@ -17,6 +17,26 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 
+type AuditeurKPI = {
+  id: string;
+  nom: string;
+  email: string;
+  auditsTermines: number;
+  auditsEnCours: number;
+  tauxRespectDelais: number;
+  delaiMoyenDeclaration: number;
+  auditsEnRetard: number;
+};
+
+type ReviewerKPI = {
+  id: string;
+  nom: string;
+  email: string;
+  reviewsTraites: number;
+  tauxRespectDelais: number;
+  delaiMoyenTraitement: number;
+};
+
 type KPIData = {
   auditeur: {
     auditsTermines: number;
@@ -54,6 +74,9 @@ type KPIData = {
       auditsNonAssignes: number;
     };
   };
+  kpisParAuditeur: AuditeurKPI[];
+  kpisParReviewer: ReviewerKPI[];
+  reviewsEnAttenteGlobal: number;
 };
 
 const monthNames: Record<string, string> = {
@@ -502,6 +525,144 @@ export default function AdminDashboard() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* KPIs Individuels par Auditeur */}
+      <div>
+        <h2 className="text-sm font-semibold text-muted-foreground mb-3 flex items-center gap-2">
+          <Users className="h-4 w-4" />
+          Performance par Auditeur
+        </h2>
+        <Card data-testid="card-kpis-auditeurs">
+          <CardContent className="pt-4">
+            {isLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-16 w-full" />
+                ))}
+              </div>
+            ) : !kpi?.kpisParAuditeur?.length ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">Aucun auditeur actif</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-muted-foreground">
+                      <th className="text-left py-2 px-2 font-medium">Auditeur</th>
+                      <th className="text-center py-2 px-2 font-medium">Terminés</th>
+                      <th className="text-center py-2 px-2 font-medium">En cours</th>
+                      <th className="text-center py-2 px-2 font-medium">Taux délais</th>
+                      <th className="text-center py-2 px-2 font-medium">Délai moy.</th>
+                      <th className="text-center py-2 px-2 font-medium">En retard</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {kpi.kpisParAuditeur.map((auditeur) => (
+                      <tr key={auditeur.id} className="border-b last:border-0 hover-elevate" data-testid={`row-auditeur-${auditeur.id}`}>
+                        <td className="py-3 px-2">
+                          <div>
+                            <p className="font-medium">{auditeur.nom}</p>
+                            <p className="text-xs text-muted-foreground">{auditeur.email}</p>
+                          </div>
+                        </td>
+                        <td className="text-center py-3 px-2">
+                          <Badge variant="secondary">{auditeur.auditsTermines}</Badge>
+                        </td>
+                        <td className="text-center py-3 px-2">
+                          <Badge variant="outline">{auditeur.auditsEnCours}</Badge>
+                        </td>
+                        <td className="text-center py-3 px-2">
+                          <span className={auditeur.tauxRespectDelais >= 80 ? "text-green-600" : auditeur.tauxRespectDelais >= 60 ? "text-amber-600" : "text-red-600"}>
+                            {auditeur.tauxRespectDelais}%
+                          </span>
+                        </td>
+                        <td className="text-center py-3 px-2">
+                          {auditeur.delaiMoyenDeclaration}j
+                        </td>
+                        <td className="text-center py-3 px-2">
+                          {auditeur.auditsEnRetard > 0 ? (
+                            <Badge className="bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400">
+                              {auditeur.auditsEnRetard}
+                            </Badge>
+                          ) : (
+                            <span className="text-green-600">0</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* KPIs Individuels par Reviewer */}
+      <div>
+        <h2 className="text-sm font-semibold text-muted-foreground mb-3 flex items-center gap-2">
+          <FileCheck className="h-4 w-4" />
+          Performance par Reviewer
+        </h2>
+        <Card data-testid="card-kpis-reviewers">
+          <CardContent className="pt-4">
+            {isLoading ? (
+              <div className="space-y-3">
+                {[1, 2].map((i) => (
+                  <Skeleton key={i} className="h-16 w-full" />
+                ))}
+              </div>
+            ) : !kpi?.kpisParReviewer?.length ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">Aucun reviewer</p>
+            ) : (
+              <div className="space-y-3">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-muted-foreground">
+                        <th className="text-left py-2 px-2 font-medium">Reviewer</th>
+                        <th className="text-center py-2 px-2 font-medium">Traités</th>
+                        <th className="text-center py-2 px-2 font-medium">Taux délais</th>
+                        <th className="text-center py-2 px-2 font-medium">Délai moy.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {kpi.kpisParReviewer.map((reviewer) => (
+                        <tr key={reviewer.id} className="border-b last:border-0 hover-elevate" data-testid={`row-reviewer-${reviewer.id}`}>
+                          <td className="py-3 px-2">
+                            <div>
+                              <p className="font-medium">{reviewer.nom}</p>
+                              <p className="text-xs text-muted-foreground">{reviewer.email}</p>
+                            </div>
+                          </td>
+                          <td className="text-center py-3 px-2">
+                            <Badge variant="secondary">{reviewer.reviewsTraites}</Badge>
+                          </td>
+                          <td className="text-center py-3 px-2">
+                            <span className={reviewer.tauxRespectDelais >= 80 ? "text-green-600" : reviewer.tauxRespectDelais >= 60 ? "text-amber-600" : "text-red-600"}>
+                              {reviewer.tauxRespectDelais}%
+                            </span>
+                          </td>
+                          <td className="text-center py-3 px-2">
+                            {reviewer.delaiMoyenTraitement}j
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {kpi.reviewsEnAttenteGlobal > 0 && (
+                  <div className="flex items-center gap-2 pt-2 border-t text-sm text-muted-foreground">
+                    <Clock className="h-4 w-4" />
+                    <span>
+                      <span className="font-medium text-amber-600">{kpi.reviewsEnAttenteGlobal}</span> review(s) en attente de traitement
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>

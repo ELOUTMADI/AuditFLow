@@ -2143,6 +2143,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
         reviews: reviewsParMois[mois] || 0
       }));
       
+      // ============ KPIs INDIVIDUELS PAR AUDITEUR ============
+      const kpisParAuditeur = allAuditeurs
+        .filter(a => a.statut === "actif")
+        .map(auditeur => {
+          // Audits assignés à cet auditeur
+          const auditsAuditeur = allAudits.filter(audit => 
+            audit.auditeurs && audit.auditeurs.some((a: any) => a.id === auditeur.id)
+          );
+          const auditsTerminesAuditeur = auditsAuditeur.filter(a => a.dateExecution);
+          const auditsEnCoursAuditeur = auditsAuditeur.filter(a => !a.dateExecution);
+          
+          // Reviews liés à cet auditeur
+          const reviewsAuditeur = allReviews.filter(r => r.idAuditeur === auditeur.id);
+          const reviewsAvecRapportAuditeur = reviewsAuditeur.filter(r => r.rapportDeclare === "oui");
+          
+          // Taux respect délais
+          const rapportsATempsAuditeur = reviewsAvecRapportAuditeur.filter(r => r.statutDelaiAuditeur === "a_temps").length;
+          const tauxRespectDelais = reviewsAvecRapportAuditeur.length > 0
+            ? Math.round((rapportsATempsAuditeur / reviewsAvecRapportAuditeur.length) * 100)
+            : 100;
+          
+          // Délai moyen déclaration
+          const delaisDeclarationAuditeur: number[] = [];
+          reviewsAvecRapportAuditeur.forEach(r => {
+            const fin = safeParseDate(r.dateFinAudit);
+            const declaration = safeParseDate(r.dateDeclarationRapport);
+            if (fin && declaration) {
+              const delai = Math.floor((declaration.getTime() - fin.getTime()) / (1000 * 60 * 60 * 24));
+              if (delai >= 0) delaisDeclarationAuditeur.push(delai);
+            }
+          });
+          const delaiMoyenDeclarationAuditeur = delaisDeclarationAuditeur.length > 0
+            ? Math.round(delaisDeclarationAuditeur.reduce((a, b) => a + b, 0) / delaisDeclarationAuditeur.length)
+            : 0;
+          
+          // Audits en retard
+          const enRetard = reviewsAuditeur.filter(r => {
+            if (r.statutDelaiAuditeur === "hors_delai") return true;
+            if (r.statutDelaiAuditeur === "en_cours" && r.rapportDeclare !== "oui") {
+              const limite = safeParseDate(r.dateLimiteDeclarationRapport);
+              return limite && limite < now;
+            }
+            return false;
+          }).length;
+          
+          return {
+            id: auditeur.id,
+            nom: `${auditeur.prenom} ${auditeur.nom}`,
+            email: auditeur.courriel,
+            auditsTermines: auditsTerminesAuditeur.length,
+            auditsEnCours: auditsEnCoursAuditeur.length,
+            tauxRespectDelais,
+            delaiMoyenDeclaration: delaiMoyenDeclarationAuditeur,
+            auditsEnRetard: enRetard
+          };
+        })
+        .sort((a, b) => b.auditsTermines - a.auditsTermines);
+      
+      // ============ KPIs INDIVIDUELS PAR REVIEWER ============
+      // Un reviewer est un super_admin ou admin qui peut traiter les reviews
+      const reviewers = await storage.getUsersByOrganisation(organisationId);
+      const adminReviewers = reviewers.filter(u => u.role === "super_admin" || u.role === "admin");
+      
+      const kpisParReviewer = adminReviewers.map(reviewer => {
+        // Reviews traités par ce reviewer (filtré par reviewerUserId)
+        const reviewsTraitesParReviewer = allReviews.filter(r => 
+          r.reviewerUserId === reviewer.id && r.dateRealisationReview
+        );
+        
+        // Taux de respect des délais pour ce reviewer
+        const reviewsAvecDelaiReviewer = reviewsTraitesParReviewer.filter(r => 
+          r.statutDelaiReviewer && r.statutDelaiReviewer !== "en_attente"
+        );
+        const reviewsATempsReviewer = reviewsAvecDelaiReviewer.filter(r => r.statutDelaiReviewer === "a_temps").length;
+        const tauxRespectDelaisReviewerIndividuel = reviewsAvecDelaiReviewer.length > 0
+          ? Math.round((reviewsATempsReviewer / reviewsAvecDelaiReviewer.length) * 100)
+          : 100;
+        
+        // Délai moyen de traitement pour ce reviewer
+        const delaisReviewReviewer: number[] = [];
+        reviewsTraitesParReviewer.forEach(r => {
+          const declaration = safeParseDate(r.dateDeclarationRapport);
+          const realisation = safeParseDate(r.dateRealisationReview);
+          if (declaration && realisation) {
+            const delai = Math.floor((realisation.getTime() - declaration.getTime()) / (1000 * 60 * 60 * 24));
+            if (delai >= 0) delaisReviewReviewer.push(delai);
+          }
+        });
+        const delaiMoyenReviewerIndividuel = delaisReviewReviewer.length > 0
+          ? Math.round(delaisReviewReviewer.reduce((a, b) => a + b, 0) / delaisReviewReviewer.length)
+          : 0;
+        
+        return {
+          id: reviewer.id,
+          nom: `${reviewer.firstName || ""} ${reviewer.lastName || ""}`.trim() || reviewer.email,
+          email: reviewer.email,
+          reviewsTraites: reviewsTraitesParReviewer.length,
+          tauxRespectDelais: tauxRespectDelaisReviewerIndividuel,
+          delaiMoyenTraitement: delaiMoyenReviewerIndividuel
+        };
+      });
+      
+      // Reviews en attente (global - les reviews ne sont pas pré-assignés à un reviewer spécifique)
+      const reviewsEnAttenteGlobal = allReviews.filter(r => 
+        r.rapportDeclare === "oui" && !r.dateRealisationReview
+      ).length;
+      
       // Alertes délais (audits/reviews approchant de l'échéance - 5 jours)
       const seuilAlerte = 5 * 24 * 60 * 60 * 1000; // 5 jours en ms
       const alertesDelais = {
@@ -2188,7 +2295,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           chargeParAuditeur,
           tendanceMensuelle,
           alertesDelais
-        }
+        },
+        // KPIs individuels
+        kpisParAuditeur,
+        kpisParReviewer,
+        reviewsEnAttenteGlobal
       });
     } catch (error) {
       console.error("Error fetching KPI:", error);
