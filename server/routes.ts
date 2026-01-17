@@ -1955,6 +1955,247 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Complete KPI Dashboard endpoint
+  app.get("/api/admin/kpi", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const allAudits = await storage.getAudits(organisationId);
+      const allReviews = await storage.getReviews(organisationId);
+      const allAuditeurs = await storage.getAuditeurs(organisationId);
+      
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+      
+      // Helper to safely parse date
+      const safeParseDate = (dateValue: any): Date | null => {
+        if (!dateValue) return null;
+        try {
+          const date = new Date(dateValue);
+          return isNaN(date.getTime()) ? null : date;
+        } catch {
+          return null;
+        }
+      };
+      
+      // Helper to get month key
+      const getMonthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      
+      // ============ AUDITEUR KPIs ============
+      
+      // Audits terminés (avec dateExecution)
+      const auditsTermines = allAudits.filter(a => a.dateExecution);
+      
+      // Audits par mois (12 derniers mois)
+      const auditsParMois: Record<string, number> = {};
+      for (let i = 11; i >= 0; i--) {
+        const d = new Date(currentYear, currentMonth - i, 1);
+        auditsParMois[getMonthKey(d)] = 0;
+      }
+      auditsTermines.forEach(audit => {
+        const execDate = safeParseDate(audit.dateExecution);
+        if (execDate) {
+          const key = getMonthKey(execDate);
+          if (auditsParMois.hasOwnProperty(key)) {
+            auditsParMois[key]++;
+          }
+        }
+      });
+      
+      // Reviews avec rapport déclaré pour calculer taux de respect délais auditeur
+      const reviewsAvecRapport = allReviews.filter(r => r.rapportDeclare === "oui");
+      const rapportsATemps = reviewsAvecRapport.filter(r => r.statutDelaiAuditeur === "a_temps").length;
+      const rapportsHorsDelai = reviewsAvecRapport.filter(r => r.statutDelaiAuditeur === "hors_delai").length;
+      const tauxRespectDelaisAuditeur = reviewsAvecRapport.length > 0 
+        ? Math.round((rapportsATemps / reviewsAvecRapport.length) * 100)
+        : 100;
+      
+      // Délai moyen de déclaration (jours entre dateFinAudit et dateDeclarationRapport)
+      const delaisDeclaration: number[] = [];
+      reviewsAvecRapport.forEach(r => {
+        const fin = safeParseDate(r.dateFinAudit);
+        const declaration = safeParseDate(r.dateDeclarationRapport);
+        if (fin && declaration) {
+          const delai = Math.floor((declaration.getTime() - fin.getTime()) / (1000 * 60 * 60 * 24));
+          if (delai >= 0) delaisDeclaration.push(delai);
+        }
+      });
+      const delaiMoyenDeclaration = delaisDeclaration.length > 0
+        ? Math.round(delaisDeclaration.reduce((a, b) => a + b, 0) / delaisDeclaration.length)
+        : 0;
+      
+      // Audits en retard (délai auditeur dépassé, rapport non déclaré)
+      const auditsEnRetardAuditeur = allReviews.filter(r => {
+        if (r.statutDelaiAuditeur === "hors_delai") return true;
+        if (r.statutDelaiAuditeur === "en_cours" && r.rapportDeclare !== "oui") {
+          const limite = safeParseDate(r.dateLimiteDeclarationRapport);
+          return limite && limite < now;
+        }
+        return false;
+      }).length;
+      
+      // ============ REVIEWER KPIs ============
+      
+      // Reviews terminés (avec dateRealisationReview)
+      const reviewsTermines = allReviews.filter(r => r.dateRealisationReview);
+      
+      // Reviews par mois
+      const reviewsParMois: Record<string, number> = {};
+      for (let i = 11; i >= 0; i--) {
+        const d = new Date(currentYear, currentMonth - i, 1);
+        reviewsParMois[getMonthKey(d)] = 0;
+      }
+      reviewsTermines.forEach(review => {
+        const realDate = safeParseDate(review.dateRealisationReview);
+        if (realDate) {
+          const key = getMonthKey(realDate);
+          if (reviewsParMois.hasOwnProperty(key)) {
+            reviewsParMois[key]++;
+          }
+        }
+      });
+      
+      // Taux de respect délais reviewer
+      const reviewsAvecDelai = allReviews.filter(r => r.statutDelaiReviewer && r.statutDelaiReviewer !== "en_attente");
+      const reviewsReviewerATemps = reviewsAvecDelai.filter(r => r.statutDelaiReviewer === "a_temps").length;
+      const tauxRespectDelaisReviewer = reviewsAvecDelai.length > 0
+        ? Math.round((reviewsReviewerATemps / reviewsAvecDelai.length) * 100)
+        : 100;
+      
+      // Délai moyen de traitement review
+      const delaisReview: number[] = [];
+      reviewsTermines.forEach(r => {
+        const declaration = safeParseDate(r.dateDeclarationRapport);
+        const realisation = safeParseDate(r.dateRealisationReview);
+        if (declaration && realisation) {
+          const delai = Math.floor((realisation.getTime() - declaration.getTime()) / (1000 * 60 * 60 * 24));
+          if (delai >= 0) delaisReview.push(delai);
+        }
+      });
+      const delaiMoyenReview = delaisReview.length > 0
+        ? Math.round(delaisReview.reduce((a, b) => a + b, 0) / delaisReview.length)
+        : 0;
+      
+      // Reviews en attente et en retard
+      const reviewsEnAttente = allReviews.filter(r => 
+        r.rapportDeclare === "oui" && 
+        !r.dateRealisationReview
+      ).length;
+      
+      const reviewsEnRetard = allReviews.filter(r => {
+        if (r.statutDelaiReviewer === "hors_delai") return true;
+        if (r.rapportDeclare === "oui" && !r.dateRealisationReview) {
+          const limite = safeParseDate(r.dateLimiteReview);
+          return limite && limite < now;
+        }
+        return false;
+      }).length;
+      
+      // ============ GLOBAL KPIs ============
+      
+      // Taux de conformité global (combiné auditeur + reviewer)
+      const totalDelais = reviewsAvecRapport.length + reviewsAvecDelai.length;
+      const totalATemps = rapportsATemps + reviewsReviewerATemps;
+      const tauxConformiteGlobal = totalDelais > 0 
+        ? Math.round((totalATemps / totalDelais) * 100) 
+        : 100;
+      
+      // Count audits without assigned auditeurs
+      const auditsNonAssignesArray = allAudits.filter(a => !a.auditeurs || a.auditeurs.length === 0);
+      const auditsNonAssignes = auditsNonAssignesArray.length;
+      
+      // Charge de travail par auditeur
+      const chargeParAuditeur = allAuditeurs
+        .filter(a => a.statut === "actif")
+        .map(auditeur => {
+          const auditsAuditeur = allAudits.filter(audit => 
+            audit.auditeurs && audit.auditeurs.some((a: any) => a.id === auditeur.id)
+          );
+          const enCours = auditsAuditeur.filter(a => !a.dateExecution).length;
+          const termines = auditsAuditeur.filter(a => a.dateExecution).length;
+          return {
+            id: auditeur.id,
+            nom: `${auditeur.prenom} ${auditeur.nom}`,
+            enCours,
+            termines,
+            total: enCours + termines
+          };
+        })
+        .sort((a, b) => b.total - a.total);
+      
+      // Add "Non assigné" entry if there are unassigned audits
+      if (auditsNonAssignes > 0) {
+        const nonAssignesEnCours = auditsNonAssignesArray.filter(a => !a.dateExecution).length;
+        const nonAssignesTermines = auditsNonAssignesArray.filter(a => a.dateExecution).length;
+        chargeParAuditeur.push({
+          id: "non-assigne",
+          nom: "Non assigné",
+          enCours: nonAssignesEnCours,
+          termines: nonAssignesTermines,
+          total: auditsNonAssignes
+        });
+      }
+      
+      // Tendance mensuelle (évolution des audits)
+      const tendanceMensuelle = Object.entries(auditsParMois).map(([mois, count]) => ({
+        mois,
+        audits: count,
+        reviews: reviewsParMois[mois] || 0
+      }));
+      
+      // Alertes délais (audits/reviews approchant de l'échéance - 5 jours)
+      const seuilAlerte = 5 * 24 * 60 * 60 * 1000; // 5 jours en ms
+      const alertesDelais = {
+        auditeursProchesEcheance: allReviews.filter(r => {
+          if (r.rapportDeclare === "oui") return false;
+          const limite = safeParseDate(r.dateLimiteDeclarationRapport);
+          if (!limite) return false;
+          const diff = limite.getTime() - now.getTime();
+          return diff > 0 && diff <= seuilAlerte;
+        }).length,
+        reviewersProchesEcheance: allReviews.filter(r => {
+          if (r.dateRealisationReview) return false;
+          const limite = safeParseDate(r.dateLimiteReview);
+          if (!limite) return false;
+          const diff = limite.getTime() - now.getTime();
+          return diff > 0 && diff <= seuilAlerte;
+        }).length,
+        auditsNonAssignes
+      };
+      
+      res.json({
+        // Auditeur KPIs
+        auditeur: {
+          auditsTermines: auditsTermines.length,
+          auditsTerminesCeMois: auditsParMois[getMonthKey(now)] || 0,
+          tauxRespectDelais: tauxRespectDelaisAuditeur,
+          delaiMoyenDeclaration,
+          auditsEnRetard: auditsEnRetardAuditeur,
+          auditsParMois
+        },
+        // Reviewer KPIs  
+        reviewer: {
+          reviewsTraites: reviewsTermines.length,
+          reviewsTraitesCeMois: reviewsParMois[getMonthKey(now)] || 0,
+          tauxRespectDelais: tauxRespectDelaisReviewer,
+          delaiMoyenTraitement: delaiMoyenReview,
+          reviewsEnAttente,
+          reviewsEnRetard
+        },
+        // Global KPIs
+        global: {
+          tauxConformiteGlobal,
+          chargeParAuditeur,
+          tendanceMensuelle,
+          alertesDelais
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching KPI:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // ============================================================
   // OBJECT STORAGE ROUTES
   // ============================================================
