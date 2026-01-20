@@ -18,6 +18,10 @@ import {
   Download,
   UserCheck,
   TrendingUp,
+  Upload,
+  File,
+  ExternalLink,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,6 +72,7 @@ import {
   Cell,
 } from "recharts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PDFUploader } from "@/components/PDFUploader";
 import type { Review, Audit, Auditeur, Operateur } from "@shared/schema";
 
 type ReviewWithDetails = Review & {
@@ -207,6 +212,8 @@ export default function ReviewsPage() {
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedReviewerUserId, setSelectedReviewerUserId] = useState<string>("");
   const [reviewComment, setReviewComment] = useState("");
+  const [pdfPath, setPdfPath] = useState<string | null>(null);
+  const [pdfName, setPdfName] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: reviews, isLoading } = useQuery<ReviewWithDetails[]>({
@@ -325,9 +332,17 @@ export default function ReviewsPage() {
   }, [] as { id: string; name: string }[]) || [];
 
   const submitReviewMutation = useMutation({
-    mutationFn: async ({ id, comment, isModification }: { id: string; comment: string; isModification: boolean }) => {
+    mutationFn: async ({ id, comment, isModification, pdfPath, pdfName }: { 
+      id: string; 
+      comment: string; 
+      isModification: boolean;
+      pdfPath?: string;
+      pdfName?: string;
+    }) => {
       return await apiRequest("PATCH", `/api/reviews/${id}/submit-review`, {
         commentaireReviewer: comment,
+        ...(pdfPath && { rapportReviewerPath: pdfPath }),
+        ...(pdfName && { rapportReviewerName: pdfName }),
       });
     },
     onSuccess: (_, variables) => {
@@ -542,6 +557,8 @@ export default function ReviewsPage() {
     setSelectedReviewId(reviewId);
     const existingReview = reviews?.find(r => r.id === reviewId);
     setReviewComment(existingReview?.commentaireReviewer || "");
+    setPdfPath(existingReview?.rapportReviewerPath || null);
+    setPdfName(existingReview?.rapportReviewerName || null);
     setIsReviewDialogOpen(true);
   };
 
@@ -549,7 +566,13 @@ export default function ReviewsPage() {
     if (!selectedReviewId || !reviewComment.trim()) return;
     const existingReview = reviews?.find(r => r.id === selectedReviewId);
     const isModification = !!existingReview?.commentaireReviewer;
-    submitReviewMutation.mutate({ id: selectedReviewId, comment: reviewComment, isModification });
+    submitReviewMutation.mutate({ 
+      id: selectedReviewId, 
+      comment: reviewComment, 
+      isModification,
+      pdfPath: pdfPath || undefined,
+      pdfName: pdfName || undefined,
+    });
   };
 
   const MONTH_NAMES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
@@ -1311,6 +1334,75 @@ export default function ReviewsPage() {
                     data-testid="textarea-review-comment"
                   />
                 </div>
+
+                {/* Upload de rapport PDF */}
+                <div>
+                  <label className="text-sm font-medium mb-2 block">
+                    Rapport de review (PDF)
+                  </label>
+                  
+                  {pdfPath ? (
+                    <div className="flex items-center gap-2 p-3 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
+                      <File className="h-5 w-5 text-blue-600" />
+                      <span className="text-sm font-medium flex-1 truncate">
+                        {pdfName || "Rapport PDF"}
+                      </span>
+                      <a
+                        href={pdfPath}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:text-blue-800"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => {
+                          setPdfPath(null);
+                          setPdfName(null);
+                        }}
+                        data-testid="button-remove-pdf"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <PDFUploader
+                      onGetUploadParameters={async (file) => {
+                        const response = await fetch("/api/photos/upload-url");
+                        const { uploadURL } = await response.json();
+                        return {
+                          method: "PUT" as const,
+                          url: uploadURL,
+                          headers: {
+                            "Content-Type": file.type || "application/pdf",
+                          },
+                        };
+                      }}
+                      onComplete={(result) => {
+                        const uploadedFile = result.successful?.[0];
+                        if (uploadedFile?.uploadURL) {
+                          const url = new URL(uploadedFile.uploadURL);
+                          const path = url.origin + url.pathname;
+                          setPdfPath(path);
+                          setPdfName(uploadedFile.name || "rapport.pdf");
+                          toast({
+                            title: "PDF importé",
+                            description: "Le rapport a été téléchargé avec succès.",
+                          });
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Importer un rapport PDF
+                    </PDFUploader>
+                  )}
+                </div>
               </div>
             );
           })()}
@@ -1321,6 +1413,8 @@ export default function ReviewsPage() {
               onClick={() => {
                 setIsReviewDialogOpen(false);
                 setReviewComment("");
+                setPdfPath(null);
+                setPdfName(null);
               }}
               data-testid="button-cancel-review"
             >

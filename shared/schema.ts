@@ -741,6 +741,8 @@ export const reviews = pgTable("reviews", {
   dateLimiteReview: timestamp("date_limite_review"),
   dateRealisationReview: timestamp("date_realisation_review"),
   commentaireReviewer: text("commentaire_reviewer"),
+  rapportReviewerPath: varchar("rapport_reviewer_path", { length: 500 }),
+  rapportReviewerName: varchar("rapport_reviewer_name", { length: 255 }),
   reviewerName: varchar("reviewer_name", { length: 255 }),
   statutDelaiReviewer: varchar("statut_delai_reviewer", {
     enum: ["en_attente", "en_cours", "a_temps", "hors_delai"],
@@ -811,5 +813,7 @@ export type UpdateReviewAuditeur = z.infer<typeof updateReviewAuditeurSchema>;
 export const updateReviewReviewerSchema = z.object({
   commentaireReviewer: z.string().max(5000),
   dateRealisationReview: z.coerce.date().optional(),
+  rapportReviewerPath: z.string().max(500).optional(),
+  rapportReviewerName: z.string().max(255).optional(),
 });
 export type UpdateReviewReviewer = z.infer<typeof updateReviewReviewerSchema>;

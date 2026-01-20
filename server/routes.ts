@@ -2508,6 +2508,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         statutDelaiReviewer: isReviewerLate ? "hors_delai" as const : "a_temps" as const,
         reviewerUserId,
         reviewerName,
+        ...(data.rapportReviewerPath && { rapportReviewerPath: data.rapportReviewerPath }),
+        ...(data.rapportReviewerName && { rapportReviewerName: data.rapportReviewerName }),
       };
       
       // Also set idReviewer if we found an auditeur profile
