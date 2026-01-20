@@ -325,19 +325,21 @@ export default function ReviewsPage() {
   }, [] as { id: string; name: string }[]) || [];
 
   const submitReviewMutation = useMutation({
-    mutationFn: async ({ id, comment }: { id: string; comment: string }) => {
+    mutationFn: async ({ id, comment, isModification }: { id: string; comment: string; isModification: boolean }) => {
       return await apiRequest("PATCH", `/api/reviews/${id}/submit-review`, {
         commentaireReviewer: comment,
       });
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/reviews"] });
       queryClient.invalidateQueries({ queryKey: ["/api/reviews/stats"] });
       setIsReviewDialogOpen(false);
       setReviewComment("");
       toast({
-        title: "Review soumise",
-        description: "La review a été enregistrée avec succès.",
+        title: variables.isModification ? "Review modifiée" : "Review soumise",
+        description: variables.isModification 
+          ? "La review a été modifiée avec succès."
+          : "La review a été enregistrée avec succès.",
       });
     },
     onError: () => {
@@ -538,12 +540,16 @@ export default function ReviewsPage() {
 
   const handleOpenReviewDialog = (reviewId: string) => {
     setSelectedReviewId(reviewId);
+    const existingReview = reviews?.find(r => r.id === reviewId);
+    setReviewComment(existingReview?.commentaireReviewer || "");
     setIsReviewDialogOpen(true);
   };
 
   const handleSubmitReview = () => {
     if (!selectedReviewId || !reviewComment.trim()) return;
-    submitReviewMutation.mutate({ id: selectedReviewId, comment: reviewComment });
+    const existingReview = reviews?.find(r => r.id === selectedReviewId);
+    const isModification = !!existingReview?.commentaireReviewer;
+    submitReviewMutation.mutate({ id: selectedReviewId, comment: reviewComment, isModification });
   };
 
   const MONTH_NAMES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
@@ -1279,7 +1285,7 @@ export default function ReviewsPage() {
                       <CheckCircle2 className="w-6 h-6 text-emerald-600" />
                       <div>
                         <p className="font-medium text-emerald-800 dark:text-emerald-200">
-                          Review déjà effectuée
+                          Review effectuée - Vous pouvez la modifier
                         </p>
                         <p className="text-sm text-emerald-600 dark:text-emerald-400">
                           {selectedReview.statutDelaiReviewer === "a_temps" ? "Soumise dans les délais" : "Soumise hors délai"}
@@ -1295,14 +1301,13 @@ export default function ReviewsPage() {
                 {/* Champ de saisie de la review */}
                 <div>
                   <label className="text-sm font-medium mb-2 block">
-                    Commentaire de review {!isAlreadyReviewed && <span className="text-red-500">*</span>}
+                    Commentaire de review <span className="text-red-500">*</span>
                   </label>
                   <Textarea
                     placeholder="Votre commentaire de review..."
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
                     className="min-h-[120px]"
-                    disabled={isAlreadyReviewed}
                     data-testid="textarea-review-comment"
                   />
                 </div>
@@ -1319,17 +1324,19 @@ export default function ReviewsPage() {
               }}
               data-testid="button-cancel-review"
             >
-              {reviews?.find(r => r.id === selectedReviewId)?.commentaireReviewer ? "Fermer" : "Annuler"}
+              Annuler
             </Button>
-            {!reviews?.find(r => r.id === selectedReviewId)?.commentaireReviewer && (
-              <Button
-                onClick={handleSubmitReview}
-                disabled={!reviewComment.trim() || submitReviewMutation.isPending}
-                data-testid="button-confirm-review"
-              >
-                {submitReviewMutation.isPending ? "Envoi..." : "Soumettre la review"}
-              </Button>
-            )}
+            <Button
+              onClick={handleSubmitReview}
+              disabled={!reviewComment.trim() || submitReviewMutation.isPending}
+              data-testid="button-confirm-review"
+            >
+              {submitReviewMutation.isPending 
+                ? "Envoi..." 
+                : reviews?.find(r => r.id === selectedReviewId)?.commentaireReviewer 
+                  ? "Modifier la review" 
+                  : "Soumettre la review"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
