@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Search, Calendar as CalendarIcon, MapPin, FileText, Image as ImageIcon, ChevronDown, FlaskConical, X, CheckCircle } from "lucide-react";
+import { Plus, Search, Calendar as CalendarIcon, MapPin, FileText, Image as ImageIcon, ChevronDown, FlaskConical, X, CheckCircle, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -2037,26 +2037,34 @@ export default function AuditsPage() {
                   <div className="grid grid-cols-2 gap-4" data-testid="grid-audit-photos">
                     {auditDetails.photos.map((photo) => (
                       <Card key={photo.id} className="overflow-hidden" data-testid={`card-photo-${photo.id}`}>
-                        <CardContent className="p-0">
-                          <div className="aspect-video bg-muted relative">
-                            <img
-                              src={photo.lienPhoto}
-                              alt={photo.description || "Photo d'audit"}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                          <div className="p-3 space-y-1">
-                            {photo.description && (
-                              <p className="text-sm font-medium">{photo.description}</p>
-                            )}
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                              <MapPin className="w-3 h-3" />
-                              <span>{photo.latitude}, {photo.longitude}</span>
+                        <CardContent className="p-3 space-y-2">
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 bg-blue-50 dark:bg-blue-950 rounded-lg">
+                              <ImageIcon className="w-5 h-5 text-blue-600" />
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                              {format(new Date(photo.dateHeure), "dd/MM/yyyy à HH:mm", { locale: fr })}
-                            </p>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">
+                                {photo.description || "Photo d'audit"}
+                              </p>
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <MapPin className="w-3 h-3" />
+                                <span>{photo.latitude}, {photo.longitude}</span>
+                              </div>
+                            </div>
+                            <a
+                              href={photo.lienPhoto}
+                              download
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-2 hover:bg-muted rounded-lg transition-colors"
+                              data-testid={`button-download-photo-${photo.id}`}
+                            >
+                              <Download className="w-5 h-5 text-blue-600" />
+                            </a>
                           </div>
+                          <p className="text-xs text-muted-foreground">
+                            {format(new Date(photo.dateHeure), "dd/MM/yyyy à HH:mm", { locale: fr })}
+                          </p>
                         </CardContent>
                       </Card>
                     ))}
