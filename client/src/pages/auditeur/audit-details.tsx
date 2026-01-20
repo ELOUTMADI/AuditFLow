@@ -216,10 +216,11 @@ export default function AuditDetailsPage() {
   };
 
   const handleGetUploadParams = async (file: any) => {
-    const response = await apiRequest("POST", "/api/objects/upload") as unknown as { uploadURL: string };
+    const response = await apiRequest("POST", "/api/objects/upload");
+    const data = await response.json() as { uploadURL: string };
     return {
       method: "PUT" as const,
-      url: response.uploadURL,
+      url: data.uploadURL,
       fields: {},
       headers: {
         "Content-Type": file.type || "image/jpeg",
