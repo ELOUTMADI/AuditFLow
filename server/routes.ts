@@ -2510,6 +2510,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         reviewerName,
         ...(data.rapportReviewerPath && { rapportReviewerPath: data.rapportReviewerPath }),
         ...(data.rapportReviewerName && { rapportReviewerName: data.rapportReviewerName }),
+        ...(data.decisionFinalePath && { decisionFinalePath: data.decisionFinalePath }),
+        ...(data.decisionFinaleName && { decisionFinaleName: data.decisionFinaleName }),
       };
       
       // Also set idReviewer if we found an auditeur profile

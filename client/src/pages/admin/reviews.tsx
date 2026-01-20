@@ -214,6 +214,8 @@ export default function ReviewsPage() {
   const [reviewComment, setReviewComment] = useState("");
   const [pdfPath, setPdfPath] = useState<string | null>(null);
   const [pdfName, setPdfName] = useState<string | null>(null);
+  const [decisionPath, setDecisionPath] = useState<string | null>(null);
+  const [decisionName, setDecisionName] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: reviews, isLoading } = useQuery<ReviewWithDetails[]>({
@@ -332,17 +334,21 @@ export default function ReviewsPage() {
   }, [] as { id: string; name: string }[]) || [];
 
   const submitReviewMutation = useMutation({
-    mutationFn: async ({ id, comment, isModification, pdfPath, pdfName }: { 
+    mutationFn: async ({ id, comment, isModification, pdfPath, pdfName, decisionPath, decisionName }: { 
       id: string; 
       comment: string; 
       isModification: boolean;
       pdfPath?: string;
       pdfName?: string;
+      decisionPath?: string;
+      decisionName?: string;
     }) => {
       return await apiRequest("PATCH", `/api/reviews/${id}/submit-review`, {
         commentaireReviewer: comment,
         ...(pdfPath && { rapportReviewerPath: pdfPath }),
         ...(pdfName && { rapportReviewerName: pdfName }),
+        ...(decisionPath && { decisionFinalePath: decisionPath }),
+        ...(decisionName && { decisionFinaleName: decisionName }),
       });
     },
     onSuccess: (_, variables) => {
@@ -559,6 +565,8 @@ export default function ReviewsPage() {
     setReviewComment(existingReview?.commentaireReviewer || "");
     setPdfPath(existingReview?.rapportReviewerPath || null);
     setPdfName(existingReview?.rapportReviewerName || null);
+    setDecisionPath(existingReview?.decisionFinalePath || null);
+    setDecisionName(existingReview?.decisionFinaleName || null);
     setIsReviewDialogOpen(true);
   };
 
@@ -572,6 +580,8 @@ export default function ReviewsPage() {
       isModification,
       pdfPath: pdfPath || undefined,
       pdfName: pdfName || undefined,
+      decisionPath: decisionPath || undefined,
+      decisionName: decisionName || undefined,
     });
   };
 
@@ -1406,6 +1416,78 @@ export default function ReviewsPage() {
                     </PDFUploader>
                   )}
                 </div>
+
+                {/* Upload de décision finale */}
+                <div>
+                  <label className="text-sm font-medium mb-2 block">
+                    Décision finale (PDF)
+                  </label>
+                  
+                  {decisionPath ? (
+                    <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                      <File className="h-5 w-5 text-emerald-600" />
+                      <span className="text-sm font-medium flex-1 truncate">
+                        {decisionName || "Décision finale PDF"}
+                      </span>
+                      <a
+                        href={decisionPath}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-emerald-600 hover:text-emerald-800"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => {
+                          setDecisionPath(null);
+                          setDecisionName(null);
+                        }}
+                        data-testid="button-remove-decision-pdf"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <PDFUploader
+                      onGetUploadParameters={async (file) => {
+                        const response = await fetch("/api/objects/upload", {
+                          method: "POST",
+                          credentials: "include",
+                        });
+                        const { uploadURL } = await response.json();
+                        return {
+                          method: "PUT" as const,
+                          url: uploadURL,
+                          headers: {
+                            "Content-Type": file.type || "application/pdf",
+                          },
+                        };
+                      }}
+                      onComplete={(result) => {
+                        const uploadedFile = result.successful?.[0];
+                        if (uploadedFile?.uploadURL) {
+                          const url = new URL(uploadedFile.uploadURL);
+                          const path = url.origin + url.pathname;
+                          setDecisionPath(path);
+                          setDecisionName(uploadedFile.name || "decision.pdf");
+                          toast({
+                            title: "PDF importé",
+                            description: "La décision finale a été téléchargée avec succès.",
+                          });
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Importer la décision finale
+                    </PDFUploader>
+                  )}
+                </div>
               </div>
             );
           })()}
@@ -1418,6 +1500,8 @@ export default function ReviewsPage() {
                 setReviewComment("");
                 setPdfPath(null);
                 setPdfName(null);
+                setDecisionPath(null);
+                setDecisionName(null);
               }}
               data-testid="button-cancel-review"
             >
