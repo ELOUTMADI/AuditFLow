@@ -2432,6 +2432,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get detailed review with all audit, sampling, and photos information
+  app.get("/api/reviews/:id/details", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const organisationId = getOrganisationId(req.currentUser);
+      const review = await storage.getReview(req.params.id, organisationId);
+      if (!review) {
+        return res.status(404).json({ message: "Review non trouvée" });
+      }
+
+      // Get full audit details
+      const audit = review.idAudit ? await storage.getAudit(review.idAudit, organisationId) : null;
+      
+      // Get auditeur details
+      const auditeur = review.idAuditeur ? await storage.getAuditeur(review.idAuditeur, organisationId) : null;
+      
+      // Get operateur details
+      const operateur = audit?.idOperateur ? await storage.getOperateur(audit.idOperateur, organisationId) : null;
+      
+      // Get type audit details
+      const typeAudit = audit?.idTypeAudit ? await storage.getTypeAudit(audit.idTypeAudit, organisationId) : null;
+      
+      // Get site audit details
+      const siteAudit = audit?.idSiteAudit ? await storage.getSite(audit.idSiteAudit, organisationId) : null;
+
+      // Get photos for the audit - URLs are already stored in /objects/... format
+      const photos = audit?.id ? await storage.getPhotosByAudit(audit.id) : [];
+      
+      // Get programme de certification directly
+      let programmeCertification = null;
+      if (review.idProgrammeCertification) {
+        const [prog] = await db.select().from(programmesCertification).where(eq(programmesCertification.id, review.idProgrammeCertification));
+        programmeCertification = prog || null;
+      }
+
+      // Get reviewer details if assigned
+      let reviewer = null;
+      if (review.reviewerUserId) {
+        reviewer = await storage.getUser(review.reviewerUserId);
+      }
+
+      // Build comprehensive response
+      const detailedReview = {
+        ...review,
+        audit: audit ? {
+          ...audit,
+          typeAudit,
+          siteAudit,
+          photos,
+        } : null,
+        auditeur,
+        operateur,
+        programmeCertification,
+        reviewer: reviewer ? {
+          id: reviewer.id,
+          email: reviewer.email,
+          firstName: reviewer.firstName,
+          lastName: reviewer.lastName,
+        } : null,
+      };
+
+      res.json(detailedReview);
+    } catch (error) {
+      console.error("Error fetching review details:", error);
+      res.status(500).json({ message: "Erreur lors de la récupération des détails de la review" });
+    }
+  });
+
   // Create review (triggered when audit is completed)
   app.post("/api/reviews", isAuthenticated, isAdmin, async (req: any, res) => {
     try {

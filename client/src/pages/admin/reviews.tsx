@@ -22,6 +22,12 @@ import {
   File,
   ExternalLink,
   X,
+  Eye,
+  MapPin,
+  Beaker,
+  AlertTriangle,
+  Image,
+  FlaskConical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,13 +79,32 @@ import {
 } from "recharts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PDFUploader } from "@/components/PDFUploader";
-import type { Review, Audit, Auditeur, Operateur } from "@shared/schema";
+import type { Review, Audit, Auditeur, Operateur, TypeAudit, SiteAudit, PhotoAudit, ProgrammeCertification } from "@shared/schema";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 
 type ReviewWithDetails = Review & {
   audit?: Audit;
   auditeur?: Auditeur;
   reviewer?: Auditeur;
   operateur?: Operateur;
+};
+
+type DetailedReview = Review & {
+  audit?: Audit & {
+    typeAudit?: TypeAudit;
+    siteAudit?: SiteAudit;
+    photos?: PhotoAudit[];
+  };
+  auditeur?: Auditeur;
+  operateur?: Operateur;
+  programmeCertification?: ProgrammeCertification;
+  reviewer?: {
+    id: string;
+    email: string;
+    firstName: string | null;
+    lastName: string | null;
+  };
 };
 
 type ReviewStats = {
@@ -210,6 +235,8 @@ export default function ReviewsPage() {
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+  const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
+  const [selectedDetailsReviewId, setSelectedDetailsReviewId] = useState<string | null>(null);
   const [selectedReviewerUserId, setSelectedReviewerUserId] = useState<string>("");
   const [reviewComment, setReviewComment] = useState("");
   const [pdfPath, setPdfPath] = useState<string | null>(null);
@@ -217,6 +244,19 @@ export default function ReviewsPage() {
   const [decisionPath, setDecisionPath] = useState<string | null>(null);
   const [decisionName, setDecisionName] = useState<string | null>(null);
   const { toast } = useToast();
+
+  // Fetch detailed review when dialog is open
+  const { data: detailedReview, isLoading: isLoadingDetails } = useQuery<DetailedReview>({
+    queryKey: ["/api/reviews", selectedDetailsReviewId, "details"],
+    queryFn: async () => {
+      const response = await fetch(`/api/reviews/${selectedDetailsReviewId}/details`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Erreur lors du chargement");
+      return response.json();
+    },
+    enabled: !!selectedDetailsReviewId && isDetailsDialogOpen,
+  });
 
   const { data: reviews, isLoading } = useQuery<ReviewWithDetails[]>({
     queryKey: ["/api/reviews"],
@@ -1159,36 +1199,50 @@ export default function ReviewsPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {!isPending && row.review && (
-                            <>
-                              {(row.rapportDeclare === "oui" && row.statutReview === "en_cours") || 
-                               row.statutReview === "en_attente" ? (
+                          <div className="flex items-center gap-1">
+                            {!isPending && row.review && (
+                              <>
                                 <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleOpenReviewDialog(row.review!.id)}
-                                  data-testid={`button-submit-review-${row.id}`}
-                                >
-                                  <MessageSquare className="w-4 h-4 mr-1" />
-                                  Reviewer
-                                </Button>
-                              ) : null}
-                              {row.commentaireReviewer && (
-                                <Button
-                                  size="sm"
+                                  size="icon"
                                   variant="ghost"
                                   onClick={() => {
-                                    setSelectedReviewId(row.review!.id);
-                                    setReviewComment(row.commentaireReviewer || "");
-                                    setIsReviewDialogOpen(true);
+                                    setSelectedDetailsReviewId(row.review!.id);
+                                    setIsDetailsDialogOpen(true);
                                   }}
-                                  data-testid={`button-view-review-${row.id}`}
+                                  data-testid={`button-details-${row.id}`}
+                                  title="Voir les détails"
                                 >
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                  <Eye className="w-4 h-4 text-blue-600" />
                                 </Button>
-                              )}
-                            </>
-                          )}
+                                {(row.rapportDeclare === "oui" && row.statutReview === "en_cours") || 
+                                 row.statutReview === "en_attente" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenReviewDialog(row.review!.id)}
+                                    data-testid={`button-submit-review-${row.id}`}
+                                  >
+                                    <MessageSquare className="w-4 h-4 mr-1" />
+                                    Reviewer
+                                  </Button>
+                                ) : null}
+                                {row.commentaireReviewer && (
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setSelectedReviewId(row.review!.id);
+                                      setReviewComment(row.commentaireReviewer || "");
+                                      setIsReviewDialogOpen(true);
+                                    }}
+                                    data-testid={`button-view-review-${row.id}`}
+                                  >
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -1568,6 +1622,318 @@ export default function ReviewsPage() {
               data-testid="button-confirm-assign"
             >
               {(assignReviewerToReviewMutation.isPending || assignReviewerToAuditMutation.isPending) ? "Assignation..." : "Assigner"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog de détails complet de la review */}
+      <Dialog open={isDetailsDialogOpen} onOpenChange={(open) => {
+        setIsDetailsDialogOpen(open);
+        if (!open) setSelectedDetailsReviewId(null);
+      }}>
+        <DialogContent className="max-w-4xl max-h-[90vh]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Détails de la review - {detailedReview?.audit?.code || ""}
+            </DialogTitle>
+          </DialogHeader>
+          
+          <ScrollArea className="max-h-[70vh] pr-4">
+            {isLoadingDetails ? (
+              <div className="space-y-4">
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+              </div>
+            ) : detailedReview ? (
+              <div className="space-y-6">
+                {/* Section 1: Informations relatives à l'inspection */}
+                <div className="space-y-3">
+                  <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
+                    <Calendar className="h-5 w-5" />
+                    Informations relatives à l'inspection
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 bg-muted/50 rounded-lg">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Date du plan d'inspection</p>
+                      <p className="font-medium">
+                        {detailedReview.audit?.dateAudit 
+                          ? formatDateInspection(detailedReview.audit.dateAudit)
+                          : "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Type d'inspection</p>
+                      <p className="font-medium">{detailedReview.audit?.typeInspection || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Date d'exécution</p>
+                      <p className="font-medium">
+                        {detailedReview.dateFinAudit 
+                          ? format(new Date(detailedReview.dateFinAudit), "dd/MM/yyyy", { locale: fr })
+                          : "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Note en cas de variation</p>
+                      <p className="font-medium text-sm">{detailedReview.audit?.observations || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Auditeur actuel</p>
+                      <p className="font-medium">
+                        {detailedReview.auditeur 
+                          ? `${detailedReview.auditeur.prenom} ${detailedReview.auditeur.nom}`
+                          : "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Risque</p>
+                      <Badge className={
+                        detailedReview.operateur?.riskLevel === "eleve" 
+                          ? "bg-red-100 text-red-800" 
+                          : detailedReview.operateur?.riskLevel === "moyen"
+                            ? "bg-yellow-100 text-yellow-800"
+                            : "bg-green-100 text-green-800"
+                      }>
+                        {detailedReview.operateur?.riskLevel || "-"}
+                      </Badge>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Statut rapport auditeur</p>
+                      {getStatusBadge(detailedReview.statutDelaiAuditeur, "auditeur")}
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Statut review</p>
+                      {getStatusBadge(detailedReview.statutDelaiReviewer, "reviewer")}
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Reviewer</p>
+                      <p className="font-medium">
+                        {detailedReview.reviewer 
+                          ? `${detailedReview.reviewer.firstName || ""} ${detailedReview.reviewer.lastName || ""}`.trim() || detailedReview.reviewer.email
+                          : detailedReview.reviewerName || "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Type de rapport</p>
+                      <p className="font-medium">{detailedReview.programmeCertification?.nom || "-"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Section 2: Revue d'inspection */}
+                <div className="space-y-3">
+                  <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
+                    <CheckCircle2 className="h-5 w-5" />
+                    Revue d'inspection
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 bg-muted/50 rounded-lg">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Revue</p>
+                      {detailedReview.rapportReviewerPath ? (
+                        <a 
+                          href={detailedReview.rapportReviewerPath} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-blue-600 hover:underline text-sm"
+                        >
+                          <Download className="h-4 w-4" />
+                          Télécharger
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">Non disponible</span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Revue corrigée</p>
+                      <p className="font-medium">
+                        {detailedReview.commentaireReviewer ? "Corrigée" : "Non corrigée"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Décision</p>
+                      {detailedReview.decisionFinalePath ? (
+                        <a 
+                          href={detailedReview.decisionFinalePath} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-emerald-600 hover:underline text-sm"
+                        >
+                          <Download className="h-4 w-4" />
+                          Télécharger décision
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">Aucune décision prise</span>
+                      )}
+                    </div>
+                    <div className="col-span-full">
+                      <p className="text-xs text-muted-foreground">Commentaire du reviewer</p>
+                      <p className="font-medium text-sm whitespace-pre-wrap">
+                        {detailedReview.commentaireReviewer || "-"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Section 3: Aperçus de l'inspection */}
+                <div className="space-y-3">
+                  <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
+                    <Image className="h-5 w-5" />
+                    Aperçus de l'inspection
+                  </h3>
+                  <div className="p-4 bg-muted/50 rounded-lg space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Type d'observation</p>
+                        <div className="mt-1">{getTypeObservationBadge(detailedReview.typeObservation)}</div>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Note d'observation</p>
+                        <p className="font-medium text-sm whitespace-pre-wrap">
+                          {detailedReview.noteObservation || "-"}
+                        </p>
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-2">Pièces jointes (Photos)</p>
+                      {detailedReview.audit?.photos && detailedReview.audit.photos.length > 0 ? (
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                          {detailedReview.audit.photos.map((photo) => (
+                            <a
+                              key={photo.id}
+                              href={photo.lienPhoto || "#"}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-2 border rounded-lg hover:bg-muted/80 flex items-center gap-2 text-sm"
+                            >
+                              <Image className="h-4 w-4 text-muted-foreground" />
+                              <span className="truncate">{photo.description || "Photo"}</span>
+                              <ExternalLink className="h-3 w-3 ml-auto" />
+                            </a>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">Aucune photo</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Section 4: Informations relatives à l'échantillonnage */}
+                <div className="space-y-3">
+                  <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
+                    <FlaskConical className="h-5 w-5" />
+                    Informations relatives à l'échantillonnage
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 bg-muted/50 rounded-lg">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Substance à rechercher</p>
+                      <p className="font-medium">{detailedReview.audit?.substanceRecherche || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Type d'échantillon</p>
+                      <p className="font-medium capitalize">
+                        {detailedReview.audit?.typeEchantillon === "ppca" 
+                          ? "PPCA" 
+                          : detailedReview.audit?.typeEchantillon === "auditeur"
+                            ? "Inspecteur"
+                            : detailedReview.audit?.typeEchantillon || "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Nombre d'échantillons</p>
+                      <p className="font-medium">{detailedReview.audit?.nombreEchantillons || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Produit</p>
+                      <p className="font-medium">{detailedReview.audit?.produit || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Laboratoire</p>
+                      <p className="font-medium">{detailedReview.audit?.laboratoire || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Date d'échantillonnage</p>
+                      <p className="font-medium">
+                        {detailedReview.audit?.dateEchantillonnage 
+                          ? format(new Date(detailedReview.audit.dateEchantillonnage), "dd/MM/yyyy", { locale: fr })
+                          : "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Multirésidu</p>
+                      <p className="font-medium capitalize">{detailedReview.audit?.multiresidue || "-"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Section 5: Informations relatives aux non-conformités */}
+                <div className="space-y-3">
+                  <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
+                    <AlertTriangle className="h-5 w-5" />
+                    Informations relatives aux non-conformités
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 bg-muted/50 rounded-lg">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Non-conformité détectée lors de l'inspection</p>
+                      <Badge className={
+                        detailedReview.typeObservation === "AucunNC"
+                          ? "bg-green-100 text-green-800"
+                          : detailedReview.typeObservation
+                            ? "bg-red-100 text-red-800"
+                            : "bg-gray-100 text-gray-800"
+                      }>
+                        {detailedReview.typeObservation && detailedReview.typeObservation !== "AucunNC" 
+                          ? "Oui" 
+                          : "Non"}
+                      </Badge>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Type</p>
+                      <div className="mt-1">{getTypeObservationBadge(detailedReview.typeObservation)}</div>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Nombre</p>
+                      <p className="font-medium">
+                        {detailedReview.typeObservation && detailedReview.typeObservation !== "AucunNC" 
+                          ? "1" 
+                          : "0"}
+                      </p>
+                    </div>
+                    <div className="col-span-full">
+                      <p className="text-xs text-muted-foreground">Note</p>
+                      <div className="mt-1 p-3 bg-amber-50 dark:bg-amber-950/30 rounded border border-amber-200 dark:border-amber-800">
+                        <p className="font-medium text-sm whitespace-pre-wrap">
+                          {detailedReview.noteObservation || "Aucune note"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-muted-foreground">Aucune donnée disponible</p>
+            )}
+          </ScrollArea>
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsDetailsDialogOpen(false)}
+              data-testid="button-close-details"
+            >
+              Fermer
             </Button>
           </DialogFooter>
         </DialogContent>
