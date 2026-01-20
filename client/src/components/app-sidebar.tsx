@@ -4,8 +4,6 @@ import {
   Users,
   Building2,
   ClipboardList,
-  Map,
-  TrendingUp,
   BookOpen,
   LogOut,
   Clock,
@@ -51,16 +49,6 @@ const adminMenuItems = [
     title: "Audits",
     url: "/admin/audits",
     icon: ClipboardList,
-  },
-  {
-    title: "Carte en direct",
-    url: "/admin/carte",
-    icon: Map,
-  },
-  {
-    title: "Kilométrages",
-    url: "/admin/kilometrages",
-    icon: TrendingUp,
   },
   {
     title: "Suivi Délais",

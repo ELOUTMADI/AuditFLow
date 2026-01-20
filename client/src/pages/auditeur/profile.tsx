@@ -6,17 +6,12 @@ import { MobileNav } from "@/components/auditeur/mobile-nav";
 import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
 import { Link } from "wouter";
 import { queryClient } from "@/lib/queryClient";
-import { useGPSStore } from "@/stores/gps-store";
 
 export default function AuditeurProfilePage() {
   const { user } = useAuth();
-  const { isTracking, stopTracking } = useGPSStore();
 
   const handleLogout = async () => {
     try {
-      if (isTracking) {
-        await stopTracking();
-      }
       await fetch("/api/auth/logout", { method: "POST" });
     } catch (error) {
       console.error("Logout error:", error);

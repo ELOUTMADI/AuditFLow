@@ -33,7 +33,6 @@ import { format, startOfDay } from "date-fns";
 import { fr } from "date-fns/locale";
 import { MobileNav } from "@/components/auditeur/mobile-nav";
 import { AuditeurHeader } from "@/components/auditeur/auditeur-header";
-import { GPSTracker } from "@/components/auditeur/gps-tracker";
 import { calculateAuditDeadline } from "@/lib/utils";
 
 interface AuditWithDetails extends Audit {
@@ -230,11 +229,6 @@ export default function AuditeurHomePage() {
       />
 
       <div className="container mx-auto px-4 py-4 md:py-6 max-w-4xl">
-        {/* GPS Tracker */}
-        <div className="mb-5">
-          <GPSTracker />
-        </div>
-
         {/* Section Title */}
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base md:text-lg font-semibold">Mes audits</h2>
