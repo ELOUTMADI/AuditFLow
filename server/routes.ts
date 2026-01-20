@@ -2322,6 +2322,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Download objects from storage - redirects to signed URL
+  app.get("/objects/*", isAuthenticated, async (req, res) => {
+    try {
+      const objectPath = req.path; // e.g., /objects/uploads/uuid
+      const privateObjectDir = process.env.PRIVATE_OBJECT_DIR || "";
+      
+      // Convert /objects/uploads/uuid to full path for signing
+      const relativePath = objectPath.replace("/objects/", "");
+      const fullPath = `${privateObjectDir}/${relativePath}`;
+      
+      // Parse the path to get bucket and object name
+      const pathParts = fullPath.startsWith("/") ? fullPath.split("/") : `/${fullPath}`.split("/");
+      if (pathParts.length < 3) {
+        return res.status(400).json({ error: "Invalid object path" });
+      }
+      
+      const bucketName = pathParts[1];
+      const objectName = pathParts.slice(2).join("/");
+      
+      // Generate a signed GET URL
+      const request = {
+        bucket_name: bucketName,
+        object_name: objectName,
+        method: "GET",
+        expires_at: new Date(Date.now() + 3600 * 1000).toISOString(), // 1 hour
+      };
+      
+      const response = await fetch(
+        "http://127.0.0.1:1106/object-storage/signed-object-url",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request),
+        }
+      );
+      
+      if (!response.ok) {
+        console.error("Failed to sign URL:", await response.text());
+        return res.status(500).json({ error: "Failed to generate download URL" });
+      }
+      
+      const { signed_url: signedURL } = await response.json();
+      res.redirect(signedURL);
+    } catch (error) {
+      console.error("Error serving object:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // ============================================================
   // REVIEW ROUTES (Admin Only)
   // ============================================================
