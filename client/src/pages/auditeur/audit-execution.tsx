@@ -120,8 +120,11 @@ export default function AuditExecutionPage() {
     const uploadedFiles = result.successful;
     for (const file of uploadedFiles) {
       const position = currentPosition || (await getCurrentPosition());
+      // Extract clean URL without query parameters
+      const fullUrl = new URL(file.uploadURL);
+      const cleanUrl = fullUrl.origin + fullUrl.pathname;
       await apiRequest("POST", `/api/audits/${auditId}/photos`, {
-        lienPhoto: file.uploadURL,
+        lienPhoto: cleanUrl,
         description: file.name,
         latitude: position.latitude.toString(),
         longitude: position.longitude.toString(),
