@@ -1372,7 +1372,10 @@ export default function ReviewsPage() {
                   ) : (
                     <PDFUploader
                       onGetUploadParameters={async (file) => {
-                        const response = await fetch("/api/photos/upload-url");
+                        const response = await fetch("/api/objects/upload", {
+                          method: "POST",
+                          credentials: "include",
+                        });
                         const { uploadURL } = await response.json();
                         return {
                           method: "PUT" as const,
